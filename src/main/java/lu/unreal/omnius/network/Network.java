@@ -38,6 +38,9 @@ public class Network {
 
   public float[] calculate(float[] input) {
     Preconditions.checkArgument(input.length == inputLayer.getNeurons().size(), "Input size does not match input layer");
+
+    resetNeurons();
+
     int index = 0;
     for (InputNeuron n : inputLayer.getNeurons()) {
       n.setInput(input[index]);
@@ -53,6 +56,12 @@ public class Network {
     }
 
     return output;
+  }
+
+  private void resetNeurons() {
+    hiddenLayers.stream()
+        .flatMap(Layer::stream)
+        .forEach(Neuron::reset);
   }
 
   @Override

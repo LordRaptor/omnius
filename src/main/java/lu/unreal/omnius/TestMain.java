@@ -19,6 +19,7 @@ public class TestMain {
     for (float f : output) {
       System.out.println(f);
     }
+
   }
 
 }

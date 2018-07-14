@@ -1,10 +1,12 @@
 package lu.unreal.omnius.network;
 
 import java.util.Collection;
+import java.util.Iterator;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.stream.Stream;
 
-public class Layer<T extends Neuron> {
+public class Layer<T extends Neuron> implements Iterable<T> {
 
   private final String id;
   private List<T> neurons;
@@ -27,12 +29,16 @@ public class Layer<T extends Neuron> {
     return neurons;
   };
 
-  public Layer addNeuron(T neuron) {
+  public Stream<T> stream() {
+    return neurons.stream();
+  }
+
+  public Layer<T> addNeuron(T neuron) {
     this.neurons.add(neuron);
     return this;
   }
 
-  public Layer setNeurons(Collection<T> neurons) {
+  public Layer<T> setNeurons(Collection<T> neurons) {
     this.neurons.clear();
     this.neurons.addAll(neurons);
     return this;
@@ -65,6 +71,7 @@ public class Layer<T extends Neuron> {
     if (getClass() != obj.getClass()) {
       return false;
     }
+    @SuppressWarnings("rawtypes")
     Layer other = (Layer) obj;
     if (id == null) {
       if (other.id != null) {
@@ -85,6 +92,11 @@ public class Layer<T extends Neuron> {
     builder.append(neurons);
     builder.append("]");
     return builder.toString();
+  }
+
+  @Override
+  public Iterator<T> iterator() {
+    return neurons.iterator();
   }
 
 }

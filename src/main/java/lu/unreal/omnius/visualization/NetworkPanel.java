@@ -142,7 +142,6 @@ public class NetworkPanel extends JPanel {
   private Point drawNeuron(Graphics2D g2, int x, int y, int neuronSize, Neuron n) {
     int bubbleSize = (int) (neuronSize * 0.6);
     int diff = (neuronSize - bubbleSize) / 2;
-
     int bubbleX = x + diff;
     int bubbleY = y + diff;
 

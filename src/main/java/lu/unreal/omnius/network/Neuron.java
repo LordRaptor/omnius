@@ -20,6 +20,8 @@ public class Neuron {
   private final Function<Float, Float> activationFunction;
   private final Function<Collection<Connection>, Float> inputSummingFunction;
 
+  private Float value;
+
   public Neuron(String id) {
     this.id = id;
     this.activationFunction = LOGISTIC_CURVE;
@@ -38,13 +40,21 @@ public class Neuron {
     this.inputSummingFunction = summingFunction;
   }
 
+  public void reset() {
+    value = null;
+  }
+
   public String getId() {
     return id;
   }
 
-  public float getOutput() {
-    float input = inputSummingFunction.apply(inputs);
-    return activationFunction.apply(input);
+  float getOutput() {
+    if (value == null) {
+      float input = inputSummingFunction.apply(inputs);
+      value = activationFunction.apply(input);
+    }
+    return value;
+
   }
 
   public List<Connection> getInputs() {
