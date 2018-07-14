@@ -61,6 +61,7 @@ public class Layer<T extends Neuron> implements Iterable<T> {
     final int prime = 31;
     int result = 1;
     result = prime * result + ((id == null) ? 0 : id.hashCode());
+    result = prime * result + ((neurons == null) ? 0 : neurons.hashCode());
     return result;
   }
 
@@ -75,13 +76,19 @@ public class Layer<T extends Neuron> implements Iterable<T> {
     if (getClass() != obj.getClass()) {
       return false;
     }
-    @SuppressWarnings("rawtypes")
     Layer other = (Layer) obj;
     if (id == null) {
       if (other.id != null) {
         return false;
       }
     } else if (!id.equals(other.id)) {
+      return false;
+    }
+    if (neurons == null) {
+      if (other.neurons != null) {
+        return false;
+      }
+    } else if (!neurons.equals(other.neurons)) {
       return false;
     }
     return true;

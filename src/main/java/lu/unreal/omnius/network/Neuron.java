@@ -30,9 +30,9 @@ public class Neuron {
     this.inputSummingFunction = DEFAULT_SUMMING_FUNCTION;
   }
 
-  public Neuron(String id, Function<Double, Double> activiationFunction) {
+  public Neuron(String id, Function<Double, Double> activationFunction) {
     this.id = id;
-    this.activationFunction = activiationFunction;
+    this.activationFunction = activationFunction;
     this.inputSummingFunction = DEFAULT_SUMMING_FUNCTION;
   }
 
@@ -60,16 +60,24 @@ public class Neuron {
 
   }
 
+  Function<Double, Double> getActivationFunction() {
+    return activationFunction;
+  }
+
+  BiFunction<Collection<Connection>, Long, Double> getInputSummingFunction() {
+    return inputSummingFunction;
+  }
+
   public List<Connection> getInputs() {
     return inputs;
   }
 
-  public void addInputConnection(Neuron source, Neuron target) {
-    addInputConnection(new Connection(source, target));
+  public void addInputConnection(Neuron source) {
+    addInputConnection(new Connection(source, this));
   }
 
-  public void addInputConnection(Neuron source, Neuron target, double weight) {
-    addInputConnection(new Connection(source, target, weight));
+  public void addInputConnection(Neuron source, double weight) {
+    addInputConnection(new Connection(source, this, weight));
   }
 
   public void addInputConnection(Connection input) {
@@ -98,6 +106,7 @@ public class Neuron {
     final int prime = 31;
     int result = 1;
     result = prime * result + ((id == null) ? 0 : id.hashCode());
+    result = prime * result + ((inputs == null) ? 0 : inputs.hashCode());
     return result;
   }
 
@@ -118,6 +127,13 @@ public class Neuron {
         return false;
       }
     } else if (!id.equals(other.id)) {
+      return false;
+    }
+    if (inputs == null) {
+      if (other.inputs != null) {
+        return false;
+      }
+    } else if (!inputs.equals(other.inputs)) {
       return false;
     }
     return true;

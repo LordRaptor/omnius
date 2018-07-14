@@ -16,4 +16,16 @@ public class InputNeuron extends Neuron {
   public double getOutput(long networkHash) {
     return value;
   }
+
+  @Override
+  public String toString() {
+    StringBuilder builder = new StringBuilder();
+    builder.append("InputNeuron [id=");
+    builder.append(getId());
+    builder.append(", value=");
+    builder.append(value);
+    builder.append("]");
+    return builder.toString();
+  }
+
 }

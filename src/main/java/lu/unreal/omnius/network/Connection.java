@@ -57,6 +57,11 @@ public class Connection {
     final int prime = 31;
     int result = 1;
     result = prime * result + ((id == null) ? 0 : id.hashCode());
+    result = prime * result + ((source == null) ? 0 : source.getId().hashCode());
+    result = prime * result + ((target == null) ? 0 : target.getId().hashCode());
+    long temp;
+    temp = Double.doubleToLongBits(weight);
+    result = prime * result + (int) (temp ^ (temp >>> 32));
     return result;
   }
 
@@ -77,6 +82,23 @@ public class Connection {
         return false;
       }
     } else if (!id.equals(other.id)) {
+      return false;
+    }
+    if (source == null) {
+      if (other.source != null) {
+        return false;
+      }
+    } else if (!source.getId().equals(other.source.getId())) {
+      return false;
+    }
+    if (target == null) {
+      if (other.target != null) {
+        return false;
+      }
+    } else if (!target.getId().equals(other.target.getId())) {
+      return false;
+    }
+    if (Double.doubleToLongBits(weight) != Double.doubleToLongBits(other.weight)) {
       return false;
     }
     return true;

@@ -86,7 +86,7 @@ public class FullyConnectedNetworkBuilder implements NetworkBuilder {
   private void fullyConnectLayers(Layer<? extends Neuron> source, Layer<? extends Neuron> target) {
     for (Neuron t : target.getNeurons()) {
       for (Neuron s : source.getNeurons()) {
-        t.addInputConnection(s, t);
+        t.addInputConnection(s);
       }
     }
   }

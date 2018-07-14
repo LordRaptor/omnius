@@ -1,10 +1,14 @@
 package lu.unreal.omnius.network;
 
 import java.nio.charset.Charset;
+import java.util.HashMap;
+import java.util.LinkedList;
 import java.util.List;
+import java.util.Map;
 
 import com.google.common.base.Preconditions;
 import com.google.common.collect.ImmutableList;
+import com.google.common.hash.HashCode;
 import com.google.common.hash.HashFunction;
 import com.google.common.hash.Hasher;
 import com.google.common.hash.Hashing;
@@ -48,7 +52,7 @@ public class Network {
       n.setInput(input[index]);
       index++;
     }
-    long inputHash = networkHash(input);
+    long inputHash = networkHash(input).asLong();
     List<Neuron> outputNeurons = outputLayer.getNeurons();
     double[] output = new double[outputNeurons.size()];
     index = 0;
@@ -60,7 +64,7 @@ public class Network {
     return output;
   }
 
-  private long networkHash(double[] input) {
+  private HashCode networkHash(double[] input) {
     HashFunction hf = Hashing.sha256();
     Hasher hasher = hf.newHasher();
 
@@ -90,14 +94,56 @@ public class Network {
       hasher.putString(n.getId(), Charset.defaultCharset());
     }
 
-    return hasher.hash().asLong();
+    return hasher.hash();
+  }
+
+  public Network copy() {
+    Map<String, Neuron> neuronMap = new HashMap<>();
+
+    Layer<InputNeuron> inputLayerCopy = new Layer<>(inputLayer.getId());
+    for (InputNeuron in : inputLayer) {
+      InputNeuron inCp = new InputNeuron(in.getId());
+      inputLayerCopy.addNeuron(inCp);
+      neuronMap.put(in.getId(), inCp);
+    }
+
+    List<Layer<Neuron>> hiddenLayersCopy = new LinkedList<>();
+    for (Layer<Neuron> hiddenLayer : hiddenLayers) {
+      Layer<Neuron> hiddenLayerCopy = new Layer<>(hiddenLayer.getId());
+      for (Neuron n : hiddenLayer) {
+        Neuron c = new Neuron(n.getId(), n.getActivationFunction(), n.getInputSummingFunction());
+        hiddenLayerCopy.addNeuron(c);
+        neuronMap.put(n.getId(), c);
+
+        for (Connection con : n.getInputs()) {
+          c.addInputConnection(neuronMap.get(con.getSource().getId()), con.getWeight());
+        }
+      }
+      hiddenLayersCopy.add(hiddenLayerCopy);
+    }
+
+    Layer<Neuron> outputLayerCopy = new Layer<>(outputLayer.getId());
+    for (Neuron n : outputLayer) {
+      Neuron c = new Neuron(n.getId(), n.getActivationFunction(), n.getInputSummingFunction());
+      outputLayerCopy.addNeuron(c);
+      neuronMap.put(n.getId(), c);
+
+      for (Connection con : n.getInputs()) {
+        c.addInputConnection(neuronMap.get(con.getSource().getId()), con.getWeight());
+      }
+    }
+
+    return new Network(id, inputLayerCopy, hiddenLayersCopy, outputLayerCopy);
   }
 
   @Override
   public int hashCode() {
     final int prime = 31;
     int result = 1;
+    result = prime * result + ((hiddenLayers == null) ? 0 : hiddenLayers.hashCode());
     result = prime * result + ((id == null) ? 0 : id.hashCode());
+    result = prime * result + ((inputLayer == null) ? 0 : inputLayer.hashCode());
+    result = prime * result + ((outputLayer == null) ? 0 : outputLayer.hashCode());
     return result;
   }
 
@@ -113,11 +159,32 @@ public class Network {
       return false;
     }
     Network other = (Network) obj;
+    if (hiddenLayers == null) {
+      if (other.hiddenLayers != null) {
+        return false;
+      }
+    } else if (!hiddenLayers.equals(other.hiddenLayers)) {
+      return false;
+    }
     if (id == null) {
       if (other.id != null) {
         return false;
       }
     } else if (!id.equals(other.id)) {
+      return false;
+    }
+    if (inputLayer == null) {
+      if (other.inputLayer != null) {
+        return false;
+      }
+    } else if (!inputLayer.equals(other.inputLayer)) {
+      return false;
+    }
+    if (outputLayer == null) {
+      if (other.outputLayer != null) {
+        return false;
+      }
+    } else if (!outputLayer.equals(other.outputLayer)) {
       return false;
     }
     return true;
