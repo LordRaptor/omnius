@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.function.BiFunction;
 import java.util.function.Function;
 
 import lu.unreal.omnius.network.Connection;
@@ -20,7 +21,7 @@ public class FullyConnectedNetworkBuilder implements NetworkBuilder {
   List<Integer> hiddenLayerSizes = new LinkedList<>();
 
   private Function<Float, Float> activationFunction = Neuron.LOGISTIC_CURVE;
-  private Function<Collection<Connection>, Float> inputSummingFunction = Neuron.DEFAULT_SUMMING_FUNCTION;
+  private BiFunction<Collection<Connection>, Long, Float> inputSummingFunction = Neuron.DEFAULT_SUMMING_FUNCTION;
 
   public FullyConnectedNetworkBuilder(int inputSize, int outputSize) {
     this.inputSize = inputSize;
@@ -37,7 +38,7 @@ public class FullyConnectedNetworkBuilder implements NetworkBuilder {
     return this;
   }
 
-  public FullyConnectedNetworkBuilder setInputSummingFunction(Function<Collection<Connection>, Float> inputSummingFunction) {
+  public FullyConnectedNetworkBuilder setInputSummingFunction(BiFunction<Collection<Connection>, Long, Float> inputSummingFunction) {
     this.inputSummingFunction = inputSummingFunction;
     return this;
   }

@@ -29,6 +29,10 @@ public class Layer<T extends Neuron> implements Iterable<T> {
     return neurons;
   };
 
+  public T getNeuron(int index) {
+    return neurons.get(index);
+  };
+
   public Stream<T> stream() {
     return neurons.stream();
   }

@@ -32,12 +32,12 @@ public class Connection {
     this.weight = weight;
   }
 
-  public float getInput() {
-    return source.getOutput();
+  public float getInput(long networkHash) {
+    return source.getOutput(networkHash);
   }
 
-  public float getOutput() {
-    return source.getOutput() * weight;
+  public float getOutput(long networkHash) {
+    return source.getOutput(networkHash) * weight;
   }
 
   public String getId() {

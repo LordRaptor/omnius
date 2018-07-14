@@ -3,12 +3,13 @@ package lu.unreal.omnius.network;
 import java.util.Collection;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.function.BiFunction;
 import java.util.function.Function;
 
 public class Neuron {
 
-  public static final Function<Collection<Connection>, Float> DEFAULT_SUMMING_FUNCTION = l -> (float) l.stream()
-      .mapToDouble(Connection::getOutput)
+  public static final BiFunction<Collection<Connection>, Long, Float> DEFAULT_SUMMING_FUNCTION = (l, i) -> (float) l.stream()
+      .mapToDouble(c -> c.getOutput(i))
       .sum();
 
   public static final Function<Float, Float> LOGISTIC_CURVE = x -> 1f / (1f + (float) Math.exp(-x));
@@ -18,9 +19,10 @@ public class Neuron {
   private List<Connection> inputs = new LinkedList<>();
 
   private final Function<Float, Float> activationFunction;
-  private final Function<Collection<Connection>, Float> inputSummingFunction;
+  private final BiFunction<Collection<Connection>, Long, Float> inputSummingFunction;
 
-  private Float value;
+  private float value;
+  private long lastInputHash = -1;
 
   public Neuron(String id) {
     this.id = id;
@@ -34,24 +36,25 @@ public class Neuron {
     this.inputSummingFunction = DEFAULT_SUMMING_FUNCTION;
   }
 
-  public Neuron(String id, Function<Float, Float> activationFunction, Function<Collection<Connection>, Float> summingFunction) {
+  public Neuron(String id, Function<Float, Float> activationFunction, BiFunction<Collection<Connection>, Long, Float> summingFunction) {
     this.id = id;
     this.activationFunction = activationFunction;
     this.inputSummingFunction = summingFunction;
-  }
-
-  public void reset() {
-    value = null;
   }
 
   public String getId() {
     return id;
   }
 
-  float getOutput() {
-    if (value == null) {
-      float input = inputSummingFunction.apply(inputs);
+  void reset() {
+    lastInputHash = -1;
+  }
+
+  float getOutput(long networkHash) {
+    if (lastInputHash != networkHash) {
+      float input = inputSummingFunction.apply(inputs, networkHash);
       value = activationFunction.apply(input);
+      lastInputHash = networkHash;
     }
     return value;
 
@@ -82,6 +85,10 @@ public class Neuron {
     StringBuilder builder = new StringBuilder();
     builder.append("Neuron [id=");
     builder.append(id);
+    builder.append(", value=");
+    builder.append(value);
+    builder.append(", lastInputHash=");
+    builder.append(lastInputHash);
     builder.append("]");
     return builder.toString();
   }

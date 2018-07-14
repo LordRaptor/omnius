@@ -1,9 +1,13 @@
 package lu.unreal.omnius.network;
 
+import java.nio.charset.Charset;
 import java.util.List;
 
 import com.google.common.base.Preconditions;
 import com.google.common.collect.ImmutableList;
+import com.google.common.hash.HashFunction;
+import com.google.common.hash.Hasher;
+import com.google.common.hash.Hashing;
 
 public class Network {
 
@@ -39,29 +43,54 @@ public class Network {
   public float[] calculate(float[] input) {
     Preconditions.checkArgument(input.length == inputLayer.getNeurons().size(), "Input size does not match input layer");
 
-    resetNeurons();
-
     int index = 0;
-    for (InputNeuron n : inputLayer.getNeurons()) {
+    for (InputNeuron n : inputLayer) {
       n.setInput(input[index]);
       index++;
     }
-
+    long inputHash = networkHash(input);
     List<Neuron> outputNeurons = outputLayer.getNeurons();
     float[] output = new float[outputNeurons.size()];
     index = 0;
     for (Neuron n : outputNeurons) {
-      output[index] = n.getOutput();
+      output[index] = n.getOutput(inputHash);
       index++;
     }
 
     return output;
   }
 
-  private void resetNeurons() {
-    hiddenLayers.stream()
-        .flatMap(Layer::stream)
-        .forEach(Neuron::reset);
+  private long networkHash(float[] input) {
+    HashFunction hf = Hashing.sha256();
+    Hasher hasher = hf.newHasher();
+
+    for (float i : input) {
+      hasher.putFloat(i);
+    }
+
+    for (Neuron n : outputLayer) {
+      hasher.putString(n.getId(), Charset.defaultCharset());
+      for (Connection c : n.getInputs()) {
+        hasher.putFloat(c.getWeight());
+        hasher.putString(c.getSource().getId(), Charset.defaultCharset());
+      }
+    }
+
+    for (Layer<Neuron> l : hiddenLayers) {
+      for (Neuron n : l) {
+        hasher.putString(n.getId(), Charset.defaultCharset());
+        for (Connection c : n.getInputs()) {
+          hasher.putFloat(c.getWeight());
+          hasher.putString(c.getSource().getId(), Charset.defaultCharset());
+        }
+      }
+    }
+
+    for (Neuron n : inputLayer) {
+      hasher.putString(n.getId(), Charset.defaultCharset());
+    }
+
+    return hasher.hash().asLong();
   }
 
   @Override

@@ -13,7 +13,7 @@ public class InputNeuron extends Neuron {
   }
 
   @Override
-  public float getOutput() {
+  public float getOutput(long networkHash) {
     return value;
   }
 }
