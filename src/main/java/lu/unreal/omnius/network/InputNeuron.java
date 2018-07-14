@@ -1,19 +1,19 @@
 package lu.unreal.omnius.network;
 
 public class InputNeuron extends Neuron {
-  private float value;
+  private double value;
 
   public InputNeuron(String id) {
     super(id);
   }
 
-  public InputNeuron setInput(float value) {
+  public InputNeuron setInput(double value) {
     this.value = value;
     return this;
   }
 
   @Override
-  public float getOutput(long networkHash) {
+  public double getOutput(long networkHash) {
     return value;
   }
 }

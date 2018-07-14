@@ -15,8 +15,8 @@ public class TestMain {
     new NetworkWindow(network.getId())
         .setNetwork(network);
 
-    float[] output = network.calculate(new float[] { 1f, 2f, 3f, 4f });
-    for (float f : output) {
+    double[] output = network.calculate(new double[] { 1.0, 2.0, 3.0, 4.0 });
+    for (double f : output) {
       System.out.println(f);
     }
 

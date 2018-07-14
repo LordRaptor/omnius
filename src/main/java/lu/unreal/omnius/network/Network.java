@@ -40,7 +40,7 @@ public class Network {
     return outputLayer;
   }
 
-  public float[] calculate(float[] input) {
+  public double[] calculate(double[] input) {
     Preconditions.checkArgument(input.length == inputLayer.getNeurons().size(), "Input size does not match input layer");
 
     int index = 0;
@@ -50,7 +50,7 @@ public class Network {
     }
     long inputHash = networkHash(input);
     List<Neuron> outputNeurons = outputLayer.getNeurons();
-    float[] output = new float[outputNeurons.size()];
+    double[] output = new double[outputNeurons.size()];
     index = 0;
     for (Neuron n : outputNeurons) {
       output[index] = n.getOutput(inputHash);
@@ -60,18 +60,18 @@ public class Network {
     return output;
   }
 
-  private long networkHash(float[] input) {
+  private long networkHash(double[] input) {
     HashFunction hf = Hashing.sha256();
     Hasher hasher = hf.newHasher();
 
-    for (float i : input) {
-      hasher.putFloat(i);
+    for (double i : input) {
+      hasher.putDouble(i);
     }
 
     for (Neuron n : outputLayer) {
       hasher.putString(n.getId(), Charset.defaultCharset());
       for (Connection c : n.getInputs()) {
-        hasher.putFloat(c.getWeight());
+        hasher.putDouble(c.getWeight());
         hasher.putString(c.getSource().getId(), Charset.defaultCharset());
       }
     }
@@ -80,7 +80,7 @@ public class Network {
       for (Neuron n : l) {
         hasher.putString(n.getId(), Charset.defaultCharset());
         for (Connection c : n.getInputs()) {
-          hasher.putFloat(c.getWeight());
+          hasher.putDouble(c.getWeight());
           hasher.putString(c.getSource().getId(), Charset.defaultCharset());
         }
       }

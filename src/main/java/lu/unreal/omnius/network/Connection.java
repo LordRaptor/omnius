@@ -6,7 +6,7 @@ public class Connection {
 
   private final String id;
 
-  private float weight;
+  private double weight;
   private final Neuron source;
   private final Neuron target;
 
@@ -17,26 +17,26 @@ public class Connection {
     this.id = source.getId() + "-" + target.getId();
   }
 
-  public Connection(Neuron source, Neuron target, float weight) {
+  public Connection(Neuron source, Neuron target, double weight) {
     this.weight = weight;
     this.source = source;
     this.target = target;
     this.id = source.getId() + "-" + target.getId();
   }
 
-  public float getWeight() {
+  public double getWeight() {
     return weight;
   }
 
-  public void setWeight(float weight) {
+  public void setWeight(double weight) {
     this.weight = weight;
   }
 
-  public float getInput(long networkHash) {
+  public double getInput(long networkHash) {
     return source.getOutput(networkHash);
   }
 
-  public float getOutput(long networkHash) {
+  public double getOutput(long networkHash) {
     return source.getOutput(networkHash) * weight;
   }
 

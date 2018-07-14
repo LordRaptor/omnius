@@ -20,8 +20,8 @@ public class FullyConnectedNetworkBuilder implements NetworkBuilder {
 
   List<Integer> hiddenLayerSizes = new LinkedList<>();
 
-  private Function<Float, Float> activationFunction = Neuron.LOGISTIC_CURVE;
-  private BiFunction<Collection<Connection>, Long, Float> inputSummingFunction = Neuron.DEFAULT_SUMMING_FUNCTION;
+  private Function<Double, Double> activationFunction = Neuron.LOGISTIC_CURVE;
+  private BiFunction<Collection<Connection>, Long, Double> inputSummingFunction = Neuron.DEFAULT_SUMMING_FUNCTION;
 
   public FullyConnectedNetworkBuilder(int inputSize, int outputSize) {
     this.inputSize = inputSize;
@@ -33,12 +33,12 @@ public class FullyConnectedNetworkBuilder implements NetworkBuilder {
     return this;
   }
 
-  public FullyConnectedNetworkBuilder setActivationFunction(Function<Float, Float> activationFunction) {
+  public FullyConnectedNetworkBuilder setActivationFunction(Function<Double, Double> activationFunction) {
     this.activationFunction = activationFunction;
     return this;
   }
 
-  public FullyConnectedNetworkBuilder setInputSummingFunction(BiFunction<Collection<Connection>, Long, Float> inputSummingFunction) {
+  public FullyConnectedNetworkBuilder setInputSummingFunction(BiFunction<Collection<Connection>, Long, Double> inputSummingFunction) {
     this.inputSummingFunction = inputSummingFunction;
     return this;
   }

@@ -17,8 +17,8 @@ public class NetworkTest {
         .addHiddenLayer(8)
         .build("test network");
 
-    float[] input = new float[] { 1f };
-    float[] output = network.calculate(input);
+    double[] input = new double[] { 1f };
+    double[] output = network.calculate(input);
 
     Assert.assertThat(network.calculate(input), IsEqual.equalTo(output));
   }
@@ -26,13 +26,13 @@ public class NetworkTest {
   @Test
   public void testWeightChangeEffective() {
     Network network = new FullyConnectedNetworkBuilder(1, 1)
-        .addHiddenLayer(4)
-        .addHiddenLayer(4)
-        .addHiddenLayer(4)
+        .addHiddenLayer(8)
+        .addHiddenLayer(8)
+        .addHiddenLayer(8)
         .build("test network");
 
-    float[] input = new float[] { 1f };
-    float[] output = network.calculate(input);
+    double[] input = new double[] { 1f };
+    double[] output = network.calculate(input);
 
     network.getHiddenLayers().get(1).getNeuron(2).getInputs().get(2).setWeight(2f);
 

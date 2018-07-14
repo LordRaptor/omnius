@@ -8,20 +8,20 @@ import java.util.function.Function;
 
 public class Neuron {
 
-  public static final BiFunction<Collection<Connection>, Long, Float> DEFAULT_SUMMING_FUNCTION = (l, i) -> (float) l.stream()
+  public static final BiFunction<Collection<Connection>, Long, Double> DEFAULT_SUMMING_FUNCTION = (l, i) -> l.stream()
       .mapToDouble(c -> c.getOutput(i))
       .sum();
 
-  public static final Function<Float, Float> LOGISTIC_CURVE = x -> 1f / (1f + (float) Math.exp(-x));
+  public static final Function<Double, Double> LOGISTIC_CURVE = x -> 1.0 / (1.0 + Math.exp(-x));
 
   private final String id;
 
   private List<Connection> inputs = new LinkedList<>();
 
-  private final Function<Float, Float> activationFunction;
-  private final BiFunction<Collection<Connection>, Long, Float> inputSummingFunction;
+  private final Function<Double, Double> activationFunction;
+  private final BiFunction<Collection<Connection>, Long, Double> inputSummingFunction;
 
-  private float value;
+  private double value;
   private long lastInputHash = -1;
 
   public Neuron(String id) {
@@ -30,13 +30,13 @@ public class Neuron {
     this.inputSummingFunction = DEFAULT_SUMMING_FUNCTION;
   }
 
-  public Neuron(String id, Function<Float, Float> activiationFunction) {
+  public Neuron(String id, Function<Double, Double> activiationFunction) {
     this.id = id;
     this.activationFunction = activiationFunction;
     this.inputSummingFunction = DEFAULT_SUMMING_FUNCTION;
   }
 
-  public Neuron(String id, Function<Float, Float> activationFunction, BiFunction<Collection<Connection>, Long, Float> summingFunction) {
+  public Neuron(String id, Function<Double, Double> activationFunction, BiFunction<Collection<Connection>, Long, Double> summingFunction) {
     this.id = id;
     this.activationFunction = activationFunction;
     this.inputSummingFunction = summingFunction;
@@ -50,9 +50,9 @@ public class Neuron {
     lastInputHash = -1;
   }
 
-  float getOutput(long networkHash) {
+  double getOutput(long networkHash) {
     if (lastInputHash != networkHash) {
-      float input = inputSummingFunction.apply(inputs, networkHash);
+      double input = inputSummingFunction.apply(inputs, networkHash);
       value = activationFunction.apply(input);
       lastInputHash = networkHash;
     }
@@ -68,7 +68,7 @@ public class Neuron {
     addInputConnection(new Connection(source, target));
   }
 
-  public void addInputConnection(Neuron source, Neuron target, float weight) {
+  public void addInputConnection(Neuron source, Neuron target, double weight) {
     addInputConnection(new Connection(source, target, weight));
   }
 
