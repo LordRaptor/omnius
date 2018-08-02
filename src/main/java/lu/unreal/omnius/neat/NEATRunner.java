@@ -121,9 +121,18 @@ public class NEATRunner {
 
     Iterator<Entry<Integer, Species>> iterator = species.entrySet().iterator();
     while (iterator.hasNext()) {
-      if (!speciesToGenomeMap.containsKey(iterator.next().getKey())) {
+      Entry<Integer, Species> entry = iterator.next();
+      if (!speciesToGenomeMap.containsKey(entry.getKey())) {
         iterator.remove();
+      } else {
+        // Update representatives and best member
+        Species s = entry.getValue();
+        List<Genome> genomes = speciesToGenomeMap.get(s.getId());
+        Collections.sort(genomes, FITNESS_ORDERING);
+        s.setRepresentative(genomes.get(0));
+        s.updateBestMember(genomes.get(0), date);
       }
+
     }
 
     return species;
@@ -136,7 +145,6 @@ public class NEATRunner {
 
     for (Genome g : previousPopulation.getGenomes()) {
       g.setAdjustedFitness(g.getFitness() / (speciesToGenomeMap.get(g.getSpecies()).size() - 1));
-      species.get(g.getSpecies()).updateBestMember(g, date);
       species.get(g.getSpecies()).addFitness(g.getAdjustedFitness());
     }
   }

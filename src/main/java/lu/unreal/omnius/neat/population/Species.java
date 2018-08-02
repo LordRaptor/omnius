@@ -58,7 +58,7 @@ public class Species {
 
   public boolean updateBestMember(Genome candidate, int date) {
     Preconditions.checkArgument(candidate != null, "Argument 'candidate' can not be null");
-    if (candidate.getAdjustedFitness() >= this.bestMember.getAdjustedFitness()) {
+    if (candidate.getAdjustedFitness() > this.bestMember.getAdjustedFitness()) {
       this.bestMember = candidate;
       this.lastUpdate = date;
       return true;
