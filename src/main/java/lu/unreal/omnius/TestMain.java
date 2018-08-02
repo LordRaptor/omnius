@@ -1,8 +1,8 @@
 package lu.unreal.omnius;
 
-import lu.unreal.omnius.builder.FullyConnectedNetworkBuilder;
-import lu.unreal.omnius.network.Network;
-import lu.unreal.omnius.visualization.NetworkWindow;
+import lu.unreal.omnius.simple.builder.FullyConnectedNetworkBuilder;
+import lu.unreal.omnius.simple.network.Network;
+import lu.unreal.omnius.simple.visualization.NetworkWindow;
 
 public class TestMain {
 

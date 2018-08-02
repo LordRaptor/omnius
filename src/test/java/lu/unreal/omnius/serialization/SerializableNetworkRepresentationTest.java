@@ -4,9 +4,10 @@ import static org.junit.Assert.assertEquals;
 
 import org.junit.Test;
 
-import lu.unreal.omnius.builder.FullyConnectedNetworkBuilder;
-import lu.unreal.omnius.builder.NetworkBuilder.BuildException;
-import lu.unreal.omnius.network.Network;
+import lu.unreal.omnius.simple.builder.FullyConnectedNetworkBuilder;
+import lu.unreal.omnius.simple.builder.NetworkBuilder.BuildException;
+import lu.unreal.omnius.simple.network.Network;
+import lu.unreal.omnius.simple.serialization.SerializableNetworkRepresentation;
 
 public class SerializableNetworkRepresentationTest {
 

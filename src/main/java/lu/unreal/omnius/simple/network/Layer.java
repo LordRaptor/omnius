@@ -1,4 +1,4 @@
-package lu.unreal.omnius.network;
+package lu.unreal.omnius.simple.network;
 
 import java.util.Collection;
 import java.util.Iterator;

@@ -9,7 +9,8 @@ import org.hamcrest.core.IsNot;
 import org.junit.Assert;
 import org.junit.Test;
 
-import lu.unreal.omnius.builder.FullyConnectedNetworkBuilder;
+import lu.unreal.omnius.simple.builder.FullyConnectedNetworkBuilder;
+import lu.unreal.omnius.simple.network.Network;
 
 public class NetworkTest {
 

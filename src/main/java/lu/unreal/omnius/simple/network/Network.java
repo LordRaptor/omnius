@@ -1,4 +1,4 @@
-package lu.unreal.omnius.network;
+package lu.unreal.omnius.simple.network;
 
 import java.nio.charset.Charset;
 import java.util.HashMap;

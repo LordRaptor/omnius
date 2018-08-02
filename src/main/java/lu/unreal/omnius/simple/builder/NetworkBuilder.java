@@ -1,6 +1,6 @@
-package lu.unreal.omnius.builder;
+package lu.unreal.omnius.simple.builder;
 
-import lu.unreal.omnius.network.Network;
+import lu.unreal.omnius.simple.network.Network;
 
 public interface NetworkBuilder {
 

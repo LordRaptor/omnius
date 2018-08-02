@@ -1,4 +1,4 @@
-package lu.unreal.omnius.builder;
+package lu.unreal.omnius.simple.builder;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -7,11 +7,11 @@ import java.util.List;
 import java.util.function.BiFunction;
 import java.util.function.Function;
 
-import lu.unreal.omnius.network.Connection;
-import lu.unreal.omnius.network.InputNeuron;
-import lu.unreal.omnius.network.Layer;
-import lu.unreal.omnius.network.Network;
-import lu.unreal.omnius.network.Neuron;
+import lu.unreal.omnius.simple.network.Connection;
+import lu.unreal.omnius.simple.network.InputNeuron;
+import lu.unreal.omnius.simple.network.Layer;
+import lu.unreal.omnius.simple.network.Network;
+import lu.unreal.omnius.simple.network.Neuron;
 
 public class FullyConnectedNetworkBuilder implements NetworkBuilder {
 
