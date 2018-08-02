@@ -55,35 +55,34 @@ public class NEATRunner {
    */
   public Population nextGeneration(Population previousPopulation) {
     int date = previousPopulation.getDate() + 1;
+    innovationGenerator.reset();
 
-    // Sort members
+    // Sort genomes
     Collections.sort(previousPopulation.getGenomes(), FITNESS_ORDERING);
-
-    // Species list
 
     LinkedListMultimap<Integer, Genome> speciesToGenomeMap = LinkedListMultimap.create();
 
     // Specification
-    Map<Integer, Species> species = specification(previousPopulation, date, speciesToGenomeMap);
+    Map<Integer, Species> speciesMap = specification(previousPopulation, date, speciesToGenomeMap);
 
     // Adjusted fitness
-    adjustFitnesses(previousPopulation, date, species, speciesToGenomeMap);
+    adjustFitnesses(previousPopulation, date, speciesMap, speciesToGenomeMap);
 
     // Kill stagnant species
-    genocide(date, species);
+    genocide(date, speciesMap);
 
-    Population childPopulation = birthNewPopulation(date, speciesToGenomeMap, species);
+    Population childPopulation = birthNewPopulation(date, speciesToGenomeMap, speciesMap);
 
     return childPopulation;
   }
 
-  private Population birthNewPopulation(int date, LinkedListMultimap<Integer, Genome> speciesToGenomeMap, Map<Integer, Species> species) {
-    Multiset<Species> offspringCounts = assignOffspringCounts(species.values());
+  private Population birthNewPopulation(int date, LinkedListMultimap<Integer, Genome> speciesToGenomeMap, Map<Integer, Species> speciesMap) {
+    Multiset<Species> offspringCounts = assignOffspringCounts(speciesMap.values());
 
     Population childPopulation = new Population(date);
-    childPopulation.setSpecies(species.values());
+    childPopulation.setSpecies(speciesMap.values());
 
-    prepareFitnessProportionateSelection(species.values(), speciesToGenomeMap);
+    prepareFitnessProportionateSelection(speciesMap.values(), speciesToGenomeMap);
 
     offspringCounts.entrySet()
         .forEach(e -> createOffspring(childPopulation, e.getElement(), e.getCount(), speciesToGenomeMap));

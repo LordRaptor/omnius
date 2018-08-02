@@ -77,4 +77,21 @@ public class ConnectionGene {
     return true;
   }
 
+  @Override
+  public String toString() {
+    StringBuilder builder = new StringBuilder();
+    builder.append("[sourceNode=");
+    builder.append(sourceNode);
+    builder.append(", targetNode=");
+    builder.append(targetNode);
+    builder.append(", innovationNumber=");
+    builder.append(innovationNumber);
+    builder.append(", expressed=");
+    builder.append(expressed);
+    builder.append(", weight=");
+    builder.append(weight);
+    builder.append("]");
+    return builder.toString();
+  }
+
 }

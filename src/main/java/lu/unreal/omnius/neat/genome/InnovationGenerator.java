@@ -22,4 +22,14 @@ public class InnovationGenerator {
 
     return innovationNumber++;
   }
+
+  @Override
+  public String toString() {
+    StringBuilder builder = new StringBuilder();
+    builder.append("InnovationGenerator [innovationNumber=");
+    builder.append(innovationNumber);
+    builder.append("]");
+    return builder.toString();
+  }
+
 }

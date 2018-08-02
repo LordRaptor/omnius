@@ -76,8 +76,8 @@ public class Species {
     return this;
   }
 
-  public Species addFitness(double fitness) {
-    this.fitness += fitness;
+  public Species addFitness(double f) {
+    this.fitness += f;
     return this;
   }
 
@@ -128,6 +128,10 @@ public class Species {
     builder.append(name);
     builder.append(", birthdate=");
     builder.append(birthdate);
+    builder.append(", lastUpdate=");
+    builder.append(lastUpdate);
+    builder.append(", fitness=");
+    builder.append(fitness);
     builder.append("]");
     return builder.toString();
   }

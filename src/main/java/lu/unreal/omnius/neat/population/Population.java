@@ -45,4 +45,24 @@ public class Population {
   public int getDate() {
     return date;
   }
+
+  public double getFitness() {
+    return genomes.stream()
+        .mapToDouble(Genome::getFitness)
+        .sum();
+  }
+
+  @Override
+  public String toString() {
+    StringBuilder builder = new StringBuilder();
+    builder.append("Population [species=");
+    builder.append(species);
+    builder.append(", date=");
+    builder.append(date);
+    builder.append(", fitness=");
+    builder.append(getFitness());
+    builder.append("]");
+    return builder.toString();
+  }
+
 }

@@ -27,7 +27,7 @@ public class Crossover {
    *
    * @param parent1
    * @param parent2
-   * @return
+   * @return child
    */
   public Genome crossover(Genome parent1, Genome parent2) {
     Genome child = new Genome();

@@ -106,6 +106,43 @@ public class Configuration {
     return executorService;
   }
 
+  @Override
+  public String toString() {
+    StringBuilder builder2 = new StringBuilder();
+    builder2.append("Configuration [populationSize=");
+    builder2.append(populationSize);
+    builder2.append(", stagnantSpeciesThreshold=");
+    builder2.append(stagnantSpeciesThreshold);
+    builder2.append(", elitismNumber=");
+    builder2.append(elitismNumber);
+    builder2.append(", connectionDisableChance=");
+    builder2.append(connectionDisableChance);
+    builder2.append(", mutationChance=");
+    builder2.append(mutationChance);
+    builder2.append(", structuralMutationChance=");
+    builder2.append(structuralMutationChance);
+    builder2.append(", addNodeMutationChance=");
+    builder2.append(addNodeMutationChance);
+    builder2.append(", weightStepMutationChance=");
+    builder2.append(weightStepMutationChance);
+    builder2.append(", weightStep=");
+    builder2.append(weightStep);
+    builder2.append(", weightRange=");
+    builder2.append(weightRange);
+    builder2.append(", interspeciesBreedingChance=");
+    builder2.append(interspeciesBreedingChance);
+    builder2.append(", speciesCompatibilityThreshold=");
+    builder2.append(speciesCompatibilityThreshold);
+    builder2.append(", c1=");
+    builder2.append(c1);
+    builder2.append(", c2=");
+    builder2.append(c2);
+    builder2.append(", c3=");
+    builder2.append(c3);
+    builder2.append("]");
+    return builder2.toString();
+  }
+
   public static class Builder {
     private int populationSize;
     private int stagnantSpeciesThreshold;
@@ -260,6 +297,43 @@ public class Configuration {
     public Builder setExecutorService(ExecutorService executorService) {
       this.executorService = executorService;
       return this;
+    }
+
+    @Override
+    public String toString() {
+      StringBuilder builder = new StringBuilder();
+      builder.append("Builder [populationSize=");
+      builder.append(populationSize);
+      builder.append(", stagnantSpeciesThreshold=");
+      builder.append(stagnantSpeciesThreshold);
+      builder.append(", elitismNumber=");
+      builder.append(elitismNumber);
+      builder.append(", connectionDisableChance=");
+      builder.append(connectionDisableChance);
+      builder.append(", mutationChance=");
+      builder.append(mutationChance);
+      builder.append(", structuralMutationChance=");
+      builder.append(structuralMutationChance);
+      builder.append(", addNodeMutationChance=");
+      builder.append(addNodeMutationChance);
+      builder.append(", weightStepMutationChance=");
+      builder.append(weightStepMutationChance);
+      builder.append(", weightStep=");
+      builder.append(weightStep);
+      builder.append(", weightRange=");
+      builder.append(weightRange);
+      builder.append(", interspeciesBreedingChance=");
+      builder.append(interspeciesBreedingChance);
+      builder.append(", speciesCompatibilityThreshold=");
+      builder.append(speciesCompatibilityThreshold);
+      builder.append(", c1=");
+      builder.append(c1);
+      builder.append(", c2=");
+      builder.append(c2);
+      builder.append(", c3=");
+      builder.append(c3);
+      builder.append("]");
+      return builder.toString();
     }
 
   }

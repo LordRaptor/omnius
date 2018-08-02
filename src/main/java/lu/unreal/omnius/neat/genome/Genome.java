@@ -135,4 +135,22 @@ public class Genome {
 
     return false;
   }
+
+  @Override
+  public String toString() {
+    StringBuilder builder = new StringBuilder();
+    builder.append("Genome [nodes=");
+    builder.append(nodes);
+    builder.append(", connections=");
+    builder.append(connections);
+    builder.append(", fitness=");
+    builder.append(fitness);
+    builder.append(", adjustedFitness=");
+    builder.append(adjustedFitness);
+    builder.append(", species=");
+    builder.append(species);
+    builder.append("]");
+    return builder.toString();
+  }
+
 }
