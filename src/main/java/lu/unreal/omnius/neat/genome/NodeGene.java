@@ -1,6 +1,6 @@
 package lu.unreal.omnius.neat.genome;
 
-public class NodeGene {
+public class NodeGene implements Comparable<NodeGene> {
 
   public enum NodeType {
     INPUT,
@@ -35,6 +35,11 @@ public class NodeGene {
 
   public NodeGene copy() {
     return new NodeGene(id, type);
+  }
+
+  @Override
+  public int compareTo(NodeGene o) {
+    return Integer.compare(id, o.id);
   }
 
   @Override

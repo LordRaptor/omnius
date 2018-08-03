@@ -187,6 +187,7 @@ public class Genome {
     return nodes.values()
         .stream()
         .filter(n -> n.getType() == type)
+        .sorted()
         .collect(Collectors.toList());
   }
 
