@@ -83,8 +83,16 @@ public class Mutations {
 
   public void mutateConnections(Genome genome, double perturbationProp, double step, Range<Double> weightRange) {
     for (ConnectionGene c : genome.getConnections().values()) {
+      if (!c.isExpressed()) {
+        continue;
+      }
       if (rng.nextDouble() < perturbationProp) {
         c.setWeight(c.getWeight() + (rng.nextBoolean() ? -step : step));
+        if (c.getWeight() < weightRange.lowerEndpoint()) {
+          c.setWeight(weightRange.lowerEndpoint());
+        } else if (c.getWeight() > weightRange.upperEndpoint()) {
+          c.setWeight(weightRange.upperEndpoint());
+        }
       } else {
         c.setWeight(weightRange.lowerEndpoint() + (weightRange.upperEndpoint() - weightRange.lowerEndpoint()) * rng.nextDouble());
       }
