@@ -300,23 +300,24 @@ public class NEATRunner {
           .limit(1)
           .map(Genome::copy)
           .forEach(g -> p.getGenomes().add(g));
+      offsprings--;
     }
 
-    int mutatedOffsprings = (int) Math.floor(offsprings - p.getGenomes().size() * configuration.getMutatedOffspring());
+    for (int i = 0; i < offsprings; i++) {
+      Genome child;
+      if (rng.nextDouble() < configuration.getCrossoverProbability()) {
+        child = crossover(species, speciesToGenomeMap);
+      } else {
+        child = birthMutatedOffspring(species, speciesToGenomeMap);
+      }
 
-    for (int i = 0; i < mutatedOffsprings; i++) {
-      Genome child = birthMutatedOffspring(species, speciesToGenomeMap);
       p.getGenomes().add(child);
-    }
 
-    for (int i = 0; i < offsprings - p.getGenomes().size(); i++) {
-      Genome child = birthChild(species, speciesToGenomeMap);
-      p.getGenomes().add(child);
     }
 
   }
 
-  private Genome birthChild(Species species, Multimap<Integer, Genome> speciesToGenomeMap) throws NEATException {
+  private Genome crossover(Species species, Multimap<Integer, Genome> speciesToGenomeMap) throws NEATException {
     Genome parent1 = selectParent(speciesToGenomeMap.get(species.getId()));
 
     Genome parent2;

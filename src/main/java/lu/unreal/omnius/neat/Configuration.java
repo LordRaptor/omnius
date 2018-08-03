@@ -10,7 +10,7 @@ public class Configuration {
   private int populationSize;
   private int stagnantSpeciesThreshold;
   private int elitismThreshold;
-  private double mutatedOffspring;
+  private double crossoverPropability;
 
   private int inputNodes;
   private int biasNodes;
@@ -58,8 +58,8 @@ public class Configuration {
     return elitismThreshold;
   }
 
-  public double getMutatedOffspring() {
-    return mutatedOffspring;
+  public double getCrossoverProbability() {
+    return crossoverPropability;
   }
 
   public int getInputNodes() {
@@ -134,7 +134,7 @@ public class Configuration {
     private int populationSize;
     private int stagnantSpeciesThreshold;
     private int elitismThreshold;
-    private double mutatedOffspring;
+    private double crossoverPropability;
 
     private int inputNodes;
     private int biasNodes;
@@ -147,7 +147,6 @@ public class Configuration {
     private double addConnectionPropability;
     private double addNodePropability;
 
-    private double disableConnectionPropability;
     private double perturbateWeightProbability;
     private double mutateConnectionsProbability;
 
@@ -176,7 +175,7 @@ public class Configuration {
       configuration.populationSize = populationSize;
       configuration.stagnantSpeciesThreshold = stagnantSpeciesThreshold;
       configuration.elitismThreshold = elitismThreshold;
-      configuration.mutatedOffspring = mutatedOffspring;
+      configuration.crossoverPropability = crossoverPropability;
 
       configuration.inputNodes = inputNodes;
       configuration.biasNodes = biasNodes;
@@ -222,8 +221,8 @@ public class Configuration {
       return this;
     }
 
-    public Builder setMutatedOffspring(double mutatedOffspring) {
-      this.mutatedOffspring = mutatedOffspring;
+    public Builder setCrossoverProbability(double crossoverPropability) {
+      this.crossoverPropability = crossoverPropability;
       return this;
     }
 
@@ -259,11 +258,6 @@ public class Configuration {
 
     public Builder setAddNodePropability(double addNodePropability) {
       this.addNodePropability = addNodePropability;
-      return this;
-    }
-
-    public Builder setDisableConnectionPropability(double disableConnectionPropability) {
-      this.disableConnectionPropability = disableConnectionPropability;
       return this;
     }
 
