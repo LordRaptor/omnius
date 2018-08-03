@@ -3,6 +3,7 @@ package lu.unreal.omnius.neat;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.DoubleSummaryStatistics;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
@@ -136,7 +137,8 @@ public class NEATRunner {
 
     for (Genome g : population.getGenomes()) {
       Optional<Species> maybeSpecies = species.values().stream()
-          .filter(s -> s.isMember(g, configuration.getExcessGenesFactor(), configuration.getDisjointGenesFactor(), configuration.getWeightDifferencesFactor(), configuration.getSpeciesCompatibilityThreshold()))
+          .filter(s -> s.isMember(g, configuration.getExcessGenesFactor(), configuration.getDisjointGenesFactor(), configuration.getWeightDifferencesFactor(),
+              configuration.getSpeciesCompatibilityThreshold()))
           .findFirst();
 
       if (maybeSpecies.isPresent()) {
@@ -205,22 +207,26 @@ public class NEATRunner {
       return;
     }
 
-    double averageSpeciesFitness = speciesMap.values()
+    DoubleSummaryStatistics fitnessStats = speciesMap.values()
         .stream()
         .mapToDouble(Species::getFitness)
-        .average().orElse(0);
+        .summaryStatistics();
 
-    double fitnessThreshhold = averageSpeciesFitness * 0.8;
+    double lowerFitnessThreshold = fitnessStats.getAverage() * 0.5;
+    double upperFitnessThreshold = fitnessStats.getMax() * 0.9;
 
     Iterator<Entry<Integer, Species>> speciesIt = speciesMap.entrySet().iterator();
     while (speciesIt.hasNext()) {
       Species sp = speciesIt.next().getValue();
-      if (configuration.getStagnantSpeciesThreshold() > 0 && date - sp.getLastUpdate() > configuration.getStagnantSpeciesThreshold()) {
-        log.fine(String.format("Annihilated stagnating species '%s'", sp));
+
+      if (sp.getFitness() >= upperFitnessThreshold) {
+        continue;
+      } else if (sp.getFitness() < lowerFitnessThreshold) {
+        log.fine(String.format("Annihilated underperforming species '%s'", sp));
         speciesIt.remove();
         speciesToGenomeMap.removeAll(sp.getId());
-      } else if (sp.getFitness() < fitnessThreshhold) {
-        log.fine(String.format("Annihilated underperforming species '%s'", sp));
+      } else if (configuration.getStagnantSpeciesThreshold() > 0 && date - sp.getLastUpdate() > configuration.getStagnantSpeciesThreshold()) {
+        log.fine(String.format("Annihilated stagnating species '%s'", sp));
         speciesIt.remove();
         speciesToGenomeMap.removeAll(sp.getId());
       }

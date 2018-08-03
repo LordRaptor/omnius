@@ -6,7 +6,7 @@ import lu.unreal.omnius.neat.genome.Genome;
 
 public class Species {
 
-  private final int id;
+  private final Integer id;
   private final String name;
   private final int birthdate;
 
@@ -17,7 +17,7 @@ public class Species {
 
   private double fitness;
 
-  public Species(int id, String name, Genome representative, int date) {
+  public Species(Integer id, String name, Genome representative, int date) {
     this.id = id;
     this.name = name;
     this.representative = representative;
@@ -26,7 +26,7 @@ public class Species {
     this.lastUpdate = date;
   }
 
-  public int getId() {
+  public Integer getId() {
     return id;
   }
 

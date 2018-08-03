@@ -26,7 +26,7 @@ public class Genome implements Comparable<Genome> {
   private double fitness = 0;
   private double adjustedFitness = 0;
   private double selectionFitness = 0;
-  private int species;
+  private Integer species;
 
   private final int inputNodesCount;
   private final int biasNodesCount;
@@ -111,11 +111,11 @@ public class Genome implements Comparable<Genome> {
     return this;
   }
 
-  public int getSpecies() {
+  public Integer getSpecies() {
     return species;
   }
 
-  public void setSpecies(int species) {
+  public void setSpecies(Integer species) {
     this.species = species;
   }
 
