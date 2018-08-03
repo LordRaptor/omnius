@@ -1,8 +1,11 @@
 package lu.unreal.omnius.neat;
 
 import java.util.ArrayList;
+import java.util.LinkedList;
 import java.util.List;
 import java.util.Random;
+import java.util.function.Predicate;
+import java.util.stream.Collectors;
 
 import com.google.common.collect.Range;
 
@@ -29,29 +32,32 @@ public class Mutations {
   public void addConnectionMutate(Genome genome, Range<Double> weightRange) {
 
     // Select random nodes
-    NodeGene node1 = getRandomNode(genome);
-    NodeGene node2 = getRandomNode(genome);
+    NodeGene source = getRandomNode(genome);
 
-    if (genome.isConnected(node1, node2)) {
+    if (source == null) {
       return;
     }
 
-    int sourceNode;
-    int targetNode;
-
-    if (node1.canConnectOutput() && node2.canConnectInput()) {
-      sourceNode = node1.getId();
-      targetNode = node2.getId();
-    } else if (node1.canConnectInput() && node2.canConnectOutput()) {
-      sourceNode = node2.getId();
-      targetNode = node1.getId();
+    NodeGene target;
+    if (source.canConnectOutput()) {
+      final NodeGene localSource = source;
+      target = getRandomNode(genome, n -> n.canConnectInput() && !genome.isConnected(localSource, n) && !hasPath(genome, n, localSource));
     } else {
+      target = source;
+      final NodeGene localTarget = target;
+      source = getRandomNode(genome, n -> n.canConnectOutput() && !genome.isConnected(n, localTarget) && !hasPath(genome, localTarget, n));
+    }
+
+    if (source == null || target == null) {
       return;
     }
+
+    int sourceId = source.getId();
+    int targetId = target.getId();
 
     double weight = weightRange.lowerEndpoint() + (weightRange.upperEndpoint() - weightRange.lowerEndpoint()) * rng.nextDouble();
-    int innovationNumber = innovationGenerator.getNextInnovationNumber(sourceNode, targetNode);
-    genome.addConnection(new ConnectionGene(sourceNode, targetNode, innovationNumber, true, weight));
+    int innovationNumber = innovationGenerator.getNextInnovationNumber(sourceId, targetId);
+    genome.addConnection(new ConnectionGene(sourceId, targetId, innovationNumber, true, weight));
   }
 
   public void addNodeMutate(Genome genome) {
@@ -94,6 +100,43 @@ public class Mutations {
   private NodeGene getRandomNode(Genome genome) {
     ArrayList<NodeGene> nodes = new ArrayList<>(genome.getNodes().values());
 
+    if (nodes.isEmpty()) {
+      return null;
+    }
+
     return nodes.get(rng.nextInt(nodes.size()));
+  }
+
+  private NodeGene getRandomNode(Genome genome, Predicate<NodeGene> predicate) {
+    List<NodeGene> nodes = genome.getNodes().values()
+        .stream()
+        .filter(predicate)
+        .collect(Collectors.toList());
+
+    if (nodes.isEmpty()) {
+      return null;
+    }
+
+    return nodes.get(rng.nextInt(nodes.size()));
+  }
+
+  private boolean hasPath(Genome genome, NodeGene source, NodeGene target) {
+    LinkedList<Integer> nodesQueue = new LinkedList<>();
+
+    nodesQueue.add(source.getId());
+
+    while (!nodesQueue.isEmpty()) {
+      Integer current = nodesQueue.poll();
+      if (current == target.getId()) {
+        return true;
+      }
+      genome.getConnections().values()
+          .stream()
+          .filter(c -> c.getSourceNode() == current)
+          .map(ConnectionGene::getTargetNode)
+          .forEach(nodesQueue::add);
+    }
+
+    return false;
   }
 }
