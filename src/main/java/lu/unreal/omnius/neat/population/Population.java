@@ -52,6 +52,18 @@ public class Population {
         .sum();
   }
 
+  public double getMaxFitness() {
+    return genomes.stream()
+        .mapToDouble(Genome::getFitness)
+        .max().orElse(0);
+  }
+
+  public Optional<Genome> getChampion() {
+    return genomes.stream()
+        .sorted()
+        .findFirst();
+  }
+
   @Override
   public String toString() {
     StringBuilder builder = new StringBuilder();

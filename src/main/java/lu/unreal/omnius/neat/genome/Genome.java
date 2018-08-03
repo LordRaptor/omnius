@@ -14,7 +14,7 @@ import com.google.common.collect.Multimap;
 
 import lu.unreal.omnius.neat.genome.NodeGene.NodeType;
 
-public class Genome {
+public class Genome implements Comparable<Genome> {
 
   private Map<Integer, NodeGene> nodes = new HashMap<>();
   private Map<Integer, ConnectionGene> connections = new HashMap<>();
@@ -218,6 +218,11 @@ public class Genome {
     valuesMap.put(nodeId, output);
     return output;
 
+  }
+
+  @Override
+  public int compareTo(Genome o) {
+    return -Double.compare(fitness, o.fitness);
   }
 
   @Override

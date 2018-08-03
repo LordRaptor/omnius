@@ -21,6 +21,8 @@ import com.google.common.collect.Multiset;
 import com.google.common.collect.Ordering;
 
 import lu.unreal.omnius.neat.genome.Genome;
+import lu.unreal.omnius.neat.genome.NodeGene;
+import lu.unreal.omnius.neat.genome.NodeGene.NodeType;
 import lu.unreal.omnius.neat.population.InnovationGenerator;
 import lu.unreal.omnius.neat.population.Population;
 import lu.unreal.omnius.neat.population.Species;
@@ -48,6 +50,32 @@ public class NEATRunner {
     this.mutations = new Mutations(configuration.getRng(), innovationGenerator);
     this.crossover = new Crossover(configuration.getConnectionDisableChance());
     this.rng = configuration.getRng();
+  }
+
+  public Population createInitalPopulation(int inputCount, int biasCount, int outputCount) {
+    Genome adam = new Genome();
+
+    for (int i = 0; i < inputCount; i++) {
+      adam.addNode(new NodeGene(innovationGenerator.getNextNodeNumber(), NodeType.INPUT));
+    }
+
+    for (int i = 0; i < biasCount; i++) {
+      adam.addNode(new NodeGene(innovationGenerator.getNextNodeNumber(), NodeType.BIAS));
+    }
+
+    for (int i = 0; i < outputCount; i++) {
+      adam.addNode(new NodeGene(innovationGenerator.getNextNodeNumber(), NodeType.OUTPUT));
+    }
+
+    Population p = new Population(0);
+
+    for (int i = 0; i < configuration.getPopulationSize(); i++) {
+      Genome genome = adam.copy();
+      mutations.addConnectionMutate(genome, configuration.getWeightRange());
+      p.getGenomes().add(genome);
+    }
+
+    return p;
   }
 
   /**
