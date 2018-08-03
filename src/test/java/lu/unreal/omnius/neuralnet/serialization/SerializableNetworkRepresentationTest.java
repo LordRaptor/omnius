@@ -1,4 +1,4 @@
-package lu.unreal.omnius.serialization;
+package lu.unreal.omnius.neuralnet.serialization;
 
 import static org.junit.Assert.assertEquals;
 

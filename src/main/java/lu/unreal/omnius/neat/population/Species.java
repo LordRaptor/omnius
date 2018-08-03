@@ -82,7 +82,7 @@ public class Species {
   }
 
   public boolean isMember(Genome candidate, double c1, double c2, double c3, double compatibilityThreshold) {
-    return representative.compatibilityDistance(candidate, c1, c2, c3) <= compatibilityThreshold;
+    return representative.compatibilityDistance(candidate, c1, c2, c3) < compatibilityThreshold;
   }
 
   @Override

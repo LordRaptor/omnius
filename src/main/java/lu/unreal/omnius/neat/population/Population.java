@@ -42,6 +42,12 @@ public class Population {
     return this;
   }
 
+  public Population setSpecies(Map<Integer, Species> s) {
+    this.species.clear();
+    this.species.putAll(s);
+    return this;
+  }
+
   public int getDate() {
     return date;
   }

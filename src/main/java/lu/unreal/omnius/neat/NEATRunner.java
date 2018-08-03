@@ -21,8 +21,6 @@ import com.google.common.collect.Multiset;
 import com.google.common.collect.Ordering;
 
 import lu.unreal.omnius.neat.genome.Genome;
-import lu.unreal.omnius.neat.genome.NodeGene;
-import lu.unreal.omnius.neat.genome.NodeGene.NodeType;
 import lu.unreal.omnius.neat.population.InnovationGenerator;
 import lu.unreal.omnius.neat.population.Population;
 import lu.unreal.omnius.neat.population.Species;
@@ -53,19 +51,7 @@ public class NEATRunner {
   }
 
   public Population createInitalPopulation(int inputCount, int biasCount, int outputCount) {
-    Genome adam = new Genome();
-
-    for (int i = 0; i < inputCount; i++) {
-      adam.addNode(new NodeGene(innovationGenerator.getNextNodeNumber(), NodeType.INPUT));
-    }
-
-    for (int i = 0; i < biasCount; i++) {
-      adam.addNode(new NodeGene(innovationGenerator.getNextNodeNumber(), NodeType.BIAS));
-    }
-
-    for (int i = 0; i < outputCount; i++) {
-      adam.addNode(new NodeGene(innovationGenerator.getNextNodeNumber(), NodeType.OUTPUT));
-    }
+    Genome adam = new Genome(inputCount, biasCount, outputCount);
 
     Population p = new Population(0);
 
@@ -83,8 +69,11 @@ public class NEATRunner {
    *
    * @param previousPopulation
    * @return next population
+   * @throws NEATException
    */
-  public Population nextGeneration(Population previousPopulation) {
+  public Population nextGeneration(Population previousPopulation)
+      throws NEATException {
+
     int date = previousPopulation.getDate() + 1;
     innovationGenerator.reset();
 
@@ -94,25 +83,25 @@ public class NEATRunner {
     LinkedListMultimap<Integer, Genome> speciesToGenomeMap = LinkedListMultimap.create();
 
     // Specification
-    Map<Integer, Species> speciesMap = specification(previousPopulation, date, speciesToGenomeMap);
+    Map<Integer, Species> speciesMap = specification(previousPopulation, speciesToGenomeMap);
 
     // Adjusted fitness
     adjustFitnesses(previousPopulation, date, speciesMap, speciesToGenomeMap);
 
-    // Kill stagnant species
-    genocide(date, speciesMap);
+    // Kill stagnant or underperforming species
+    genocide(date, speciesMap, speciesToGenomeMap);
 
     Population childPopulation = birthNewPopulation(date, speciesToGenomeMap, speciesMap);
 
     return childPopulation;
   }
 
-  private Map<Integer, Species> specification(Population previousPopulation, int date,
+  public Map<Integer, Species> specification(Population population,
       LinkedListMultimap<Integer, Genome> speciesToGenomeMap) {
 
-    Map<Integer, Species> species = new HashMap<>(previousPopulation.getSpecies());
+    Map<Integer, Species> species = new HashMap<>(population.getSpecies());
 
-    for (Genome g : previousPopulation.getGenomes()) {
+    for (Genome g : population.getGenomes()) {
       Optional<Species> maybeSpecies = species.values().stream()
           .filter(s -> s.isMember(g, configuration.getC1(), configuration.getC2(), configuration.getC3(), configuration.getSpeciesCompatibilityThreshold()))
           .findFirst();
@@ -122,7 +111,7 @@ public class NEATRunner {
         g.setSpecies(maybeSpecies.get().getId());
       } else {
         // New species
-        Species newSpecies = birthSpecies(date, innovationGenerator.getNextSpeciesNumber(), g);
+        Species newSpecies = birthSpecies(population.getDate(), innovationGenerator.getNextSpeciesNumber(), g);
         species.put(newSpecies.getId(), newSpecies);
         g.setSpecies(newSpecies.getId());
 
@@ -142,10 +131,12 @@ public class NEATRunner {
         List<Genome> genomes = speciesToGenomeMap.get(s.getId());
         Collections.sort(genomes, FITNESS_ORDERING);
         s.setRepresentative(genomes.get(0));
-        s.updateBestMember(genomes.get(0), date);
+        s.updateBestMember(genomes.get(0), population.getDate());
       }
 
     }
+
+    population.setSpecies(species);
 
     return species;
   }
@@ -162,32 +153,56 @@ public class NEATRunner {
         .forEach(c -> c.setFitness(0));
 
     for (Genome g : previousPopulation.getGenomes()) {
-      g.setAdjustedFitness(g.getFitness() / (speciesToGenomeMap.get(g.getSpecies()).size() - 1));
+      g.setAdjustedFitness(g.getFitness() / (speciesToGenomeMap.get(g.getSpecies()).size()));
       species.get(g.getSpecies()).addFitness(g.getAdjustedFitness());
     }
   }
 
-  private void genocide(int date, Map<Integer, Species> species) {
-    Iterator<Entry<Integer, Species>> speciesIt = species.entrySet().iterator();
+  private void genocide(int date, Map<Integer, Species> speciesMap, LinkedListMultimap<Integer, Genome> speciesToGenomeMap) throws NEATException {
+
+    if (speciesMap.size() <= 3) {
+      return;
+    }
+
+    double averageSpeciesFitness = speciesMap.values()
+        .stream()
+        .mapToDouble(Species::getFitness)
+        .average().orElse(0);
+
+    double fitnessThreshhold = averageSpeciesFitness * 0.8;
+
+    Iterator<Entry<Integer, Species>> speciesIt = speciesMap.entrySet().iterator();
     while (speciesIt.hasNext()) {
       Species sp = speciesIt.next().getValue();
-      if (date - sp.getLastUpdate() > configuration.getStagnantSpeciesThreshold()) {
-        log.fine(String.format("Annihilated species '%s'", sp));
+      if (configuration.getStagnantSpeciesThreshold() > 0 && date - sp.getLastUpdate() > configuration.getStagnantSpeciesThreshold()) {
+        log.fine(String.format("Annihilated stagnating species '%s'", sp));
         speciesIt.remove();
+        speciesToGenomeMap.removeAll(sp.getId());
+      } else if (sp.getFitness() < fitnessThreshhold) {
+        log.fine(String.format("Annihilated underperforming species '%s'", sp));
+        speciesIt.remove();
+        speciesToGenomeMap.removeAll(sp.getId());
       }
+    }
+
+    if (speciesMap.isEmpty()) {
+      throw new NEATException("All species were killed");
     }
   }
 
-  private Population birthNewPopulation(int date, LinkedListMultimap<Integer, Genome> speciesToGenomeMap, Map<Integer, Species> speciesMap) {
+  private Population birthNewPopulation(int date, LinkedListMultimap<Integer, Genome> speciesToGenomeMap, Map<Integer, Species> speciesMap)
+      throws NEATException {
     Multiset<Species> offspringCounts = assignOffspringCounts(speciesMap.values());
 
     Population childPopulation = new Population(date);
-    childPopulation.setSpecies(speciesMap.values());
+    childPopulation.setSpecies(speciesMap);
 
     prepareFitnessProportionateSelection(speciesMap.values(), speciesToGenomeMap);
 
-    offspringCounts.entrySet()
-        .forEach(e -> createOffspring(childPopulation, e.getElement(), e.getCount(), speciesToGenomeMap));
+    for (Multiset.Entry<Species> e : offspringCounts.entrySet()) {
+      createOffspring(childPopulation, e.getElement(), e.getCount(), speciesToGenomeMap);
+    }
+
     return childPopulation;
   }
 
@@ -226,14 +241,17 @@ public class NEATRunner {
       for (Genome g : speciesToGenomeMap.get(s.getId())) {
         accumulatedFitness += g.getSelectionFitness();
         g.setSelectionFitness(accumulatedFitness);
+        if (g.getSelectionFitness() == 0) {
+          break;
+        }
       }
     }
   }
 
-  private void createOffspring(Population p, Species species, int offsprings, Multimap<Integer, Genome> speciesToGenomeMap) {
+  private void createOffspring(Population p, Species species, int offsprings, Multimap<Integer, Genome> speciesToGenomeMap) throws NEATException {
     List<Genome> elites = speciesToGenomeMap.get(species.getId())
         .stream()
-        .limit(configuration.getElitismNumber())
+        .limit(Math.min(configuration.getElitismNumber(), offsprings))
         .map(Genome::copy)
         .collect(Collectors.toList());
     p.getGenomes().addAll(elites);
@@ -245,11 +263,11 @@ public class NEATRunner {
 
   }
 
-  private Genome birthChild(Species species, Multimap<Integer, Genome> speciesToGenomeMap) {
+  private Genome birthChild(Species species, Multimap<Integer, Genome> speciesToGenomeMap) throws NEATException {
     Genome parent1 = selectParent(speciesToGenomeMap.get(species.getId()));
 
     Genome parent2;
-    if (rng.nextDouble() < configuration.getInterspeciesBreedingChance()) {
+    if (rng.nextDouble() < configuration.getInterspeciesBreedingChance() || speciesToGenomeMap.get(species.getId()).size() == 1) {
       // Random other species
       List<Integer> speciesIds = new ArrayList<>(speciesToGenomeMap.keySet());
 
@@ -273,7 +291,7 @@ public class NEATRunner {
     return child;
   }
 
-  private Genome selectParent(Collection<Genome> genomes) {
+  private Genome selectParent(Collection<Genome> genomes) throws NEATException {
     double threshold = rng.nextDouble();
     for (Genome g : genomes) {
       if (threshold < g.getSelectionFitness()) {
@@ -281,7 +299,7 @@ public class NEATRunner {
       }
     }
 
-    throw new IllegalStateException("No genome found for fitness " + threshold);
+    throw new NEATException("No genome found for fitness " + threshold);
   }
 
   private void mutate(Genome genome) {
@@ -297,6 +315,18 @@ public class NEATRunner {
       } else {
         mutations.connectionWeightMutate(genome, configuration.getWeightRange());
       }
+    }
+
+  }
+
+  public static class NEATException extends Exception {
+
+    public NEATException(String message, Throwable cause) {
+      super(message, cause);
+    }
+
+    public NEATException(String message) {
+      super(message);
     }
 
   }

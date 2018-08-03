@@ -1,4 +1,4 @@
-package lu.unreal.omnius.network;
+package lu.unreal.omnius.neuralnet.network;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;

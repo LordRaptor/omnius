@@ -1,6 +1,6 @@
 package lu.unreal.omnius.neat.genome;
 
-public class ConnectionGene {
+public class ConnectionGene implements Comparable<ConnectionGene> {
 
   private final int sourceNode;
   private final int targetNode;
@@ -52,10 +52,16 @@ public class ConnectionGene {
   }
 
   @Override
+  public int compareTo(ConnectionGene o) {
+    return Integer.compare(innovationNumber, o.innovationNumber);
+  }
+
+  @Override
   public int hashCode() {
     final int prime = 31;
     int result = 1;
-    result = prime * result + innovationNumber;
+    result = prime * result + sourceNode;
+    result = prime * result + targetNode;
     return result;
   }
 
@@ -71,7 +77,10 @@ public class ConnectionGene {
       return false;
     }
     ConnectionGene other = (ConnectionGene) obj;
-    if (innovationNumber != other.innovationNumber) {
+    if (sourceNode != other.sourceNode) {
+      return false;
+    }
+    if (targetNode != other.targetNode) {
       return false;
     }
     return true;

@@ -9,7 +9,6 @@ public class InnovationGenerator {
 
   private int innovationNumber = 0;
   private int speciesNumber = 0;
-  private int nodeNumber = 0;
 
   public void reset() {
     innovationTable.clear();
@@ -29,10 +28,6 @@ public class InnovationGenerator {
     return speciesNumber++;
   }
 
-  public int getNextNodeNumber() {
-    return nodeNumber++;
-  }
-
   @Override
   public String toString() {
     StringBuilder builder = new StringBuilder();
@@ -40,8 +35,6 @@ public class InnovationGenerator {
     builder.append(innovationNumber);
     builder.append(", speciesNumber=");
     builder.append(speciesNumber);
-    builder.append(", nodeNumber=");
-    builder.append(nodeNumber);
     builder.append("]");
     return builder.toString();
   }
