@@ -14,7 +14,7 @@ import lu.unreal.omnius.neat.population.Population;
 
 public class PopulationWriter implements Closeable, Flushable {
 
-  static final String SEPERATOR = "POP_END";
+  static final String SEPERATOR = "EOL";
 
   private final OutputStreamWriter writer;
   private boolean closed = false;

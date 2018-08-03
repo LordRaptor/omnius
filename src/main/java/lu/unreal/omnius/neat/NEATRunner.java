@@ -10,6 +10,7 @@ import java.util.Map;
 import java.util.Map.Entry;
 import java.util.Optional;
 import java.util.Random;
+import java.util.logging.Logger;
 import java.util.stream.Collectors;
 
 import com.google.common.collect.HashMultimap;
@@ -25,6 +26,8 @@ import lu.unreal.omnius.neat.population.Population;
 import lu.unreal.omnius.neat.population.Species;
 
 public class NEATRunner {
+
+  private static final Logger log = Logger.getLogger(NEATRunner.class.getName());
 
   private final Configuration configuration;
 
@@ -103,6 +106,7 @@ public class NEATRunner {
     while (iterator.hasNext()) {
       Entry<Integer, Species> entry = iterator.next();
       if (!speciesToGenomeMap.containsKey(entry.getKey())) {
+        log.fine(String.format("Species '%s' went extinct", entry.getValue()));
         iterator.remove();
       } else {
         // Update representatives and best member
@@ -120,6 +124,7 @@ public class NEATRunner {
 
   private Species birthSpecies(int date, int speciesId, Genome g) {
     Species newSpecies = new Species(speciesId, "Species " + date + "-" + speciesId, g, date);
+    log.fine("Birthed new species :" + newSpecies);
     return newSpecies;
   }
 
@@ -139,6 +144,7 @@ public class NEATRunner {
     while (speciesIt.hasNext()) {
       Species sp = speciesIt.next().getValue();
       if (date - sp.getLastUpdate() > configuration.getStagnantSpeciesThreshold()) {
+        log.fine(String.format("Annihilated species '%s'", sp));
         speciesIt.remove();
       }
     }

@@ -1,10 +1,14 @@
 package lu.unreal.omnius;
 
+import java.util.logging.Logger;
+
 import lu.unreal.omnius.simple.builder.FullyConnectedNetworkBuilder;
 import lu.unreal.omnius.simple.network.Network;
 import lu.unreal.omnius.simple.visualization.NetworkWindow;
 
 public class TestMain {
+
+  private static final Logger log = Logger.getLogger(TestMain.class.getName());
 
   public static void main(String[] args) {
     Network network = new FullyConnectedNetworkBuilder(4, 4)
@@ -17,7 +21,7 @@ public class TestMain {
 
     double[] output = network.calculate(new double[] { 1.0, 2.0, 3.0, 4.0 });
     for (double f : output) {
-      System.out.println(f);
+      log.info(Double.toString(f));
     }
 
   }
