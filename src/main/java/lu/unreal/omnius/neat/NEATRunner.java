@@ -73,6 +73,7 @@ public class NEATRunner {
       genocide(population.getDate(), speciesMap, speciesToGenomeMap);
 
       // New population
+      innovationGenerator.reset();
       population = birthNewPopulation(population.getDate() + 1, speciesToGenomeMap, speciesMap);
       environment.evalulateFitness(population);
 
@@ -212,6 +213,7 @@ public class NEATRunner {
         .mapToDouble(Species::getFitness)
         .summaryStatistics();
 
+    // TODO: Figure out the correct way to identify stagnant species
     double lowerFitnessThreshold = fitnessStats.getAverage() * 0.5;
     double upperFitnessThreshold = fitnessStats.getMax() * 0.9;
 
