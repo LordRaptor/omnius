@@ -235,7 +235,7 @@ public class Genome implements Comparable<Genome> {
     double[] output = new double[outputNodesCount];
     index = 0;
     for (NodeGene o : outputNodes) {
-      output[index++] = evaluateNode(o.getId(), activationFunction, valuesMap, connectionMap, 100);
+      output[index++] = evaluateNode(o.getId(), activationFunction, valuesMap, connectionMap);
     }
 
     return output;
@@ -262,20 +262,7 @@ public class Genome implements Comparable<Genome> {
   private double evaluateNode(Integer nodeId,
       Function<Double, Double> activationFunction,
       Map<Integer, Double> valuesMap,
-      Multimap<Integer, ConnectionGene> connectionMap,
-      int limit) {
-    if (limit <= 0) {
-      System.out.println("Limit reached");
-      System.out.println("Nodes: " + nodes.values().stream()
-          .map(n -> String.format("%d:%s", n.getId(), n.getType()))
-          .collect(Collectors.joining(", ")));
-      System.out.println("Connect.ions: " + connections.values().stream()
-          .filter(c -> nodes.containsKey(c.getSourceNode()))
-          .filter(c -> nodes.containsKey(c.getTargetNode()))
-          .map(n -> String.format("[%d, %d]", n.getSourceNode(), n.getTargetNode()))
-          .collect(Collectors.joining(", ")));
-      return 0;
-    }
+      Multimap<Integer, ConnectionGene> connectionMap) {
     if (!nodes.containsKey(nodeId)) {
       return 0;
     }
@@ -286,7 +273,7 @@ public class Genome implements Comparable<Genome> {
     // Sum inputs
     double input = 0;
     for (ConnectionGene c : connectionMap.get(nodeId)) {
-      input += c.getWeight() * evaluateNode(c.getSourceNode(), activationFunction, valuesMap, connectionMap, limit - 1);
+      input += c.getWeight() * evaluateNode(c.getSourceNode(), activationFunction, valuesMap, connectionMap);
     }
     double output = activationFunction.apply(input);
     valuesMap.put(nodeId, output);
