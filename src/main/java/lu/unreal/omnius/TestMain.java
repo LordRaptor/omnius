@@ -2,9 +2,9 @@ package lu.unreal.omnius;
 
 import java.util.logging.Logger;
 
-import lu.unreal.omnius.simple.builder.FullyConnectedNetworkBuilder;
-import lu.unreal.omnius.simple.network.Network;
-import lu.unreal.omnius.simple.visualization.NetworkWindow;
+import lu.unreal.omnius.neuralnet.builder.FullyConnectedNetworkBuilder;
+import lu.unreal.omnius.neuralnet.network.Network;
+import lu.unreal.omnius.neuralnet.visualization.NetworkWindow;
 
 public class TestMain {
 

@@ -1,11 +1,11 @@
-package lu.unreal.omnius.simple.visualization;
+package lu.unreal.omnius.neuralnet.visualization;
 
 import java.awt.Dimension;
 import java.awt.HeadlessException;
 
 import javax.swing.JFrame;
 
-import lu.unreal.omnius.simple.network.Network;
+import lu.unreal.omnius.neuralnet.network.Network;
 
 public class NetworkWindow extends JFrame {
 

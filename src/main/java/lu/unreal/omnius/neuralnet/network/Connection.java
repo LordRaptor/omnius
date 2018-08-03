@@ -1,4 +1,4 @@
-package lu.unreal.omnius.simple.network;
+package lu.unreal.omnius.neuralnet.network;
 
 import java.util.Random;
 

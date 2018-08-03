@@ -1,4 +1,4 @@
-package lu.unreal.omnius.simple.serialization;
+package lu.unreal.omnius.neuralnet.serialization;
 
 import java.io.Serializable;
 import java.util.Collection;
@@ -12,13 +12,13 @@ import java.util.stream.Collectors;
 
 import com.google.common.collect.ImmutableList;
 
-import lu.unreal.omnius.simple.builder.NetworkBuilder;
-import lu.unreal.omnius.simple.builder.NetworkBuilder.BuildException;
-import lu.unreal.omnius.simple.network.Connection;
-import lu.unreal.omnius.simple.network.InputNeuron;
-import lu.unreal.omnius.simple.network.Layer;
-import lu.unreal.omnius.simple.network.Network;
-import lu.unreal.omnius.simple.network.Neuron;
+import lu.unreal.omnius.neuralnet.builder.NetworkBuilder;
+import lu.unreal.omnius.neuralnet.builder.NetworkBuilder.BuildException;
+import lu.unreal.omnius.neuralnet.network.Connection;
+import lu.unreal.omnius.neuralnet.network.InputNeuron;
+import lu.unreal.omnius.neuralnet.network.Layer;
+import lu.unreal.omnius.neuralnet.network.Network;
+import lu.unreal.omnius.neuralnet.network.Neuron;
 
 /**
  * Represent the network in a way it can easily be serialized by any serializer

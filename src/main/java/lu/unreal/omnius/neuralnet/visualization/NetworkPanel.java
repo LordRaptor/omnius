@@ -1,4 +1,4 @@
-package lu.unreal.omnius.simple.visualization;
+package lu.unreal.omnius.neuralnet.visualization;
 
 import java.awt.Color;
 import java.awt.Font;
@@ -14,10 +14,10 @@ import java.util.Map;
 
 import javax.swing.JPanel;
 
-import lu.unreal.omnius.simple.network.Connection;
-import lu.unreal.omnius.simple.network.Layer;
-import lu.unreal.omnius.simple.network.Network;
-import lu.unreal.omnius.simple.network.Neuron;
+import lu.unreal.omnius.neuralnet.network.Connection;
+import lu.unreal.omnius.neuralnet.network.Layer;
+import lu.unreal.omnius.neuralnet.network.Network;
+import lu.unreal.omnius.neuralnet.network.Neuron;
 
 public class NetworkPanel extends JPanel {
 

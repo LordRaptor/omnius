@@ -1,4 +1,4 @@
-package lu.unreal.omnius.simple.network;
+package lu.unreal.omnius.neuralnet.network;
 
 public class InputNeuron extends Neuron {
   private double value;
