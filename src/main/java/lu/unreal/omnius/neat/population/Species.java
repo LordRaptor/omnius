@@ -56,11 +56,10 @@ public class Species {
     return bestMember;
   }
 
-  public boolean updateBestMember(Genome candidate, int date) {
+  public boolean updateBestMember(Genome candidate) {
     Preconditions.checkArgument(candidate != null, "Argument 'candidate' can not be null");
     if (candidate.getAdjustedFitness() > this.bestMember.getAdjustedFitness()) {
       this.bestMember = candidate;
-      this.lastUpdate = date;
       return true;
     }
     return false;
@@ -71,7 +70,10 @@ public class Species {
     return fitness;
   }
 
-  public Species setFitness(double fitness) {
+  public Species setFitness(double fitness, int date) {
+    if (this.fitness < fitness) {
+      this.lastUpdate = date;
+    }
     this.fitness = fitness;
     return this;
   }

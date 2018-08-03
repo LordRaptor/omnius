@@ -3,6 +3,7 @@ package lu.unreal.omnius.neat;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Random;
+import java.util.TreeSet;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
@@ -27,17 +28,7 @@ public class Mutations {
     this(new Random(), innovationGenerator);
   }
 
-  public void addConnectionMutate(Genome genome, Range<Double> weightRange) {
-    if (genome.hasCycle() || genome.hasDuplicateConnections()) {
-
-      System.out.println("Nodes: " + genome.getNodes().stream()
-          .map(n -> String.format("%d:%s", n.getId(), n.getType()))
-          .collect(Collectors.joining(", ")));
-      System.out.println("Connections: " + genome.getConnections().values().stream()
-          .map(n -> String.format("[%d, %d]", n.getSourceNode(), n.getTargetNode()))
-          .collect(Collectors.joining(", ")));
-      System.out.println("Add connection failure before");
-    }
+  public void addConnection(Genome genome, Range<Double> weightRange) {
 
     // Select random nodes
     NodeGene source = getRandomNode(genome);
@@ -66,30 +57,9 @@ public class Mutations {
     double weight = weightRange.lowerEndpoint() + (weightRange.upperEndpoint() - weightRange.lowerEndpoint()) * rng.nextDouble();
     int innovationNumber = innovationGenerator.getNextInnovationNumber(sourceId, targetId);
     genome.addConnection(new ConnectionGene(sourceId, targetId, innovationNumber, true, weight));
-
-    if (genome.hasCycle() || genome.hasDuplicateConnections()) {
-
-      System.out.println("Nodes: " + genome.getNodes().stream()
-          .map(n -> String.format("%d:%s", n.getId(), n.getType()))
-          .collect(Collectors.joining(", ")));
-      System.out.println("Connections: " + genome.getConnections().values().stream()
-          .map(n -> String.format("[%d, %d]", n.getSourceNode(), n.getTargetNode()))
-          .collect(Collectors.joining(", ")));
-      System.out.println("Add connection failure");
-    }
   }
 
-  public void addNodeMutate(Genome genome) {
-    if (genome.hasCycle() || genome.hasDuplicateConnections()) {
-      System.out.println("Nodes: " + genome.getNodes().stream()
-          .map(n -> String.format("%d:%s", n.getId(), n.getType()))
-          .collect(Collectors.joining(", ")));
-      System.out.println("Connections: " + genome.getConnections().values().stream()
-          .map(n -> String.format("[%d, %d]", n.getSourceNode(), n.getTargetNode()))
-          .collect(Collectors.joining(", ")));
-      System.out.println("Add node failure before");
-    }
-
+  public void addNode(Genome genome) {
     ConnectionGene connection = getRandomConnection(genome);
 
     if (connection == null) {
@@ -109,37 +79,26 @@ public class Mutations {
     innovationNumber = innovationGenerator.getNextInnovationNumber(newNode, target);
     genome.addConnection(new ConnectionGene(newNode, target, innovationNumber, true, connection.getWeight()));
 
-    if (genome.hasCycle() || genome.hasDuplicateConnections()) {
-      System.out.println("Nodes: " + genome.getNodes().stream()
-          .map(n -> String.format("%d:%s", n.getId(), n.getType()))
-          .collect(Collectors.joining(", ")));
-      System.out.println("Connections: " + genome.getConnections().values().stream()
-          .map(n -> String.format("[%d, %d]", n.getSourceNode(), n.getTargetNode()))
-          .collect(Collectors.joining(", ")));
-      System.out.println("Add node failure");
+  }
+
+  public void mutateConnections(Genome genome, double perturbationProp, double step, Range<Double> weightRange) {
+    for (ConnectionGene c : genome.getConnections().values()) {
+      if (rng.nextDouble() < perturbationProp) {
+        c.setWeight(c.getWeight() + (rng.nextBoolean() ? -step : step));
+      } else {
+        c.setWeight(weightRange.lowerEndpoint() + (weightRange.upperEndpoint() - weightRange.lowerEndpoint()) * rng.nextDouble());
+      }
     }
   }
 
-  public void connectionWeightMutate(Genome genome, Range<Double> weightRange) {
+  public void disableConnection(Genome genome) {
     ConnectionGene c = getRandomConnection(genome);
 
     if (c == null) {
       return;
     }
 
-    c.setWeight(weightRange.lowerEndpoint() + (weightRange.upperEndpoint() - weightRange.lowerEndpoint()) * rng.nextDouble());
-  }
-
-  public void connectionWeightStepwiseMutable(Genome input, double step) {
-
-    // Randomly select connection
-    ConnectionGene c = getRandomConnection(input);
-
-    if (c == null) {
-      return;
-    }
-
-    c.setWeight(c.getWeight() + (rng.nextBoolean() ? -step : step));
+    c.setExpressed(false);
   }
 
   private ConnectionGene getRandomConnection(Genome genome) {
@@ -182,15 +141,20 @@ public class Mutations {
 
     nodesQueue.add(source.getId());
 
+    TreeSet<Integer> visited = new TreeSet<>();
+
     while (!nodesQueue.isEmpty()) {
       Integer current = nodesQueue.poll();
+      visited.add(current);
       if (current == target.getId()) {
         return true;
       }
+
       genome.getConnections().values()
           .stream()
           .filter(c -> c.getSourceNode() == current)
           .map(ConnectionGene::getTargetNode)
+          .filter(n -> !visited.contains(n))
           .filter(n -> !nodesQueue.contains(n))
           .forEach(nodesQueue::add);
     }

@@ -4,7 +4,9 @@ import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
-public class GenomeTest {
+import lu.unreal.omnius.neat.GenomeHelper;
+
+public class GenomeHelperTest {
 
   @Test
   public void testHasCycle() {
@@ -14,7 +16,7 @@ public class GenomeTest {
     genome.addConnection(new ConnectionGene(3, 4, 2, true, 1));
     genome.addConnection(new ConnectionGene(4, 3, 3, true, 1));
 
-    assertTrue(genome.hasCycle());
+    assertTrue(GenomeHelper.hasCycle(genome));
 
   }
 }

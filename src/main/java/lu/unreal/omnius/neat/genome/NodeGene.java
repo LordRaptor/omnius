@@ -9,7 +9,7 @@ public class NodeGene implements Comparable<NodeGene> {
     OUTPUT;
   }
 
-  private final int id;
+  private final Integer id;
   private final NodeType type;
 
   public NodeGene(int id, NodeType type) {
@@ -17,7 +17,7 @@ public class NodeGene implements Comparable<NodeGene> {
     this.type = type;
   }
 
-  public int getId() {
+  public Integer getId() {
     return id;
   }
 
@@ -39,7 +39,7 @@ public class NodeGene implements Comparable<NodeGene> {
 
   @Override
   public int compareTo(NodeGene o) {
-    return Integer.compare(id, o.id);
+    return id.compareTo(o.id);
   }
 
   @Override

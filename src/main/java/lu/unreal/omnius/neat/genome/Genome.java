@@ -7,7 +7,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.SortedMap;
 import java.util.TreeMap;
-import java.util.TreeSet;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -71,10 +70,17 @@ public class Genome implements Comparable<Genome> {
   }
 
   public Genome addConnection(ConnectionGene connection) {
-    if (connections.values().stream()
-        .noneMatch(c -> c.equals(connection))) {
-      connections.put(connection.getInnovationNumber(), connection);
-    }
+    connections.put(connection.getInnovationNumber(), connection);
+    return this;
+  }
+
+  public Genome removeConnection(ConnectionGene connection) {
+    connections.remove(connection.getInnovationNumber());
+    return this;
+  }
+
+  public Genome removeConnection(Integer innovationNumber) {
+    connections.remove(innovationNumber);
     return this;
   }
 
@@ -121,65 +127,6 @@ public class Genome implements Comparable<Genome> {
         .forEach(copy::addConnection);
 
     return copy;
-  }
-
-  public boolean hasCycle() {
-    // Create connection map to avoid looping more than once over the
-    // connections
-    Multimap<Integer, ConnectionGene> connectionMap = HashMultimap.create();
-    for (ConnectionGene c : connections.values()) {
-      if (c.isExpressed()) {
-        connectionMap.put(c.getSourceNode(), c);
-      }
-    }
-
-    Set<Integer> whiteSet = new TreeSet<>();
-    Set<Integer> graySet = new TreeSet<>();
-    Set<Integer> blackSet = new TreeSet<>();
-
-    generateNodes();
-    whiteSet.addAll(nodes.keySet());
-
-    while (!whiteSet.isEmpty()) {
-      Integer current = whiteSet.iterator().next();
-      if (dfs(current, whiteSet, graySet, blackSet, connectionMap)) {
-        return true;
-      }
-
-    }
-
-    return false;
-
-  }
-
-  private boolean dfs(Integer current, Set<Integer> whiteSet, Set<Integer> graySet, Set<Integer> blackSet, Multimap<Integer, ConnectionGene> connectionMap) {
-    move(current, whiteSet, graySet);
-
-    for (ConnectionGene c : connectionMap.get(current)) {
-      Integer target = c.getTargetNode();
-      if (blackSet.contains(target)) {
-        continue;
-      }
-      if (graySet.contains(target)) {
-        return true;
-      }
-      if (dfs(target, whiteSet, graySet, blackSet, connectionMap)) {
-        return true;
-      }
-    }
-
-    move(current, graySet, blackSet);
-
-    return false;
-  }
-
-  private void move(Integer current, Set<Integer> source, Set<Integer> target) {
-    source.remove(current);
-    target.add(current);
-  }
-
-  public boolean hasDuplicateConnections() {
-    return new HashSet<>(connections.values()).size() != connections.size();
   }
 
   public double compatibilityDistance(Genome other, double c1, double c2, double c3) {
@@ -247,10 +194,7 @@ public class Genome implements Comparable<Genome> {
 
   public boolean isConnected(NodeGene node1, NodeGene node2) {
     for (ConnectionGene c : connections.values()) {
-      Set<Integer> sourceAndTargetSet = new HashSet<>();
-      sourceAndTargetSet.add(c.getSourceNode());
-      sourceAndTargetSet.add(c.getTargetNode());
-      if (sourceAndTargetSet.contains(node1.getId()) && sourceAndTargetSet.contains(node2.getId())) {
+      if (c.contains(node1) && c.contains(node2)) {
         return true;
       }
     }
@@ -260,19 +204,6 @@ public class Genome implements Comparable<Genome> {
 
   public double[] evaluate(double[] input, Function<Double, Double> activationFunction) {
     generateNodes();
-    if (hasCycle()) {
-      System.out.println("Cycle detected");
-      System.out.println("Nodes: " + nodes.values().stream()
-          .map(n -> String.format("%d:%s", n.getId(), n.getType()))
-          .collect(Collectors.joining(", ")));
-      System.out.println("Connections: " + connections.values().stream()
-          .filter(c -> nodes.containsKey(c.getSourceNode()))
-          .filter(c -> nodes.containsKey(c.getTargetNode()))
-          .map(n -> String.format("[%d, %d]", n.getSourceNode(), n.getTargetNode()))
-          .collect(Collectors.joining(", ")));
-
-      return new double[0];
-    }
     List<NodeGene> inputNodes = getNodesOfType(NodeType.INPUT);
     Preconditions.checkArgument(input.length == inputNodes.size(), "Argument 'input' must have " + inputNodes.size() + " elements");
 
@@ -318,6 +249,51 @@ public class Genome implements Comparable<Genome> {
         .collect(Collectors.toList());
   }
 
+  /**
+   * Evaluates nodes recursively, will terminate since valuesMap contains the
+   * inputs
+   *
+   * @param nodeId
+   * @param activationFunction
+   * @param valuesMap
+   * @param connectionMap
+   * @return
+   */
+  private double evaluateNode(Integer nodeId,
+      Function<Double, Double> activationFunction,
+      Map<Integer, Double> valuesMap,
+      Multimap<Integer, ConnectionGene> connectionMap,
+      int limit) {
+    if (limit <= 0) {
+      System.out.println("Limit reached");
+      System.out.println("Nodes: " + nodes.values().stream()
+          .map(n -> String.format("%d:%s", n.getId(), n.getType()))
+          .collect(Collectors.joining(", ")));
+      System.out.println("Connect.ions: " + connections.values().stream()
+          .filter(c -> nodes.containsKey(c.getSourceNode()))
+          .filter(c -> nodes.containsKey(c.getTargetNode()))
+          .map(n -> String.format("[%d, %d]", n.getSourceNode(), n.getTargetNode()))
+          .collect(Collectors.joining(", ")));
+      return 0;
+    }
+    if (!nodes.containsKey(nodeId)) {
+      return 0;
+    }
+    if (valuesMap.containsKey(nodeId)) {
+      return valuesMap.get(nodeId);
+    }
+
+    // Sum inputs
+    double input = 0;
+    for (ConnectionGene c : connectionMap.get(nodeId)) {
+      input += c.getWeight() * evaluateNode(c.getSourceNode(), activationFunction, valuesMap, connectionMap, limit - 1);
+    }
+    double output = activationFunction.apply(input);
+    valuesMap.put(nodeId, output);
+    return output;
+
+  }
+
   private void generateNodes() {
     int nodeIndex = 1;
     nodes.clear();
@@ -347,51 +323,6 @@ public class Genome implements Comparable<Genome> {
         nodes.put(targetNode, new NodeGene(targetNode, NodeType.HIDDEN));
       }
     }
-  }
-
-  /**
-   * Evaluates nodes recursively, will terminate since valuesMap contains the
-   * inputs
-   *
-   * @param nodeId
-   * @param activationFunction
-   * @param valuesMap
-   * @param connectionMap
-   * @return
-   */
-  private double evaluateNode(Integer nodeId,
-      Function<Double, Double> activationFunction,
-      Map<Integer, Double> valuesMap,
-      Multimap<Integer, ConnectionGene> connectionMap,
-      int limit) {
-    if (limit <= 0) {
-      System.out.println("Limit reached");
-      System.out.println("Nodes: " + nodes.values().stream()
-          .map(n -> String.format("%d:%s", n.getId(), n.getType()))
-          .collect(Collectors.joining(", ")));
-      System.out.println("Connections: " + connections.values().stream()
-          .filter(c -> nodes.containsKey(c.getSourceNode()))
-          .filter(c -> nodes.containsKey(c.getTargetNode()))
-          .map(n -> String.format("[%d, %d]", n.getSourceNode(), n.getTargetNode()))
-          .collect(Collectors.joining(", ")));
-      return 0;
-    }
-    if (!nodes.containsKey(nodeId)) {
-      return 0;
-    }
-    if (valuesMap.containsKey(nodeId)) {
-      return valuesMap.get(nodeId);
-    }
-
-    // Sum inputs
-    double input = 0;
-    for (ConnectionGene c : connectionMap.get(nodeId)) {
-      input += c.getWeight() * evaluateNode(c.getSourceNode(), activationFunction, valuesMap, connectionMap, limit - 1);
-    }
-    double output = activationFunction.apply(input);
-    valuesMap.put(nodeId, output);
-    return output;
-
   }
 
   @Override

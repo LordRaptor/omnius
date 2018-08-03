@@ -2,8 +2,8 @@ package lu.unreal.omnius.neat.genome;
 
 public class ConnectionGene implements Comparable<ConnectionGene> {
 
-  private final int sourceNode;
-  private final int targetNode;
+  private final Integer sourceNode;
+  private final Integer targetNode;
   private final int innovationNumber;
 
   private boolean expressed;
@@ -17,11 +17,11 @@ public class ConnectionGene implements Comparable<ConnectionGene> {
     this.weight = weight;
   }
 
-  public int getSourceNode() {
+  public Integer getSourceNode() {
     return sourceNode;
   }
 
-  public int getTargetNode() {
+  public Integer getTargetNode() {
     return targetNode;
   }
 
@@ -49,6 +49,14 @@ public class ConnectionGene implements Comparable<ConnectionGene> {
 
   public ConnectionGene copy() {
     return new ConnectionGene(sourceNode, targetNode, innovationNumber, expressed, weight);
+  }
+
+  public boolean contains(NodeGene node) {
+    return contains(node.getId());
+  }
+
+  public boolean contains(Integer node) {
+    return sourceNode == node || targetNode == node;
   }
 
   @Override

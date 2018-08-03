@@ -2,26 +2,35 @@ package lu.unreal.omnius.neat;
 
 import java.util.Random;
 
+import com.google.common.base.Preconditions;
 import com.google.common.collect.Range;
 
 public class Configuration {
 
   private int populationSize;
   private int stagnantSpeciesThreshold;
-  private int elitismNumber;
+  private int elitismThreshold;
+  private double mutatedOffspring;
 
-  private double connectionDisableChance;
+  private int inputNodes;
+  private int biasNodes;
+  private int outputNodes;
 
-  private double mutationChance;
+  private double inheritDisabledConnectionProbability;
 
-  private double structuralMutationChance;
-  private double addNodeMutationChance;
-  private double weightStepMutationChance;
+  private double mutationProbability;
+
+  private double addConnectionPropability;
+  private double addNodePropability;
+
+  private double disableConnectionPropability;
+  private double perturbateWeightPropability;
+  private double mutateConnectionsProbability;
 
   private double weightStep;
   private Range<Double> weightRange;
 
-  private double interspeciesBreedingChance;
+  private double interspeciesBreedingProbability;
 
   private double speciesCompatibilityThreshold;
   private double c1;
@@ -46,28 +55,56 @@ public class Configuration {
     return stagnantSpeciesThreshold;
   }
 
-  public int getElitismNumber() {
-    return elitismNumber;
+  public double getElitismThreshold() {
+    return elitismThreshold;
   }
 
-  public double getConnectionDisableChance() {
-    return connectionDisableChance;
+  public double getMutatedOffspring() {
+    return mutatedOffspring;
   }
 
-  public double getMutationChance() {
-    return mutationChance;
+  public int getInputNodes() {
+    return inputNodes;
   }
 
-  public double getAddNodeMutationChance() {
-    return addNodeMutationChance;
+  public int getBiasNodes() {
+    return biasNodes;
   }
 
-  public double getStructuralMutationChance() {
-    return structuralMutationChance;
+  public int getOutputNodes() {
+    return outputNodes;
   }
 
-  public double getWeightStepMutationChance() {
-    return weightStepMutationChance;
+  public double getInheritDisabledConnectionProbability() {
+    return inheritDisabledConnectionProbability;
+  }
+
+  public double getMutationProbability() {
+    return mutationProbability;
+  }
+
+  public double getAddConnectionPropability() {
+    return addConnectionPropability;
+  }
+
+  public double getAddNodePropability() {
+    return addNodePropability;
+  }
+
+  public double getDisableConnectionPropability() {
+    return disableConnectionPropability;
+  }
+
+  public double getPerturbateWeightPropability() {
+    return perturbateWeightPropability;
+  }
+
+  public double getMutateConnectionsProbability() {
+    return mutateConnectionsProbability;
+  }
+
+  public double getInterspeciesBreedingProbability() {
+    return interspeciesBreedingProbability;
   }
 
   public double getWeightStep() {
@@ -78,23 +115,19 @@ public class Configuration {
     return weightRange;
   }
 
-  public double getInterspeciesBreedingChance() {
-    return interspeciesBreedingChance;
-  }
-
   public double getSpeciesCompatibilityThreshold() {
     return speciesCompatibilityThreshold;
   }
 
-  public double getC1() {
+  public double getExcessGenesFactor() {
     return c1;
   }
 
-  public double getC2() {
+  public double getDisjointGenesFactor() {
     return c2;
   }
 
-  public double getC3() {
+  public double getWeightDifferencesFactor() {
     return c3;
   }
 
@@ -102,60 +135,31 @@ public class Configuration {
     return rng;
   }
 
-  @Override
-  public String toString() {
-    StringBuilder builder2 = new StringBuilder();
-    builder2.append("Configuration [populationSize=");
-    builder2.append(populationSize);
-    builder2.append(", stagnantSpeciesThreshold=");
-    builder2.append(stagnantSpeciesThreshold);
-    builder2.append(", elitismNumber=");
-    builder2.append(elitismNumber);
-    builder2.append(", connectionDisableChance=");
-    builder2.append(connectionDisableChance);
-    builder2.append(", mutationChance=");
-    builder2.append(mutationChance);
-    builder2.append(", structuralMutationChance=");
-    builder2.append(structuralMutationChance);
-    builder2.append(", addNodeMutationChance=");
-    builder2.append(addNodeMutationChance);
-    builder2.append(", weightStepMutationChance=");
-    builder2.append(weightStepMutationChance);
-    builder2.append(", weightStep=");
-    builder2.append(weightStep);
-    builder2.append(", weightRange=");
-    builder2.append(weightRange);
-    builder2.append(", interspeciesBreedingChance=");
-    builder2.append(interspeciesBreedingChance);
-    builder2.append(", speciesCompatibilityThreshold=");
-    builder2.append(speciesCompatibilityThreshold);
-    builder2.append(", c1=");
-    builder2.append(c1);
-    builder2.append(", c2=");
-    builder2.append(c2);
-    builder2.append(", c3=");
-    builder2.append(c3);
-    builder2.append("]");
-    return builder2.toString();
-  }
-
   public static class Builder {
     private int populationSize;
     private int stagnantSpeciesThreshold;
-    private int elitismNumber;
+    private int elitismThreshold;
+    private double mutatedOffspring;
 
-    private double connectionDisableChance;
+    private int inputNodes;
+    private int biasNodes;
+    private int outputNodes;
 
-    private double mutationChance;
+    private double inheritDisabledConnectionProbability;
 
-    private double structuralMutationChance;
-    private double addNodeMutationChance;
-    private double weightStepMutationChance;
+    private double mutationProbability;
+
+    private double addConnectionPropability;
+    private double addNodePropability;
+
+    private double disableConnectionPropability;
+    private double perturbateWeightProbability;
+    private double mutateConnectionsProbability;
 
     private double weightStep;
     private Range<Double> weightRange = Range.closed(-2.0, 2.0);
 
-    private double interspeciesBreedingChance;
+    private double interspeciesBreedingProbability;
 
     private double speciesCompatibilityThreshold;
     private double c1;
@@ -169,24 +173,31 @@ public class Configuration {
     }
 
     public Configuration build() {
+      Preconditions.checkArgument(inputNodes > 0, "At least 1 input node required");
+      Preconditions.checkArgument(outputNodes > 0, "At least 1 output node required");
+
       Configuration configuration = new Configuration();
 
       configuration.populationSize = populationSize;
       configuration.stagnantSpeciesThreshold = stagnantSpeciesThreshold;
-      configuration.elitismNumber = elitismNumber;
+      configuration.elitismThreshold = elitismThreshold;
+      configuration.mutatedOffspring = mutatedOffspring;
 
-      configuration.connectionDisableChance = connectionDisableChance;
+      configuration.inputNodes = inputNodes;
+      configuration.biasNodes = biasNodes;
+      configuration.outputNodes = outputNodes;
 
-      configuration.mutationChance = mutationChance;
-
-      configuration.structuralMutationChance = structuralMutationChance;
-      configuration.addNodeMutationChance = addNodeMutationChance;
-      configuration.weightStepMutationChance = weightStepMutationChance;
+      configuration.inheritDisabledConnectionProbability = inheritDisabledConnectionProbability;
+      configuration.mutationProbability = mutationProbability;
+      configuration.addConnectionPropability = addConnectionPropability;
+      configuration.addNodePropability = addNodePropability;
+      configuration.disableConnectionPropability = disableConnectionPropability;
+      configuration.perturbateWeightPropability = perturbateWeightProbability;
+      configuration.mutateConnectionsProbability = mutateConnectionsProbability;
+      configuration.interspeciesBreedingProbability = interspeciesBreedingProbability;
 
       configuration.weightStep = weightStep;
       configuration.weightRange = weightRange;
-
-      configuration.interspeciesBreedingChance = interspeciesBreedingChance;
 
       configuration.speciesCompatibilityThreshold = speciesCompatibilityThreshold;
       configuration.c1 = c1;
@@ -212,33 +223,68 @@ public class Configuration {
       return this;
     }
 
-    public Builder setElitismNumber(int elitismNumber) {
-      this.elitismNumber = elitismNumber;
+    public Builder setElitismThreshold(int elitism) {
+      this.elitismThreshold = elitism;
       return this;
     }
 
-    public Builder setConnectionDisableChance(double mutationDisableChance) {
-      this.connectionDisableChance = mutationDisableChance;
+    public Builder setMutatedOffspring(double mutatedOffspring) {
+      this.mutatedOffspring = mutatedOffspring;
       return this;
     }
 
-    public Builder setMutationChance(double mutationChance) {
-      this.mutationChance = mutationChance;
+    public Builder setInputNodes(int inputNodes) {
+      this.inputNodes = inputNodes;
       return this;
     }
 
-    public Builder setStructuralMutationChance(double structuralMutationChance) {
-      this.structuralMutationChance = structuralMutationChance;
+    public Builder setBiasNodes(int biasNodes) {
+      this.biasNodes = biasNodes;
       return this;
     }
 
-    public Builder setAddNodeMutationChance(double addNodeMutationChance) {
-      this.addNodeMutationChance = addNodeMutationChance;
+    public Builder setOutputNodes(int outputNodes) {
+      this.outputNodes = outputNodes;
       return this;
     }
 
-    public Builder setWeightStepMutationChance(double weightStepMutationChance) {
-      this.weightStepMutationChance = weightStepMutationChance;
+    public Builder setInheritDisabledConnectionProbability(double inheritDisabledConnectionProbability) {
+      this.inheritDisabledConnectionProbability = inheritDisabledConnectionProbability;
+      return this;
+    }
+
+    public Builder setMutationProbability(double mutationProbability) {
+      this.mutationProbability = mutationProbability;
+      return this;
+    }
+
+    public Builder setAddConnectionPropability(double addConnectionPropability) {
+      this.addConnectionPropability = addConnectionPropability;
+      return this;
+    }
+
+    public Builder setAddNodePropability(double addNodePropability) {
+      this.addNodePropability = addNodePropability;
+      return this;
+    }
+
+    public Builder setDisableConnectionPropability(double disableConnectionPropability) {
+      this.disableConnectionPropability = disableConnectionPropability;
+      return this;
+    }
+
+    public Builder setPerturbateWeightPropability(double perturbateWeightPropability) {
+      this.perturbateWeightProbability = perturbateWeightPropability;
+      return this;
+    }
+
+    public Builder setMutateConnectionsProbability(double prop) {
+      this.mutateConnectionsProbability = prop;
+      return this;
+    }
+
+    public Builder setInterspeciesBreedingProbability(double interspeciesBreedingProbability) {
+      this.interspeciesBreedingProbability = interspeciesBreedingProbability;
       return this;
     }
 
@@ -257,22 +303,17 @@ public class Configuration {
       return this;
     }
 
-    public Builder setInterspeciesBreedingChance(double interspeciesBreedingChance) {
-      this.interspeciesBreedingChance = interspeciesBreedingChance;
-      return this;
-    }
-
-    public Builder setC1(double c1) {
+    public Builder setExcessGenesFactor(double c1) {
       this.c1 = c1;
       return this;
     }
 
-    public Builder setC2(double c2) {
+    public Builder setDisjointGenesFactor(double c2) {
       this.c2 = c2;
       return this;
     }
 
-    public Builder setC3(double c3) {
+    public Builder setWeightDifferencesFactor(double c3) {
       this.c3 = c3;
       return this;
     }
@@ -280,43 +321,6 @@ public class Configuration {
     public Builder setRng(Random rng) {
       this.rng = rng;
       return this;
-    }
-
-    @Override
-    public String toString() {
-      StringBuilder builder = new StringBuilder();
-      builder.append("Builder [populationSize=");
-      builder.append(populationSize);
-      builder.append(", stagnantSpeciesThreshold=");
-      builder.append(stagnantSpeciesThreshold);
-      builder.append(", elitismNumber=");
-      builder.append(elitismNumber);
-      builder.append(", connectionDisableChance=");
-      builder.append(connectionDisableChance);
-      builder.append(", mutationChance=");
-      builder.append(mutationChance);
-      builder.append(", structuralMutationChance=");
-      builder.append(structuralMutationChance);
-      builder.append(", addNodeMutationChance=");
-      builder.append(addNodeMutationChance);
-      builder.append(", weightStepMutationChance=");
-      builder.append(weightStepMutationChance);
-      builder.append(", weightStep=");
-      builder.append(weightStep);
-      builder.append(", weightRange=");
-      builder.append(weightRange);
-      builder.append(", interspeciesBreedingChance=");
-      builder.append(interspeciesBreedingChance);
-      builder.append(", speciesCompatibilityThreshold=");
-      builder.append(speciesCompatibilityThreshold);
-      builder.append(", c1=");
-      builder.append(c1);
-      builder.append(", c2=");
-      builder.append(c2);
-      builder.append(", c3=");
-      builder.append(c3);
-      builder.append("]");
-      return builder.toString();
     }
 
   }

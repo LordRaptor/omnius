@@ -3,7 +3,6 @@ package lu.unreal.omnius.neat;
 import java.util.HashSet;
 import java.util.Random;
 import java.util.Set;
-import java.util.stream.Collectors;
 
 import lu.unreal.omnius.neat.genome.ConnectionGene;
 import lu.unreal.omnius.neat.genome.Genome;
@@ -40,9 +39,6 @@ public class Crossover {
     Set<Integer> allInnovations = new HashSet<Integer>(innovationP1);
     allInnovations.addAll(innovationP2);
 
-    boolean equalFitness = false;// Math.abs(parent1.getAdjustedFitness() -
-                                 // parent2.getAdjustedFitness()) < EPSILON;
-
     for (Integer key : allInnovations) {
       ConnectionGene trait;
 
@@ -56,51 +52,17 @@ public class Crossover {
           trait.setExpressed(rng.nextDouble() > disableChance);
         }
 
-      } else if (equalFitness) {
-        if (parent1.getConnections().containsKey(key)) {
-          trait = parent1.getConnections().get(key);
-        } else {
-          trait = parent2.getConnections().get(key);
-        }
       } else {
         trait = parent1.getConnections().get(key);
       }
       if (trait != null) {
         child.addConnection(trait);
+
+        // Skip trait if it causes a cycle
+        if (GenomeHelper.hasCycle(child)) {
+          child.removeConnection(trait);
+        }
       }
-    }
-
-    if (child.hasCycle() || child.hasDuplicateConnections()) {
-      System.out.println("Equal fitness = " + equalFitness);
-      System.out.println("Nodes: " + parent1.getNodes().stream()
-          .map(n -> String.format("%d:%s", n.getId(), n.getType()))
-          .collect(Collectors.joining(", ")));
-      System.out.println("Connections: " + parent1.getConnections().values().stream()
-          .sorted()
-          .map(n -> String.format("%d - [%d, %d]", n.getInnovationNumber(), n.getSourceNode(), n.getTargetNode()))
-          .collect(Collectors.joining(", ")));
-
-      System.out.println("Nodes: " + parent2.getNodes().stream()
-          .map(n -> String.format("%d:%s", n.getId(), n.getType()))
-          .collect(Collectors.joining(", ")));
-      System.out.println("Connections: " + parent2.getConnections().values().stream()
-          .sorted()
-          .map(n -> String.format("%d - [%d, %d]", n.getInnovationNumber(), n.getSourceNode(), n.getTargetNode()))
-          .collect(Collectors.joining(", ")));
-
-      System.out.println("Nodes: " + child.getNodes().stream()
-          .map(n -> String.format("%d:%s", n.getId(), n.getType()))
-          .collect(Collectors.joining(", ")));
-      System.out.println("Connections: " + child.getConnections().values().stream()
-          .sorted()
-          .map(n -> String.format("%d - [%d, %d]", n.getInnovationNumber(), n.getSourceNode(), n.getTargetNode()))
-          .collect(Collectors.joining(", ")));
-      if (child.hasDuplicateConnections()) {
-        System.err.println("Retarded child");
-      } else {
-        System.err.println("Braindead child");
-      }
-      System.exit(1);
     }
 
     return child;
