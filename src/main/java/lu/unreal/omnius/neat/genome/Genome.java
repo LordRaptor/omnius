@@ -2,8 +2,17 @@ package lu.unreal.omnius.neat.genome;
 
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
+import com.google.common.base.Preconditions;
+import com.google.common.collect.HashMultimap;
+import com.google.common.collect.Multimap;
+
+import lu.unreal.omnius.neat.genome.NodeGene.NodeType;
 
 public class Genome {
 
@@ -134,6 +143,80 @@ public class Genome {
     }
 
     return false;
+  }
+
+  public double[] evaluate(double[] input, Function<Double, Double> activationFunction) {
+    List<NodeGene> inputNodes = getNodesOfType(NodeType.INPUT);
+    Preconditions.checkArgument(input.length == inputNodes.size(), "Argument 'input' must have " + inputNodes.size() + " elements");
+
+    List<NodeGene> biasNodes = getNodesOfType(NodeType.BIAS);
+
+    List<NodeGene> outputNodes = getNodesOfType(NodeType.OUTPUT);
+
+    // Populate values map with inputs and biases
+    Map<Integer, Double> valuesMap = new HashMap<>();
+    int index = 0;
+    for (NodeGene i : inputNodes) {
+      valuesMap.put(i.getId(), input[index++]);
+    }
+
+    for (NodeGene b : biasNodes) {
+      valuesMap.put(b.getId(), 1.0);
+    }
+
+    // Create connection map to avoid looping more than once over the
+    // connections
+    Multimap<Integer, ConnectionGene> connectionMap = HashMultimap.create();
+    for (ConnectionGene c : connections.values()) {
+      if (c.isExpressed()) {
+        connectionMap.put(c.getTargetNode(), c);
+      }
+    }
+
+    // Calculate output
+    double[] output = new double[outputNodes.size()];
+    index = 0;
+    for (NodeGene o : outputNodes) {
+      output[index++] = evaluateNode(o.getId(), activationFunction, valuesMap, connectionMap);
+    }
+
+    return output;
+  }
+
+  private List<NodeGene> getNodesOfType(NodeType type) {
+    return nodes.values()
+        .stream()
+        .filter(n -> n.getType() == type)
+        .collect(Collectors.toList());
+  }
+
+  /**
+   * Evaluates nodes recursively, will terminate since valuesMap contains the
+   * inputs
+   *
+   * @param nodeId
+   * @param activationFunction
+   * @param valuesMap
+   * @param connectionMap
+   * @return
+   */
+  private double evaluateNode(Integer nodeId,
+      Function<Double, Double> activationFunction,
+      Map<Integer, Double> valuesMap,
+      Multimap<Integer, ConnectionGene> connectionMap) {
+    if (valuesMap.containsKey(nodeId)) {
+      return valuesMap.get(nodeId);
+    }
+
+    // Sum inputs
+    double input = 0;
+    for (ConnectionGene c : connectionMap.get(nodeId)) {
+      input += c.getWeight() * evaluateNode(c.getSourceNode(), activationFunction, valuesMap, connectionMap);
+    }
+    double output = activationFunction.apply(input);
+    valuesMap.put(nodeId, output);
+    return output;
+
   }
 
   @Override
