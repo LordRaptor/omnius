@@ -376,10 +376,6 @@ public class NEATRunner {
           configuration.getWeightRange());
     }
 
-    if (rng.nextDouble() < configuration.getDisableConnectionPropability()) {
-      mutations.disableConnection(genome);
-    }
-
   }
 
   public static class NEATException extends Exception {

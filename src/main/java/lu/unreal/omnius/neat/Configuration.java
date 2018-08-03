@@ -23,7 +23,6 @@ public class Configuration {
   private double addConnectionPropability;
   private double addNodePropability;
 
-  private double disableConnectionPropability;
   private double perturbateWeightPropability;
   private double mutateConnectionsProbability;
 
@@ -89,10 +88,6 @@ public class Configuration {
 
   public double getAddNodePropability() {
     return addNodePropability;
-  }
-
-  public double getDisableConnectionPropability() {
-    return disableConnectionPropability;
   }
 
   public double getPerturbateWeightPropability() {
@@ -191,7 +186,6 @@ public class Configuration {
       configuration.mutationProbability = mutationProbability;
       configuration.addConnectionPropability = addConnectionPropability;
       configuration.addNodePropability = addNodePropability;
-      configuration.disableConnectionPropability = disableConnectionPropability;
       configuration.perturbateWeightPropability = perturbateWeightProbability;
       configuration.mutateConnectionsProbability = mutateConnectionsProbability;
       configuration.interspeciesBreedingProbability = interspeciesBreedingProbability;

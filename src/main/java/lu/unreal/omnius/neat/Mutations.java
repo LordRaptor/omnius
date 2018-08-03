@@ -91,16 +91,6 @@ public class Mutations {
     }
   }
 
-  public void disableConnection(Genome genome) {
-    ConnectionGene c = getRandomConnection(genome);
-
-    if (c == null) {
-      return;
-    }
-
-    c.setExpressed(false);
-  }
-
   private ConnectionGene getRandomConnection(Genome genome) {
     List<ConnectionGene> connections = genome.getConnections().values()
         .stream()

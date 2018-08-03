@@ -6,6 +6,7 @@ import java.util.Set;
 
 import lu.unreal.omnius.neat.genome.ConnectionGene;
 import lu.unreal.omnius.neat.genome.Genome;
+import lu.unreal.omnius.neat.genome.GenomeHelper;
 
 public class Crossover {
 

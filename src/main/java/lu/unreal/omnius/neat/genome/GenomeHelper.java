@@ -1,4 +1,4 @@
-package lu.unreal.omnius.neat;
+package lu.unreal.omnius.neat.genome;
 
 import java.util.HashSet;
 import java.util.Set;
@@ -6,9 +6,6 @@ import java.util.TreeSet;
 
 import com.google.common.collect.HashMultimap;
 import com.google.common.collect.Multimap;
-
-import lu.unreal.omnius.neat.genome.ConnectionGene;
-import lu.unreal.omnius.neat.genome.Genome;
 
 public class GenomeHelper {
 
