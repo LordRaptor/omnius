@@ -94,6 +94,7 @@ public class Mutations {
   private ConnectionGene getRandomConnection(Genome genome) {
     List<ConnectionGene> connections = genome.getConnections().values()
         .stream()
+        .filter(ConnectionGene::isExpressed)
         .collect(Collectors.toList());
 
     if (connections.isEmpty()) {
