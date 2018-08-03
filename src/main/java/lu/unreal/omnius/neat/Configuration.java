@@ -1,8 +1,6 @@
 package lu.unreal.omnius.neat;
 
 import java.util.Random;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.ForkJoinPool;
 
 import com.google.common.collect.Range;
 
@@ -32,10 +30,12 @@ public class Configuration {
 
   private Random rng;
 
-  private ExecutorService executorService;
-
   private Configuration() {
 
+  }
+
+  public static Builder builder() {
+    return new Builder();
   }
 
   public int getPopulationSize() {
@@ -102,10 +102,6 @@ public class Configuration {
     return rng;
   }
 
-  public ExecutorService getExecutorService() {
-    return executorService;
-  }
-
   @Override
   public String toString() {
     StringBuilder builder2 = new StringBuilder();
@@ -168,8 +164,6 @@ public class Configuration {
 
     private Random rng;
 
-    private ExecutorService executorService;
-
     private Builder() {
 
     }
@@ -203,12 +197,6 @@ public class Configuration {
         configuration.rng = new Random();
       } else {
         configuration.rng = rng;
-      }
-
-      if (executorService == null) {
-        configuration.executorService = ForkJoinPool.commonPool();
-      } else {
-        configuration.executorService = executorService;
       }
 
       return configuration;
@@ -291,11 +279,6 @@ public class Configuration {
 
     public Builder setRng(Random rng) {
       this.rng = rng;
-      return this;
-    }
-
-    public Builder setExecutorService(ExecutorService executorService) {
-      this.executorService = executorService;
       return this;
     }
 
