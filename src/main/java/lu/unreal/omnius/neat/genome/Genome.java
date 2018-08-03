@@ -179,16 +179,12 @@ public class Genome implements Comparable<Genome> {
     }
 
     int n = matching + disjoint + excess;
+
     if (n < 20) {
       n = 1;
     }
 
-    double disjointAndExcessGenes = (c1 * excess) / n + (c2 * disjoint) / n;
-    if (matching > 0) {
-      return disjointAndExcessGenes + c3 * (weight / matching);
-    }
-
-    return disjointAndExcessGenes;
+    return (c1 * excess / n) + (c2 * disjoint / n) + (c3 * weight / matching);
 
   }
 
