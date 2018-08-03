@@ -61,19 +61,14 @@ public class Mutations {
     NodeGene source = genome.getNodes().get(connection.getSourceNode());
     NodeGene target = genome.getNodes().get(connection.getTargetNode());
 
-    int newNodeId = genome.getNodes().keySet()
-        .stream()
-        .mapToInt(Integer::intValue)
-        .max()
-        .orElse(0) + 1;
-    NodeGene newNode = new NodeGene(newNodeId, NodeType.HIDDEN);
+    NodeGene newNode = new NodeGene(innovationGenerator.getNextNodeNumber(), NodeType.HIDDEN);
     genome.addNode(newNode);
 
-    int innovationNumber = innovationGenerator.getNextInnovationNumber(source.getId(), newNodeId);
-    genome.addConnection(new ConnectionGene(source.getId(), newNodeId, innovationNumber, true, 1.0));
+    int innovationNumber = innovationGenerator.getNextInnovationNumber(source.getId(), newNode.getId());
+    genome.addConnection(new ConnectionGene(source.getId(), newNode.getId(), innovationNumber, true, 1.0));
 
-    innovationNumber = innovationGenerator.getNextInnovationNumber(newNodeId, target.getId());
-    genome.addConnection(new ConnectionGene(newNodeId, target.getId(), innovationNumber, true, connection.getWeight()));
+    innovationNumber = innovationGenerator.getNextInnovationNumber(newNode.getId(), target.getId());
+    genome.addConnection(new ConnectionGene(newNode.getId(), target.getId(), innovationNumber, true, connection.getWeight()));
   }
 
   public void connectionWeightMutate(Genome genome, Range<Double> weightRange) {

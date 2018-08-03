@@ -8,6 +8,8 @@ public class InnovationGenerator {
   private Table<Integer, Integer, Integer> innovationTable = HashBasedTable.create();
 
   private int innovationNumber = 0;
+  private int speciesNumber = 0;
+  private int nodeNumber = 0;
 
   public void reset() {
     innovationTable.clear();
@@ -23,11 +25,23 @@ public class InnovationGenerator {
     return innovationNumber++;
   }
 
+  public int getNextSpeciesNumber() {
+    return speciesNumber++;
+  }
+
+  public int getNextNodeNumber() {
+    return nodeNumber++;
+  }
+
   @Override
   public String toString() {
     StringBuilder builder = new StringBuilder();
     builder.append("InnovationGenerator [innovationNumber=");
     builder.append(innovationNumber);
+    builder.append(", speciesNumber=");
+    builder.append(speciesNumber);
+    builder.append(", nodeNumber=");
+    builder.append(nodeNumber);
     builder.append("]");
     return builder.toString();
   }

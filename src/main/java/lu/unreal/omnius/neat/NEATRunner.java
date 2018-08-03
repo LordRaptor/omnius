@@ -76,29 +76,10 @@ public class NEATRunner {
     return childPopulation;
   }
 
-  private Population birthNewPopulation(int date, LinkedListMultimap<Integer, Genome> speciesToGenomeMap, Map<Integer, Species> speciesMap) {
-    Multiset<Species> offspringCounts = assignOffspringCounts(speciesMap.values());
-
-    Population childPopulation = new Population(date);
-    childPopulation.setSpecies(speciesMap.values());
-
-    prepareFitnessProportionateSelection(speciesMap.values(), speciesToGenomeMap);
-
-    offspringCounts.entrySet()
-        .forEach(e -> createOffspring(childPopulation, e.getElement(), e.getCount(), speciesToGenomeMap));
-    return childPopulation;
-  }
-
   private Map<Integer, Species> specification(Population previousPopulation, int date,
       LinkedListMultimap<Integer, Genome> speciesToGenomeMap) {
 
     Map<Integer, Species> species = new HashMap<>(previousPopulation.getSpecies());
-
-    int newestSpeciesId = species.keySet()
-        .stream()
-        .mapToInt(Integer::intValue)
-        .max()
-        .orElse(0);
 
     for (Genome g : previousPopulation.getGenomes()) {
       Optional<Species> maybeSpecies = species.values().stream()
@@ -110,8 +91,7 @@ public class NEATRunner {
         g.setSpecies(maybeSpecies.get().getId());
       } else {
         // New species
-        newestSpeciesId++;
-        Species newSpecies = birthSpecies(date, newestSpeciesId, g);
+        Species newSpecies = birthSpecies(date, innovationGenerator.getNextSpeciesNumber(), g);
         species.put(newSpecies.getId(), newSpecies);
         g.setSpecies(newSpecies.getId());
 
@@ -138,6 +118,11 @@ public class NEATRunner {
     return species;
   }
 
+  private Species birthSpecies(int date, int speciesId, Genome g) {
+    Species newSpecies = new Species(speciesId, "Species " + date + "-" + speciesId, g, date);
+    return newSpecies;
+  }
+
   private void adjustFitnesses(Population previousPopulation, int date, Map<Integer, Species> species, LinkedListMultimap<Integer, Genome> speciesToGenomeMap) {
     // Reset species fitness
     species.values()
@@ -159,9 +144,17 @@ public class NEATRunner {
     }
   }
 
-  private Species birthSpecies(int date, int speciesId, Genome g) {
-    Species newSpecies = new Species(speciesId, "Species " + date + "-" + speciesId, g, date);
-    return newSpecies;
+  private Population birthNewPopulation(int date, LinkedListMultimap<Integer, Genome> speciesToGenomeMap, Map<Integer, Species> speciesMap) {
+    Multiset<Species> offspringCounts = assignOffspringCounts(speciesMap.values());
+
+    Population childPopulation = new Population(date);
+    childPopulation.setSpecies(speciesMap.values());
+
+    prepareFitnessProportionateSelection(speciesMap.values(), speciesToGenomeMap);
+
+    offspringCounts.entrySet()
+        .forEach(e -> createOffspring(childPopulation, e.getElement(), e.getCount(), speciesToGenomeMap));
+    return childPopulation;
   }
 
   private Multiset<Species> assignOffspringCounts(Collection<Species> species) {
