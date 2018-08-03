@@ -37,9 +37,6 @@ public class NEATRunner {
   private final Crossover crossover;
   private final Random rng;
 
-  private static final Ordering<Genome> FITNESS_ORDERING = Ordering.natural().reverse()
-      .onResultOf(Genome::getFitness);
-
   private static final Ordering<Genome> SELECTED_FITNESS_ORDERING = Ordering.natural().reverse()
       .onResultOf(Genome::getSelectionFitness);
 
@@ -57,7 +54,7 @@ public class NEATRunner {
 
     do {
       // Sort genomes
-      Collections.sort(population.getGenomes(), FITNESS_ORDERING);
+      Collections.sort(population.getGenomes());
 
       LinkedListMultimap<Integer, Genome> speciesToGenomeMap = LinkedListMultimap.create();
 
@@ -113,7 +110,7 @@ public class NEATRunner {
     innovationGenerator.reset();
 
     // Sort genomes
-    Collections.sort(previousPopulation.getGenomes(), FITNESS_ORDERING);
+    Collections.sort(previousPopulation.getGenomes());
 
     LinkedListMultimap<Integer, Genome> speciesToGenomeMap = LinkedListMultimap.create();
 
@@ -165,7 +162,7 @@ public class NEATRunner {
         // Update representatives and best member
         Species s = entry.getValue();
         List<Genome> genomes = speciesToGenomeMap.get(s.getId());
-        Collections.sort(genomes, FITNESS_ORDERING);
+        Collections.sort(genomes);
         s.setRepresentative(genomes.get(0));
         s.updateBestMember(genomes.get(0));
       }
