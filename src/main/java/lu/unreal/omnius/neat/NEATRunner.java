@@ -21,7 +21,7 @@ import com.google.common.collect.Multiset;
 import com.google.common.collect.Ordering;
 
 import lu.unreal.omnius.neat.genome.Genome;
-import lu.unreal.omnius.neat.genome.InnovationGenerator;
+import lu.unreal.omnius.neat.population.InnovationGenerator;
 import lu.unreal.omnius.neat.population.Population;
 import lu.unreal.omnius.neat.population.Species;
 

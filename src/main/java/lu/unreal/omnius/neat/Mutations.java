@@ -11,9 +11,9 @@ import com.google.common.collect.Range;
 
 import lu.unreal.omnius.neat.genome.ConnectionGene;
 import lu.unreal.omnius.neat.genome.Genome;
-import lu.unreal.omnius.neat.genome.InnovationGenerator;
 import lu.unreal.omnius.neat.genome.NodeGene;
 import lu.unreal.omnius.neat.genome.NodeGene.NodeType;
+import lu.unreal.omnius.neat.population.InnovationGenerator;
 
 public class Mutations {
 

@@ -1,4 +1,4 @@
-package lu.unreal.omnius.neat.genome;
+package lu.unreal.omnius.neat.population;
 
 import com.google.common.collect.HashBasedTable;
 import com.google.common.collect.Table;
