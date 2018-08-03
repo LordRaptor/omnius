@@ -26,6 +26,15 @@ public class Species {
     this.lastUpdate = date;
   }
 
+  public Species(Integer id, Genome representative, int date) {
+    this.id = id;
+    this.name = String.format("Species %d-%d", id, date);
+    this.representative = representative;
+    this.bestMember = representative;
+    this.birthdate = date;
+    this.lastUpdate = date;
+  }
+
   public Integer getId() {
     return id;
   }

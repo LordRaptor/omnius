@@ -177,7 +177,7 @@ public class NEATRunner {
   }
 
   private Species birthSpecies(int date, int speciesId, Genome g) {
-    Species newSpecies = new Species(speciesId, "Species " + date + "-" + speciesId, g, date);
+    Species newSpecies = new Species(speciesId, g, date);
     log.fine("Birthed new species :" + newSpecies);
     return newSpecies;
   }
