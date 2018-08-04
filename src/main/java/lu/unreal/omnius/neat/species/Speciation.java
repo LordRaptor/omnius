@@ -63,7 +63,7 @@ public class Speciation {
         g.setSpecies(maybeSpecies.get().getId());
       } else {
         // New species
-        Species newSpecies = birthSpecies(population.getDate(), innovationGenerator.getNextSpeciesNumber(), g);
+        Species newSpecies = createSpecies(population.getDate(), innovationGenerator.getNextSpeciesNumber(), g);
         species.put(newSpecies.getId(), newSpecies);
         g.setSpecies(newSpecies.getId());
 
@@ -162,7 +162,7 @@ public class Speciation {
         .forEach(e -> e.getElement().setOffspringCount(e.getCount()));
   }
 
-  private Species birthSpecies(int date, int speciesId, Genome g) {
+  private Species createSpecies(int date, int speciesId, Genome g) {
     Species newSpecies = new Species(speciesId, g, date);
     return newSpecies;
   }

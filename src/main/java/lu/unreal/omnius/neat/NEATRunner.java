@@ -7,7 +7,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Random;
 import java.util.function.Predicate;
-import java.util.logging.Logger;
 
 import com.google.common.collect.LinkedListMultimap;
 import com.google.common.collect.Multimap;
@@ -22,8 +21,6 @@ import lu.unreal.omnius.neat.species.Speciation;
 import lu.unreal.omnius.neat.species.Species;
 
 public class NEATRunner {
-
-  private static final Logger log = Logger.getLogger(NEATRunner.class.getName());
 
   private final Configuration configuration;
 
