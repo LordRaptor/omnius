@@ -4,12 +4,10 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.DoubleSummaryStatistics;
-import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
-import java.util.Optional;
 import java.util.Random;
 import java.util.function.Predicate;
 import java.util.logging.Logger;
@@ -96,58 +94,6 @@ public class NEATRunner {
     }
 
     return p;
-  }
-
-  public Map<Integer, Species> speciation(Population population,
-      LinkedListMultimap<Integer, Genome> speciesToGenomeMap) {
-
-    Map<Integer, Species> species = new HashMap<>(population.getSpecies());
-
-    for (Genome g : population.getGenomes()) {
-      Optional<Species> maybeSpecies = species.values().stream()
-          .filter(s -> s.isMember(g, configuration.getExcessGenesFactor(), configuration.getDisjointGenesFactor(), configuration.getWeightDifferencesFactor(),
-              configuration.getSpeciesCompatibilityThreshold()))
-          .findFirst();
-
-      if (maybeSpecies.isPresent()) {
-        // Existing species
-        g.setSpecies(maybeSpecies.get().getId());
-      } else {
-        // New species
-        Species newSpecies = birthSpecies(population.getDate(), innovationGenerator.getNextSpeciesNumber(), g);
-        species.put(newSpecies.getId(), newSpecies);
-        g.setSpecies(newSpecies.getId());
-
-      }
-      speciesToGenomeMap.put(g.getSpecies(), g);
-    }
-
-    Iterator<Entry<Integer, Species>> iterator = species.entrySet().iterator();
-    while (iterator.hasNext()) {
-      Entry<Integer, Species> entry = iterator.next();
-      if (!speciesToGenomeMap.containsKey(entry.getKey())) {
-        log.fine(String.format("Species '%s' went extinct", entry.getValue()));
-        iterator.remove();
-      } else {
-        // Update representatives and best member
-        Species s = entry.getValue();
-        List<Genome> genomes = speciesToGenomeMap.get(s.getId());
-        Collections.sort(genomes);
-        s.setRepresentative(genomes.get(0));
-        s.updateBestMember(genomes.get(0));
-      }
-
-    }
-
-    population.setSpecies(species);
-
-    return species;
-  }
-
-  private Species birthSpecies(int date, int speciesId, Genome g) {
-    Species newSpecies = new Species(speciesId, g, date);
-    log.fine("Birthed new species :" + newSpecies);
-    return newSpecies;
   }
 
   private void genocide(int date, Map<Integer, Species> speciesMap, LinkedListMultimap<Integer, Genome> speciesToGenomeMap) throws NEATException {
