@@ -4,11 +4,14 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.DoubleSummaryStatistics;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
 import java.util.Optional;
+import java.util.Set;
+import java.util.TreeMap;
 
 import com.google.common.collect.HashMultimap;
 import com.google.common.collect.HashMultiset;
@@ -17,6 +20,7 @@ import com.google.common.collect.Multimap;
 import com.google.common.collect.Multiset;
 
 import lu.unreal.omnius.neat.Configuration;
+import lu.unreal.omnius.neat.genome.ConnectionGene;
 import lu.unreal.omnius.neat.genome.Genome;
 import lu.unreal.omnius.neat.population.InnovationGenerator;
 import lu.unreal.omnius.neat.population.Population;
@@ -51,8 +55,7 @@ public class Speciation {
 
     for (Genome g : population.getGenomes()) {
       Optional<Species> maybeSpecies = species.values().stream()
-          .filter(s -> s.isMember(g, configuration.getExcessGenesFactor(), configuration.getDisjointGenesFactor(), configuration.getWeightDifferencesFactor(),
-              configuration.getSpeciesCompatibilityThreshold()))
+          .filter(s -> compatibilityDistance(s.getRepresentative(), g) <= configuration.getSpeciesCompatibilityThreshold())
           .findFirst();
 
       if (maybeSpecies.isPresent()) {
@@ -166,5 +169,66 @@ public class Speciation {
 
   private class MutableDouble {
     double value;
+  }
+
+  public double compatibilityDistance(Genome g1, Genome g2) {
+    if (g1 == g2) {
+      return 0;
+    }
+
+    int matching = 0;
+    int disjoint = 0;
+    int excess = 0;
+    float weight = 0;
+    int lowMaxInnovation;
+
+    TreeMap<Integer, ConnectionGene> geneMap1 = new TreeMap<>();
+    TreeMap<Integer, ConnectionGene> geneMap2 = new TreeMap<>();
+
+    for (ConnectionGene con : g1.getConnections().values()) {
+      geneMap1.put(con.getInnovationNumber(), con);
+    }
+
+    for (ConnectionGene con : g2.getConnections().values()) {
+      geneMap2.put(con.getInnovationNumber(), con);
+    }
+
+    if (geneMap1.isEmpty() || geneMap2.isEmpty()) {
+      lowMaxInnovation = 0;
+    } else {
+      lowMaxInnovation = Math.min(geneMap1.lastKey(), geneMap2.lastKey());
+    }
+
+    Set<Integer> innovationP1 = geneMap1.keySet();
+    Set<Integer> innovationP2 = geneMap2.keySet();
+
+    Set<Integer> allInnovations = new HashSet<Integer>(innovationP1);
+    allInnovations.addAll(innovationP2);
+
+    for (Integer key : allInnovations) {
+
+      if (geneMap1.containsKey(key) && geneMap2.containsKey(key)) {
+        matching++;
+        weight += Math.abs(geneMap1.get(key).getWeight() - geneMap2.get(key).getWeight());
+      } else {
+        if (key < lowMaxInnovation) {
+          disjoint++;
+        } else {
+          excess++;
+        }
+      }
+
+    }
+
+    int n = matching + disjoint + excess;
+
+    if (n < 20) {
+      n = 1;
+    }
+
+    return (configuration.getExcessGenesFactor() * excess / n)
+        + (configuration.getDisjointGenesFactor() * disjoint / n)
+        + (configuration.getWeightDifferencesFactor() * weight / matching);
+
   }
 }

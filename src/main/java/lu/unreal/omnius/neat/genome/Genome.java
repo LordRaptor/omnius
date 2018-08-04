@@ -1,10 +1,8 @@
 package lu.unreal.omnius.neat.genome;
 
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.SortedMap;
 import java.util.TreeMap;
 import java.util.function.Function;
@@ -133,65 +131,6 @@ public class Genome implements Comparable<Genome> {
         .forEach(copy::addConnection);
 
     return copy;
-  }
-
-  public double compatibilityDistance(Genome other, double c1, double c2, double c3) {
-    if (other == this) {
-      return 0;
-    }
-
-    int matching = 0;
-    int disjoint = 0;
-    int excess = 0;
-    float weight = 0;
-    int lowMaxInnovation;
-
-    TreeMap<Integer, ConnectionGene> geneMap1 = new TreeMap<>();
-    TreeMap<Integer, ConnectionGene> geneMap2 = new TreeMap<>();
-
-    for (ConnectionGene con : connections.values()) {
-      geneMap1.put(con.getInnovationNumber(), con);
-    }
-
-    for (ConnectionGene con : other.connections.values()) {
-      geneMap2.put(con.getInnovationNumber(), con);
-    }
-
-    if (geneMap1.isEmpty() || geneMap2.isEmpty()) {
-      lowMaxInnovation = 0;
-    } else {
-      lowMaxInnovation = Math.min(geneMap1.lastKey(), geneMap2.lastKey());
-    }
-
-    Set<Integer> innovationP1 = geneMap1.keySet();
-    Set<Integer> innovationP2 = geneMap2.keySet();
-
-    Set<Integer> allInnovations = new HashSet<Integer>(innovationP1);
-    allInnovations.addAll(innovationP2);
-
-    for (Integer key : allInnovations) {
-
-      if (geneMap1.containsKey(key) && geneMap2.containsKey(key)) {
-        matching++;
-        weight += Math.abs(geneMap1.get(key).getWeight() - geneMap2.get(key).getWeight());
-      } else {
-        if (key < lowMaxInnovation) {
-          disjoint++;
-        } else {
-          excess++;
-        }
-      }
-
-    }
-
-    int n = matching + disjoint + excess;
-
-    if (n < 20) {
-      n = 1;
-    }
-
-    return (c1 * excess / n) + (c2 * disjoint / n) + (c3 * weight / matching);
-
   }
 
   public boolean isConnected(NodeGene node1, NodeGene node2) {
