@@ -8,7 +8,7 @@ public class GenomeHelperTest {
 
   @Test
   public void testHasCycle() {
-    Genome genome = new Genome(2, 0, 1);
+    Genome genome = new Genome(2, 0, 1, 0);
 
     genome.addConnection(new ConnectionGene(0, 3, 1, true, 1));
     genome.addConnection(new ConnectionGene(3, 4, 2, true, 1));

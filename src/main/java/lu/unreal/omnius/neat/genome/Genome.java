@@ -31,11 +31,13 @@ public class Genome implements Comparable<Genome> {
   private final int inputNodesCount;
   private final int biasNodesCount;
   private final int outputNodesCount;
+  private final int birthDate;
 
-  public Genome(int inputNodes, int biasNodes, int outputNodes) {
+  public Genome(int inputNodes, int biasNodes, int outputNodes, int birthDate) {
     this.inputNodesCount = inputNodes;
     this.biasNodesCount = biasNodes;
     this.outputNodesCount = outputNodes;
+    this.birthDate = birthDate;
   }
 
   public int getInputNodesCount() {
@@ -48,6 +50,10 @@ public class Genome implements Comparable<Genome> {
 
   public int getOutputNodesCount() {
     return outputNodesCount;
+  }
+
+  public int getBirthDate() {
+    return birthDate;
   }
 
   public ImmutableList<NodeGene> getNodes() {
@@ -119,8 +125,8 @@ public class Genome implements Comparable<Genome> {
     this.species = species;
   }
 
-  public Genome copy() {
-    Genome copy = new Genome(inputNodesCount, biasNodesCount, outputNodesCount);
+  public Genome copy(int birthdate) {
+    Genome copy = new Genome(inputNodesCount, biasNodesCount, outputNodesCount, birthdate);
 
     connections.values().stream()
         .map(ConnectionGene::copy)

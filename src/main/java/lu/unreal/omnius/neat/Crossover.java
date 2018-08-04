@@ -31,8 +31,8 @@ public class Crossover {
    * @param parent2
    * @return child
    */
-  public Genome crossover(Genome parent1, Genome parent2) {
-    Genome child = new Genome(parent1.getInputNodesCount(), parent1.getBiasNodesCount(), parent1.getOutputNodesCount());
+  public Genome crossover(Genome parent1, Genome parent2, int date) {
+    Genome child = new Genome(parent1.getInputNodesCount(), parent1.getBiasNodesCount(), parent1.getOutputNodesCount(), date);
 
     Set<Integer> innovationP1 = parent1.getConnections().keySet();
     Set<Integer> innovationP2 = parent2.getConnections().keySet();

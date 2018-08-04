@@ -59,7 +59,7 @@ public class NEATRunner {
       LinkedListMultimap<Integer, Genome> speciesToGenomeMap = LinkedListMultimap.create();
 
       // Specification
-      Map<Integer, Species> speciesMap = specification(population, speciesToGenomeMap);
+      Map<Integer, Species> speciesMap = speciation(population, speciesToGenomeMap);
 
       // Adjusted fitness
       adjustFitnesses(population, speciesMap, speciesToGenomeMap);
@@ -83,12 +83,12 @@ public class NEATRunner {
   }
 
   private Population createInitalPopulation(int inputCount, int biasCount, int outputCount) {
-    Genome adam = new Genome(inputCount, biasCount, outputCount);
+    Genome adam = new Genome(inputCount, biasCount, outputCount, 0);
 
     Population p = new Population(0);
 
     for (int i = 0; i < configuration.getPopulationSize(); i++) {
-      Genome genome = adam.copy();
+      Genome genome = adam.copy(0);
       mutations.addConnection(genome, configuration.getWeightRange());
       p.getGenomes().add(genome);
     }
@@ -96,39 +96,7 @@ public class NEATRunner {
     return p;
   }
 
-  /**
-   * All genomes must have their fitness set
-   *
-   * @param previousPopulation
-   * @return next population
-   * @throws NEATException
-   */
-  private Population nextGeneration(Population previousPopulation)
-      throws NEATException {
-
-    int date = previousPopulation.getDate() + 1;
-    innovationGenerator.reset();
-
-    // Sort genomes
-    Collections.sort(previousPopulation.getGenomes());
-
-    LinkedListMultimap<Integer, Genome> speciesToGenomeMap = LinkedListMultimap.create();
-
-    // Specification
-    Map<Integer, Species> speciesMap = specification(previousPopulation, speciesToGenomeMap);
-
-    // Adjusted fitness
-    adjustFitnesses(previousPopulation, speciesMap, speciesToGenomeMap);
-
-    // Kill stagnant or underperforming species
-    genocide(date, speciesMap, speciesToGenomeMap);
-
-    Population childPopulation = birthNewPopulation(date, speciesToGenomeMap, speciesMap);
-
-    return childPopulation;
-  }
-
-  public Map<Integer, Species> specification(Population population,
+  public Map<Integer, Species> speciation(Population population,
       LinkedListMultimap<Integer, Genome> speciesToGenomeMap) {
 
     Map<Integer, Species> species = new HashMap<>(population.getSpecies());
@@ -297,7 +265,7 @@ public class NEATRunner {
           .stream()
           .sorted()
           .limit(1)
-          .map(Genome::copy)
+          .map(g -> g.copy(g.getBirthDate()))
           .forEach(g -> p.getGenomes().add(g));
       offsprings--;
     }
@@ -305,9 +273,9 @@ public class NEATRunner {
     for (int i = 0; i < offsprings; i++) {
       Genome child;
       if (rng.nextDouble() < configuration.getCrossoverProbability()) {
-        child = crossover(species, speciesToGenomeMap);
+        child = crossover(species, speciesToGenomeMap, p.getDate());
       } else {
-        child = birthMutatedOffspring(species, speciesToGenomeMap);
+        child = birthMutatedOffspring(species, speciesToGenomeMap, p.getDate());
       }
 
       p.getGenomes().add(child);
@@ -316,7 +284,7 @@ public class NEATRunner {
 
   }
 
-  private Genome crossover(Species species, Multimap<Integer, Genome> speciesToGenomeMap) throws NEATException {
+  private Genome crossover(Species species, Multimap<Integer, Genome> speciesToGenomeMap, int date) throws NEATException {
     Genome parent1 = selectParent(speciesToGenomeMap.get(species.getId()));
 
     Genome parent2;
@@ -332,9 +300,9 @@ public class NEATRunner {
     // Crossover
     Genome child;
     if (parent1.getAdjustedFitness() >= parent2.getAdjustedFitness()) {
-      child = crossover.crossover(parent1, parent2);
+      child = crossover.crossover(parent1, parent2, date);
     } else {
-      child = crossover.crossover(parent2, parent1);
+      child = crossover.crossover(parent2, parent1, date);
     }
 
     // Mutate
@@ -344,8 +312,8 @@ public class NEATRunner {
     return child;
   }
 
-  private Genome birthMutatedOffspring(Species species, Multimap<Integer, Genome> speciesToGenomeMap) throws NEATException {
-    Genome child = selectParent(speciesToGenomeMap.get(species.getId())).copy();
+  private Genome birthMutatedOffspring(Species species, Multimap<Integer, Genome> speciesToGenomeMap, int date) throws NEATException {
+    Genome child = selectParent(speciesToGenomeMap.get(species.getId())).copy(date);
 
     mutate(child);
 
@@ -379,6 +347,8 @@ public class NEATRunner {
   }
 
   public static class NEATException extends Exception {
+
+    private static final long serialVersionUID = -7126540915774328348L;
 
     public NEATException(String message, Throwable cause) {
       super(message, cause);

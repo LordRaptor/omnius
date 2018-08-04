@@ -1,4 +1,4 @@
-package lu.unreal.omnius.neat.io;
+package lu.unreal.omnius.neat.persistence;
 
 import java.io.BufferedReader;
 import java.io.Closeable;
