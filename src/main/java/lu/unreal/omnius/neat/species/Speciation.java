@@ -1,6 +1,8 @@
 package lu.unreal.omnius.neat.species;
 
+import java.util.Collection;
 import java.util.Collections;
+import java.util.DoubleSummaryStatistics;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
@@ -8,7 +10,11 @@ import java.util.Map;
 import java.util.Map.Entry;
 import java.util.Optional;
 
+import com.google.common.collect.HashMultimap;
+import com.google.common.collect.HashMultiset;
 import com.google.common.collect.LinkedListMultimap;
+import com.google.common.collect.Multimap;
+import com.google.common.collect.Multiset;
 
 import lu.unreal.omnius.neat.Configuration;
 import lu.unreal.omnius.neat.genome.Genome;
@@ -28,7 +34,13 @@ public class Speciation {
   public Map<Integer, Species> speciate(Population population,
       LinkedListMultimap<Integer, Genome> speciesToGenomeMap) {
     Map<Integer, Species> speciesMap = speciateInternal(population, speciesToGenomeMap);
+
     adjustFitnesses(population, speciesMap, speciesToGenomeMap);
+
+    genocide(population.getDate(), speciesMap, speciesToGenomeMap);
+
+    assignOffspringCounts(speciesMap.values());
+
     return speciesMap;
   }
 
@@ -91,6 +103,60 @@ public class Speciation {
     for (Map.Entry<Integer, Species> e : species.entrySet()) {
       e.getValue().setFitness(speciesFitnesses.computeIfAbsent(e.getKey(), i -> new MutableDouble()).value, population.getDate());
     }
+  }
+
+  private void genocide(int date, Map<Integer, Species> speciesMap, LinkedListMultimap<Integer, Genome> speciesToGenomeMap) {
+
+    if (speciesMap.size() <= 3) {
+      return;
+    }
+
+    DoubleSummaryStatistics fitnessStats = speciesMap.values()
+        .stream()
+        .mapToDouble(Species::getFitness)
+        .summaryStatistics();
+
+    // TODO: Figure out the correct way to identify stagnant species
+    double lowerFitnessThreshold = fitnessStats.getAverage() * 0.5;
+    double upperFitnessThreshold = fitnessStats.getMax() * 0.9;
+
+    Iterator<Entry<Integer, Species>> speciesIt = speciesMap.entrySet().iterator();
+    while (speciesIt.hasNext()) {
+      Species sp = speciesIt.next().getValue();
+
+      if (sp.getFitness() >= upperFitnessThreshold) {
+        continue;
+      } else if (sp.getFitness() < lowerFitnessThreshold) {
+        speciesIt.remove();
+        speciesToGenomeMap.removeAll(sp.getId());
+      } else if (configuration.getStagnantSpeciesThreshold() > 0 && date - sp.getLastUpdate() > configuration.getStagnantSpeciesThreshold()) {
+        speciesIt.remove();
+        speciesToGenomeMap.removeAll(sp.getId());
+      }
+    }
+  }
+
+  private void assignOffspringCounts(Collection<Species> species) {
+    Multimap<Double, Species> quotients = HashMultimap.create();
+
+    for (int i = 1; i <= configuration.getPopulationSize(); i++) {
+      for (Species s : species) {
+        double q = s.getFitness() / i;
+        quotients.put(q, s);
+      }
+    }
+
+    Multiset<Species> offspringCounts = HashMultiset.create();
+
+    quotients.entries()
+        .stream()
+        .sorted((o1, o2) -> -o1.getKey().compareTo(o2.getKey()))
+        .limit(configuration.getPopulationSize())
+        .forEach(c -> offspringCounts.add(c.getValue()));
+
+    offspringCounts.entrySet()
+        .stream()
+        .forEach(e -> e.getElement().setOffspringCount(e.getCount()));
   }
 
   private Species birthSpecies(int date, int speciesId, Genome g) {

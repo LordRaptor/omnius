@@ -17,6 +17,8 @@ public class Species {
 
   private double fitness;
 
+  private int offspringCount;
+
   public Species(Integer id, String name, Genome representative, int date) {
     this.id = id;
     this.name = name;
@@ -145,6 +147,14 @@ public class Species {
     builder.append(fitness);
     builder.append("]");
     return builder.toString();
+  }
+
+  public int getOffspringCount() {
+    return offspringCount;
+  }
+
+  public void setOffspringCount(int offspringCount) {
+    this.offspringCount = offspringCount;
   }
 
 }
