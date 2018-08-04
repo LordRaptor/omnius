@@ -1,4 +1,4 @@
-package lu.unreal.omnius.neat.population;
+package lu.unreal.omnius.neat.species;
 
 import com.google.common.base.Preconditions;
 

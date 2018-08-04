@@ -1,4 +1,4 @@
-package lu.unreal.omnius.neat;
+package lu.unreal.omnius.neat.operations;
 
 import java.util.LinkedList;
 import java.util.List;

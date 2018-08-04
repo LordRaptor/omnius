@@ -22,9 +22,12 @@ import com.google.common.collect.Multiset;
 import com.google.common.collect.Ordering;
 
 import lu.unreal.omnius.neat.genome.Genome;
+import lu.unreal.omnius.neat.operations.Crossover;
+import lu.unreal.omnius.neat.operations.Mutations;
 import lu.unreal.omnius.neat.population.InnovationGenerator;
 import lu.unreal.omnius.neat.population.Population;
-import lu.unreal.omnius.neat.population.Species;
+import lu.unreal.omnius.neat.species.Speciation;
+import lu.unreal.omnius.neat.species.Species;
 
 public class NEATRunner {
 
@@ -35,6 +38,7 @@ public class NEATRunner {
   private final InnovationGenerator innovationGenerator;
   private final Mutations mutations;
   private final Crossover crossover;
+  private final Speciation speciation;
   private final Random rng;
 
   private static final Ordering<Genome> SELECTED_FITNESS_ORDERING = Ordering.natural().reverse()
@@ -45,6 +49,7 @@ public class NEATRunner {
     this.innovationGenerator = new InnovationGenerator();
     this.mutations = new Mutations(configuration.getRng(), innovationGenerator);
     this.crossover = new Crossover(configuration.getInheritDisabledConnectionProbability());
+    this.speciation = new Speciation(configuration, innovationGenerator);
     this.rng = configuration.getRng();
   }
 
@@ -59,10 +64,7 @@ public class NEATRunner {
       LinkedListMultimap<Integer, Genome> speciesToGenomeMap = LinkedListMultimap.create();
 
       // Specification
-      Map<Integer, Species> speciesMap = speciation(population, speciesToGenomeMap);
-
-      // Adjusted fitness
-      adjustFitnesses(population, speciesMap, speciesToGenomeMap);
+      Map<Integer, Species> speciesMap = speciation.speciate(population, speciesToGenomeMap);
 
       reporter.report(population);
 
@@ -146,25 +148,6 @@ public class NEATRunner {
     Species newSpecies = new Species(speciesId, g, date);
     log.fine("Birthed new species :" + newSpecies);
     return newSpecies;
-  }
-
-  private void adjustFitnesses(Population population, Map<Integer, Species> species, LinkedListMultimap<Integer, Genome> speciesToGenomeMap) {
-    // Reset species fitness
-
-    Map<Integer, MutableDouble> speciesFitnesses = new HashMap<>();
-    for (Genome g : population.getGenomes()) {
-      g.setAdjustedFitness(g.getFitness() / (speciesToGenomeMap.get(g.getSpecies()).size()));
-
-      speciesFitnesses.computeIfAbsent(g.getSpecies(), i -> new MutableDouble()).value += g.getAdjustedFitness();
-    }
-
-    for (Map.Entry<Integer, Species> e : species.entrySet()) {
-      e.getValue().setFitness(speciesFitnesses.computeIfAbsent(e.getKey(), i -> new MutableDouble()).value, population.getDate());
-    }
-  }
-
-  private class MutableDouble {
-    double value;
   }
 
   private void genocide(int date, Map<Integer, Species> speciesMap, LinkedListMultimap<Integer, Genome> speciesToGenomeMap) throws NEATException {

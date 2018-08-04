@@ -8,6 +8,7 @@ import java.util.Map;
 import java.util.Optional;
 
 import lu.unreal.omnius.neat.genome.Genome;
+import lu.unreal.omnius.neat.species.Species;
 
 public class Population {
 
