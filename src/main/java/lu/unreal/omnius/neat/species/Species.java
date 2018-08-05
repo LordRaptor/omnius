@@ -11,9 +11,8 @@ public class Species {
   private final int birthdate;
 
   private Genome representative;
-  private Genome bestMember;
 
-  private int lastUpdate;
+  private int staleness;
 
   private double fitness;
 
@@ -23,18 +22,14 @@ public class Species {
     this.id = id;
     this.name = name;
     this.representative = representative;
-    this.bestMember = representative;
     this.birthdate = date;
-    this.lastUpdate = date;
   }
 
   public Species(Integer id, Genome representative, int date) {
     this.id = id;
     this.name = String.format("Species %d-%d", id, date);
     this.representative = representative;
-    this.bestMember = representative;
     this.birthdate = date;
-    this.lastUpdate = date;
   }
 
   public Integer getId() {
@@ -49,10 +44,6 @@ public class Species {
     return birthdate;
   }
 
-  public int getLastUpdate() {
-    return lastUpdate;
-  }
-
   public Genome getRepresentative() {
     return representative;
   }
@@ -63,34 +54,38 @@ public class Species {
     return this;
   }
 
-  public Genome getBestMember() {
-    return bestMember;
-  }
-
-  public boolean updateBestMember(Genome candidate) {
-    Preconditions.checkArgument(candidate != null, "Argument 'candidate' can not be null");
-    if (candidate.getAdjustedFitness() > this.bestMember.getAdjustedFitness()) {
-      this.bestMember = candidate;
-      return true;
-    }
-    return false;
-
-  }
-
   public double getFitness() {
     return fitness;
   }
 
-  public Species setFitness(double fitness, int date) {
+  public Species setFitness(double fitness) {
     if (this.fitness < fitness) {
-      this.lastUpdate = date;
+      this.staleness = 0;
     }
     this.fitness = fitness;
     return this;
   }
 
-  public Species addFitness(double f) {
-    this.fitness += f;
+  public int getOffspringCount() {
+    return offspringCount;
+  }
+
+  public Species setOffspringCount(int offspringCount) {
+    this.offspringCount = offspringCount;
+    return this;
+  }
+
+  public int getStaleness() {
+    return staleness;
+  }
+
+  public Species setStaleness(int staleness) {
+    this.staleness = staleness;
+    return this;
+  }
+
+  public Species increaseStaleness() {
+    staleness++;
     return this;
   }
 
@@ -137,20 +132,12 @@ public class Species {
     builder.append(name);
     builder.append(", birthdate=");
     builder.append(birthdate);
-    builder.append(", lastUpdate=");
-    builder.append(lastUpdate);
+    builder.append(", staleness=");
+    builder.append(staleness);
     builder.append(", fitness=");
     builder.append(fitness);
     builder.append("]");
     return builder.toString();
-  }
-
-  public int getOffspringCount() {
-    return offspringCount;
-  }
-
-  public void setOffspringCount(int offspringCount) {
-    this.offspringCount = offspringCount;
   }
 
 }

@@ -52,6 +52,7 @@ public class Speciation {
       LinkedListMultimap<Integer, Genome> speciesToGenomeMap) {
 
     Map<Integer, Species> species = new HashMap<>(population.getSpecies());
+    species.values().forEach(Species::increaseStaleness);
 
     for (Genome g : population.getGenomes()) {
       Optional<Species> maybeSpecies = species.values().stream()
@@ -82,7 +83,6 @@ public class Speciation {
         List<Genome> genomes = speciesToGenomeMap.get(s.getId());
         Collections.sort(genomes);
         s.setRepresentative(genomes.get(0));
-        s.updateBestMember(genomes.get(0));
       }
 
     }
@@ -104,7 +104,7 @@ public class Speciation {
     }
 
     for (Map.Entry<Integer, Species> e : species.entrySet()) {
-      e.getValue().setFitness(speciesFitnesses.computeIfAbsent(e.getKey(), i -> new MutableDouble()).value, population.getDate());
+      e.getValue().setFitness(speciesFitnesses.computeIfAbsent(e.getKey(), i -> new MutableDouble()).value);
     }
   }
 
@@ -132,7 +132,7 @@ public class Speciation {
       } else if (sp.getFitness() < lowerFitnessThreshold) {
         speciesIt.remove();
         speciesToGenomeMap.removeAll(sp.getId());
-      } else if (configuration.getStagnantSpeciesThreshold() > 0 && date - sp.getLastUpdate() > configuration.getStagnantSpeciesThreshold()) {
+      } else if (configuration.getStagnantSpeciesThreshold() > 0 && sp.getStaleness() > configuration.getStagnantSpeciesThreshold()) {
         speciesIt.remove();
         speciesToGenomeMap.removeAll(sp.getId());
       }

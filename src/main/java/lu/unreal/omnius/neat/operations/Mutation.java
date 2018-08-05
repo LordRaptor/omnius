@@ -14,17 +14,17 @@ import lu.unreal.omnius.neat.genome.Genome;
 import lu.unreal.omnius.neat.genome.NodeGene;
 import lu.unreal.omnius.neat.population.InnovationGenerator;
 
-public class Mutations {
+public class Mutation {
 
   private final Random rng;
   private final InnovationGenerator innovationGenerator;
 
-  public Mutations(Random rng, InnovationGenerator innovationGenerator) {
+  public Mutation(Random rng, InnovationGenerator innovationGenerator) {
     this.rng = rng;
     this.innovationGenerator = innovationGenerator;
   }
 
-  public Mutations(InnovationGenerator innovationGenerator) {
+  public Mutation(InnovationGenerator innovationGenerator) {
     this(new Random(), innovationGenerator);
   }
 
