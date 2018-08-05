@@ -31,6 +31,8 @@ public class Genome implements Comparable<Genome> {
   private final int outputNodesCount;
   private final int birthDate;
 
+  private boolean dirty = true;
+
   public Genome(int inputNodes, int biasNodes, int outputNodes, int birthDate) {
     this.inputNodesCount = inputNodes;
     this.biasNodesCount = biasNodes;
@@ -55,7 +57,9 @@ public class Genome implements Comparable<Genome> {
   }
 
   public ImmutableList<NodeGene> getNodes() {
-    generateNodes();
+    if (dirty) {
+      generateNodes();
+    }
     return nodes.values()
         .stream()
         .sorted()
@@ -75,16 +79,19 @@ public class Genome implements Comparable<Genome> {
 
   public Genome addConnection(ConnectionGene connection) {
     connections.put(connection.getInnovationNumber(), connection);
+    dirty = true;
     return this;
   }
 
   public Genome removeConnection(ConnectionGene connection) {
     connections.remove(connection.getInnovationNumber());
+    dirty = true;
     return this;
   }
 
   public Genome removeConnection(Integer innovationNumber) {
     connections.remove(innovationNumber);
+    dirty = true;
     return this;
   }
 
@@ -143,7 +150,11 @@ public class Genome implements Comparable<Genome> {
     return false;
   }
 
-  public double[] evaluate(double[] input, Function<Double, Double> activationFunction) {
+  public double[] compute(double[] input) {
+    return compute(input, x -> 1.0 / (1 + Math.exp(-4.9 * x)));
+  }
+
+  public double[] compute(double[] input, Function<Double, Double> activationFunction) {
     generateNodes();
     List<NodeGene> inputNodes = getNodesOfType(NodeType.INPUT);
     Preconditions.checkArgument(input.length == inputNodes.size(), "Argument 'input' must have " + inputNodes.size() + " elements");
@@ -251,6 +262,7 @@ public class Genome implements Comparable<Genome> {
         nodes.put(targetNode, new NodeGene(targetNode, NodeType.HIDDEN));
       }
     }
+    dirty = false;
   }
 
   @Override
