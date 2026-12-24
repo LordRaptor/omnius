@@ -6,6 +6,9 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import lu.unreal.omnius.internal.SaveWriter;
+import lu.unreal.omnius.internal.SavedObject;
+import lu.unreal.omnius.save.SaveFormatException;
 
 /**
  * The description of one network: its nodes and connections. A genome never changes.
@@ -17,6 +20,8 @@ import java.util.Map;
  * <p>Two genomes are equal if they have the same brain kind, nodes and connections.
  */
 public final class Genome {
+    private static final String FORMAT = "omnius-genome";
+
     private final BrainKind brainKind;
     private final List<NodeGene> nodes;
     private final List<ConnectionGene> connections;
@@ -60,6 +65,73 @@ public final class Genome {
         }
         return new Genome(kind, sortedNodes, sortedConnections,
                 counts[NodeType.INPUT.ordinal()], counts[NodeType.OUTPUT.ordinal()]);
+    }
+
+    /**
+     * Loads a genome that {@link #toJson} saved.
+     *
+     * @param json the JSON text
+     * @return an equal genome
+     * @throws IllegalArgumentException if the text is {@code null}
+     * @throws SaveFormatException if the text is not a valid genome document
+     */
+    public static Genome fromJson(String json) {
+        return SavedObject.read(json, FORMAT, saved -> {
+            SavedObject kind = saved.object("brainKind");
+            return of(new BrainKind(kind.flag("memory"), kind.integer("stepsPerTick")),
+                    saved.objects("nodes", Genome::readNode), saved.objects("connections", Genome::readConnection));
+        });
+    }
+
+    private static NodeGene readNode(SavedObject saved) {
+        SplitOrigin origin = null;
+        if (saved.has("origin")) {
+            SavedObject split = saved.object("origin");
+            origin = new SplitOrigin(split.integer("connection"), split.integer("occurrence"));
+        }
+        return new NodeGene(saved.integer("id"), saved.constant("type", NodeType.class),
+                saved.constant("activation", Activation.class), origin);
+    }
+
+    private static ConnectionGene readConnection(SavedObject saved) {
+        return new ConnectionGene(saved.integer("innovation"), saved.integer("source"), saved.integer("target"),
+                saved.number("weight"), saved.flag("enabled"));
+    }
+
+    /**
+     * Saves this genome as a JSON object, which can be part of a larger JSON document.
+     *
+     * @return the JSON text, for {@link #fromJson}
+     */
+    public String toJson() {
+        return SaveWriter.document(FORMAT, out -> {
+            out.object("brainKind", kind -> {
+                kind.flag("memory", brainKind.memory());
+                kind.integer("stepsPerTick", brainKind.stepsPerTick());
+            });
+            out.objects("nodes", nodes, Genome::writeNode);
+            out.objects("connections", connections, Genome::writeConnection);
+        });
+    }
+
+    private static void writeNode(SaveWriter out, NodeGene node) {
+        out.integer("id", node.id());
+        out.constant("type", node.type());
+        out.constant("activation", node.activation());
+        if (node.origin() != null) {
+            out.object("origin", split -> {
+                split.integer("connection", node.origin().connection());
+                split.integer("occurrence", node.origin().occurrence());
+            });
+        }
+    }
+
+    private static void writeConnection(SaveWriter out, ConnectionGene connection) {
+        out.integer("innovation", connection.innovation());
+        out.integer("source", connection.source());
+        out.integer("target", connection.target());
+        out.number("weight", connection.weight());
+        out.flag("enabled", connection.enabled());
     }
 
     private static <T> List<T> sorted(List<T> genes, Comparator<T> order, String name) {
