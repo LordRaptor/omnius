@@ -1,0 +1,398 @@
+package lu.unreal.omnius.training;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Comparator;
+import java.util.List;
+import java.util.TreeMap;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.IntStream;
+import lu.unreal.omnius.genome.Genome;
+import lu.unreal.omnius.neat.Dominance;
+import lu.unreal.omnius.neat.Neat;
+import lu.unreal.omnius.neat.SeededRandom;
+import lu.unreal.omnius.species.Speciation;
+
+/**
+ * Trains a population of genomes generation by generation, as in the NEAT paper. Each call of {@link #evolve} or
+ * {@link #evolveTogether} scores the current generation and breeds the next one from it:
+ *
+ * <ol>
+ * <li>The genomes are grouped into species of similar ones.
+ * <li>Each species gets a share of the next generation in proportion to the average score of its members, measured
+ * from the lowest score of the whole generation. So new ideas compete within their species first, and a species
+ * that scores too low dies out. Species and populations that stopped improving are held back, see
+ * {@link TrainerSettings}.
+ * <li>The best member of a large enough species survives unchanged. The rest of its share are children of the
+ * members that the {@link Selection} chooses.
+ * </ol>
+ *
+ * <p>The same settings, seed and scores always give the same generations, with one thread or many.
+ *
+ * <p>Not thread-safe: only one thread may use a trainer, or its {@link Neat}, at a time.
+ */
+public final class Trainer {
+    private final Neat neat;
+    private final TrainerSettings settings;
+    private final Speciation speciation;
+    private int generation;
+    private List<Genome> genomes;
+    /** The history of each living species, by id. */
+    private List<Progress> progress = List.of();
+    private int generationsWithoutImprovement;
+    /** The best genome so far, or {@code null} before the first generation was scored. */
+    private Genome best;
+    private double bestScore;
+
+    private Trainer(Neat neat, TrainerSettings settings) {
+        this.neat = neat;
+        this.settings = settings;
+        speciation = Speciation.create(neat, settings.speciation());
+        var first = new ArrayList<Genome>(settings.populationSize());
+        for (int i = 0; i < settings.populationSize(); i++) {
+            first.add(neat.newGenome());
+        }
+        genomes = List.copyOf(first);
+    }
+
+    /**
+     * Starts training with a population of {@linkplain Neat#newGenome() new genomes}.
+     *
+     * @param neat creates and breeds the genomes; the trainer keeps using it
+     * @param settings how to train
+     * @return the new trainer
+     * @throws IllegalArgumentException if an argument is {@code null}, or the species threshold is to be adjusted and
+     *         starts below its minimum
+     */
+    public static Trainer create(Neat neat, TrainerSettings settings) {
+        if (neat == null) {
+            throw new IllegalArgumentException("neat must not be null");
+        }
+        if (settings == null) {
+            throw new IllegalArgumentException("settings must not be null");
+        }
+        return new Trainer(neat, settings);
+    }
+
+    /**
+     * Scores the genomes of the current generation one by one, then breeds the next generation. By default, several
+     * genomes are scored at the same time on different threads.
+     *
+     * <p>If scoring fails, the trainer stays as it was, and the call can be repeated. An exception of the scorer is
+     * passed on; if there are several, it is the one of the first genome.
+     *
+     * @param scorer scores one genome
+     * @return what happened in the generation that was scored
+     * @throws IllegalArgumentException if the scorer is {@code null} or a score is not finite
+     */
+    public GenerationReport evolve(Scorer scorer) {
+        checkScorer(scorer);
+        return advance(scoreEach(scorer));
+    }
+
+    /**
+     * Scores all genomes of the current generation together, then breeds the next generation.
+     *
+     * <p>If scoring fails, the trainer stays as it was, and the call can be repeated. An exception of the scorer is
+     * passed on.
+     *
+     * @param scorer scores a whole generation
+     * @return what happened in the generation that was scored
+     * @throws IllegalArgumentException if the scorer is {@code null}, does not return one score per genome, or a
+     *         score is not finite
+     */
+    public GenerationReport evolveTogether(GroupScorer scorer) {
+        checkScorer(scorer);
+        double[] scores = scorer.score(genomes, SeededRandom.derived(neat.seed(), generation));
+        if (scores == null || scores.length != genomes.size()) {
+            throw new IllegalArgumentException("the scorer must return " + genomes.size() + " scores: "
+                    + (scores == null ? "null" : "it returned " + scores.length));
+        }
+        return advance(scores.clone());
+    }
+
+    /**
+     * The Neat that creates and breeds the genomes.
+     *
+     * <p>Don't call {@link Neat#forgetExcept} on it. The trainer still needs the numbers of the species
+     * representatives, which you can't list, and would fail in the next generation.
+     *
+     * @return the Neat this trainer was created with
+     */
+    public Neat neat() {
+        return neat;
+    }
+
+    /** {@return the number of the generation to be scored next, starting with 0} */
+    public int generation() {
+        return generation;
+    }
+
+    /** {@return the generation to be scored next; the list cannot be changed} */
+    public List<Genome> genomes() {
+        return genomes;
+    }
+
+    /**
+     * The genome with the highest score of all generations so far, the earliest one if there are several.
+     *
+     * @return the genome
+     * @throws IllegalStateException if no generation has been scored yet
+     */
+    public Genome best() {
+        checkScored();
+        return best;
+    }
+
+    /**
+     * The highest score of all generations so far.
+     *
+     * @return the score of {@link #best()}
+     * @throws IllegalStateException if no generation has been scored yet
+     */
+    public double bestScore() {
+        checkScored();
+        return bestScore;
+    }
+
+    private void checkScored() {
+        if (best == null) {
+            throw new IllegalStateException("no generation has been scored yet");
+        }
+    }
+
+    private static void checkScorer(Object scorer) {
+        if (scorer == null) {
+            throw new IllegalArgumentException("scorer must not be null");
+        }
+    }
+
+    /**
+     * Calls the scorer for every genome. Exceptions are collected instead of thrown on the spot, because a parallel
+     * stream would then return while other genomes are still being scored. Genomes after a failed one are skipped.
+     */
+    private double[] scoreEach(Scorer scorer) {
+        int size = genomes.size();
+        double[] scores = new double[size];
+        var failures = new Throwable[size];
+        var firstFailure = new AtomicInteger(size);
+        IntStream positions = IntStream.range(0, size);
+        (settings.parallel() ? positions.parallel() : positions).forEach(i -> {
+            if (i > firstFailure.get()) {
+                return;
+            }
+            try {
+                scores[i] = scorer.score(genomes.get(i), SeededRandom.derived(neat.seed(), generation, i));
+            } catch (RuntimeException | Error e) {
+                failures[i] = e;
+                firstFailure.accumulateAndGet(i, Math::min);
+            }
+        });
+        if (firstFailure.get() < size) {
+            switch (failures[firstFailure.get()]) {
+                case Error e -> throw e;
+                case RuntimeException e -> throw e;
+                case Throwable e -> throw new AssertionError(e);
+            }
+        }
+        return scores;
+    }
+
+    /** Moves on to the next generation. Nothing changes before all scores have been checked. */
+    private GenerationReport advance(double[] scores) {
+        for (int i = 0; i < scores.length; i++) {
+            if (!Double.isFinite(scores[i])) {
+                throw new IllegalArgumentException("the score of genome " + i + " must be finite: " + scores[i]);
+            }
+            // Turns -0.0 into 0.0. The two are equal, but would be sorted as if they were not.
+            scores[i] += 0.0;
+        }
+
+        List<Group> groups = groups(speciation.assign(genomes), scores);
+        int champion = 0;
+        for (int i = 1; i < scores.length; i++) {
+            if (scores[i] > scores[champion]) {
+                champion = i;
+            }
+        }
+        boolean improved = best == null || scores[champion] > bestScore;
+        if (improved) {
+            best = genomes.get(champion);
+            bestScore = scores[champion];
+        }
+        generationsWithoutImprovement = improved ? 0 : generationsWithoutImprovement + 1;
+        progress = groups.stream().map(group -> group.progress).toList();
+
+        var report = new GenerationReport(generation, genomes, Arrays.stream(scores).boxed().toList(),
+                groups.stream().map(Group::report).toList(), genomes.get(champion), scores[champion],
+                average(scores));
+        genomes = breed(breeding(groups), Arrays.stream(scores).min().getAsDouble());
+        generation++;
+        return report;
+    }
+
+    /** {@return the species of the current generation, by id, with their updated progress} */
+    private List<Group> groups(int[] speciesIds, double[] scores) {
+        var positions = new TreeMap<Integer, List<Integer>>();
+        for (int i = 0; i < speciesIds.length; i++) {
+            positions.computeIfAbsent(speciesIds[i], id -> new ArrayList<>()).add(i);
+        }
+        var groups = new ArrayList<Group>();
+        positions.forEach((id, members) -> {
+            // The sort is stable, so equal ones stay in the order of their positions.
+            members.sort(Comparator.comparingDouble((Integer i) -> scores[i]).reversed());
+            double[] sorted = members.stream().mapToDouble(i -> scores[i]).toArray();
+            Progress now = progress.stream().filter(earlier -> earlier.species == id).findFirst()
+                    .map(earlier -> earlier.after(sorted[0]))
+                    .orElse(new Progress(id, sorted[0], 0));
+            groups.add(new Group(now, members.stream().map(genomes::get).toList(), sorted));
+        });
+        return groups;
+    }
+
+    /** {@return the species that may have offspring, by id} */
+    private List<Group> breeding(List<Group> groups) {
+        int populationLimit = settings.populationStagnationLimit();
+        if (populationLimit > 0 && generationsWithoutImprovement >= populationLimit) {
+            generationsWithoutImprovement = 0;
+            return currentlyBest(groups, 2);
+        }
+        int speciesLimit = settings.speciesStagnationLimit();
+        if (speciesLimit == 0) {
+            return groups;
+        }
+        var breeding = new ArrayList<Group>();
+        boolean holderFound = false;
+        for (Group group : groups) {
+            boolean holder = !holderFound && group.progress.bestScore == bestScore;
+            holderFound |= holder;
+            if (holder || group.progress.generationsWithoutImprovement < speciesLimit) {
+                breeding.add(group);
+            }
+        }
+        return breeding.isEmpty() ? currentlyBest(groups, 1) : breeding;
+    }
+
+    /** {@return the species with the best scores in this generation, by id; the lower id wins a tie} */
+    private static List<Group> currentlyBest(List<Group> groups, int count) {
+        return groups.stream()
+                .sorted(Comparator.comparingDouble((Group group) -> group.scores[0]).reversed())
+                .limit(count)
+                .sorted(Comparator.comparingInt(group -> group.progress.species))
+                .toList();
+    }
+
+    private List<Genome> breed(List<Group> groups, double lowestScore) {
+        int[] offspring = offspring(groups, lowestScore);
+        var next = new ArrayList<Genome>(settings.populationSize());
+        for (int i = 0; i < offspring.length; i++) {
+            Group group = groups.get(i);
+            int children = offspring[i];
+            if (children > 0 && group.members.size() >= settings.eliteMinimumSpeciesSize()) {
+                next.add(group.members.getFirst());
+                children--;
+            }
+            for (; children > 0; children--) {
+                next.add(child(groups, i));
+            }
+        }
+        return List.copyOf(next);
+    }
+
+    /**
+     * Divides the next generation among the species, in proportion to their average scores above the lowest one.
+     * The places left over by rounding down go to the species with the largest remainders.
+     */
+    private int[] offspring(List<Group> groups, double lowestScore) {
+        int size = groups.size();
+        double[] shares = new double[size];
+        for (int i = 0; i < size; i++) {
+            // Halved, as the difference of two huge scores can be too large for a double.
+            shares[i] = average(Arrays.stream(groups.get(i).scores).map(score -> score / 2 - lowestScore / 2).toArray());
+        }
+        double highest = Arrays.stream(shares).max().getAsDouble();
+        for (int i = 0; i < size; i++) {
+            shares[i] = highest == 0 ? 1 : shares[i] / highest;
+        }
+        double total = Arrays.stream(shares).sum();
+
+        int[] offspring = new int[size];
+        double[] remainders = new double[size];
+        int left = settings.populationSize();
+        for (int i = 0; i < size; i++) {
+            double exact = shares[i] / total * settings.populationSize();
+            offspring[i] = (int) exact;
+            remainders[i] = exact - offspring[i];
+            left -= offspring[i];
+        }
+        IntStream.range(0, size).boxed()
+                .sorted(Comparator.comparingDouble((Integer i) -> remainders[i]).reversed())
+                .limit(left)
+                .forEach(i -> offspring[i]++);
+        return offspring;
+    }
+
+    /** {@return a new child of one of the breeding species} */
+    private Genome child(List<Group> groups, int home) {
+        SeededRandom random = neat.random();
+        Group group = groups.get(home);
+        int first = select(group);
+        if (group.members.size() == 1 || random.nextDouble() < settings.mutationOnlyShare()) {
+            return neat.mutate(group.members.get(first));
+        }
+        Group other = group;
+        if (groups.size() > 1 && random.nextDouble() < settings.interspeciesProbability()) {
+            int position = random.nextInt(groups.size() - 1);
+            other = groups.get(position < home ? position : position + 1);
+        }
+        int second = select(other);
+        double firstScore = group.scores[first];
+        double secondScore = other.scores[second];
+        Dominance dominance = firstScore > secondScore ? Dominance.FIRST
+                : firstScore < secondScore ? Dominance.SECOND : Dominance.NEITHER;
+        return neat.breed(group.members.get(first), other.members.get(second), dominance);
+    }
+
+    private int select(Group group) {
+        int chosen = settings.selection().select(group.scores, neat.random());
+        if (chosen < 0 || chosen >= group.scores.length) {
+            throw new IllegalArgumentException("the selection must return a position below " + group.scores.length
+                    + ": " + chosen);
+        }
+        return chosen;
+    }
+
+    private static double average(double[] values) {
+        double sum = 0;
+        for (double value : values) {
+            sum += value;
+        }
+        if (Double.isFinite(sum)) {
+            return sum / values.length;
+        }
+        // Less exact, but huge values can't add up to infinity.
+        double average = 0;
+        for (double value : values) {
+            average += value / values.length;
+        }
+        // Rounding can still exceed the range by a hair.
+        return Math.clamp(average, -Double.MAX_VALUE, Double.MAX_VALUE);
+    }
+
+    /** What is remembered about a species from one generation to the next. */
+    private record Progress(int species, double bestScore, int generationsWithoutImprovement) {
+        /** {@return the progress after another generation in which the best member had the given score} */
+        Progress after(double score) {
+            return score > bestScore ? new Progress(species, score, 0)
+                    : new Progress(species, bestScore, generationsWithoutImprovement + 1);
+        }
+    }
+
+    /** A species in the generation that is being scored, with its members and their scores, best first. */
+    private record Group(Progress progress, List<Genome> members, double[] scores) {
+        SpeciesReport report() {
+            return new SpeciesReport(progress.species, scores.length, scores[0], average(scores),
+                    progress.generationsWithoutImprovement);
+        }
+    }
+}
