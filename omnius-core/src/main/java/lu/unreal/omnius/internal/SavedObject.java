@@ -251,6 +251,39 @@ public final class SavedObject {
         return results;
     }
 
+    /**
+     * Reads another document inside this one.
+     *
+     * @param <T> the type of the result
+     * @param name the name of the field
+     * @param loader makes the result from the JSON text of the other document
+     * @return the result
+     */
+    public <T> T document(String name, Function<String, T> loader) {
+        return document(object(name), loader);
+    }
+
+    /**
+     * Reads an array of other documents.
+     *
+     * @param <T> the type of the results
+     * @param name the name of the field
+     * @param loader makes a result from the JSON text of one document
+     * @return the results
+     */
+    public <T> List<T> documents(String name, Function<String, T> loader) {
+        return objects(name, object -> document(object, loader));
+    }
+
+    private static <T> T document(SavedObject object, Function<String, T> loader) {
+        try {
+            return loader.apply(JsonTree.text(object.fields));
+        } catch (SaveFormatException e) {
+            throw new SaveFormatException(message(object.format,
+                    object.parent.path(object.field, object.position) + ": " + e.getMessage()), e);
+        }
+    }
+
     private SavedObject object(Object value, String name, int index) {
         if (value instanceof Map<?, ?> object) {
             return new SavedObject(format, object, this, name, index);

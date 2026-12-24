@@ -162,6 +162,20 @@ public final class SaveWriter {
         run(() -> json.name(name).jsonValue(document));
     }
 
+    /**
+     * Writes an array of other documents.
+     *
+     * @param name the name of the field
+     * @param documents the JSON texts of the other documents
+     */
+    public void documents(String name, List<String> documents) {
+        array(name, () -> {
+            for (String document : documents) {
+                json.jsonValue(document);
+            }
+        });
+    }
+
     private void object(Action fields) {
         run(() -> {
             json.beginObject();
