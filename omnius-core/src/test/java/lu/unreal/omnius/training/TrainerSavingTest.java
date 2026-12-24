@@ -236,6 +236,14 @@ class TrainerSavingTest {
     }
 
     @Test
+    void rejectsSpeciesSizesThatDoNotAddUp() {
+        var trainer = trainer(settings());
+        evolve(trainer, 5);
+        assertRejected(trainer.toJson(), "\"size\":\\d+", "\"size\":100", "populationSize");
+        assertRejected(trainer.toJson(), "\"size\":\\d+", "\"size\":2147483647", "populationSize");
+    }
+
+    @Test
     void checksTheSavedSelectionEvenIfItIsReplaced() {
         String saved = trainer(settings()).toJson();
         for (String damaged : List.of(saved.replaceFirst("\"selection\":\\{.*?\\},", ""),

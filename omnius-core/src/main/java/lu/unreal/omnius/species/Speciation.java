@@ -94,6 +94,10 @@ public final class Speciation {
             throw saved.invalid("threshold " + threshold + " is below minimumThreshold "
                     + settings.minimumThreshold());
         }
+        if (settings.targetSpecies() == 0 && threshold != neat.settings().compatibilityThreshold()) {
+            throw saved.invalid("threshold " + threshold + " is fixed, but differs from the compatibilityThreshold of "
+                    + "the Neat, " + neat.settings().compatibilityThreshold());
+        }
         nextId = saved.integer("nextSpeciesId");
         if (nextId < 0 || nextId == Integer.MAX_VALUE) {
             throw saved.invalid("nextSpeciesId must be at least 0 and below " + Integer.MAX_VALUE + ": " + nextId);

@@ -146,6 +146,12 @@ class SpeciationSavingTest {
     }
 
     @Test
+    void rejectsAFixedThresholdThatDiffersFromTheOneOfTheNeat() {
+        assertRejected(grouped(SpeciationSettings.fixed()), "\"threshold\":[\\d.]+", "\"threshold\":0.75",
+                "compatibilityThreshold");
+    }
+
+    @Test
     void neverRunsOutOfSpeciesIdsUnnoticed() {
         var speciation = grouped(SpeciationSettings.fixed());
         String saved = speciation.toJson();

@@ -149,6 +149,11 @@ public final class Trainer {
             throw saved.invalid("best, bestScore and species must be there after the first generation, and only "
                     + "then; generation is " + generation);
         }
+        long members = speciation.species().stream().mapToLong(Species::size).sum();
+        if (scored && members != settings.populationSize()) {
+            throw saved.invalid("the sizes of the species add up to " + members + ", but populationSize is "
+                    + settings.populationSize());
+        }
         if (scored) {
             best = saved.document("best", Genome::fromJson);
             bestScore = saved.number("bestScore");
