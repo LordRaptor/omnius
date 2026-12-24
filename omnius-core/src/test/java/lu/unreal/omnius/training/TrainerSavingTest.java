@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.random.RandomGenerator;
 import lu.unreal.omnius.brain.Brain;
 import lu.unreal.omnius.genome.BrainKind;
@@ -197,6 +198,29 @@ class TrainerSavingTest {
         assertThrows(IllegalArgumentException.class, () -> evolve(broken, 1));
         var failure = assertThrows(IllegalStateException.class, broken::toJson);
         assertTrue(failure.getMessage().contains("selection"), failure.getMessage());
+    }
+
+    @Test
+    void doesNotContinueAfterTheSelectionFailedOnce() {
+        var calls = new AtomicInteger();
+        var trainer = trainer(settings().selection((scores, random) -> {
+            if (calls.getAndIncrement() == 0) {
+                throw new ArithmeticException();
+            }
+            return 0;
+        }));
+        assertThrows(ArithmeticException.class, () -> evolve(trainer, 1));
+
+        // A second try would count the same generation twice.
+        var scored = new AtomicInteger();
+        assertThrows(IllegalStateException.class, () -> trainer.evolve((genome, random) -> scored.incrementAndGet()));
+        assertThrows(IllegalStateException.class, () -> trainer.evolveTogether((genomes, random) -> {
+            scored.incrementAndGet();
+            return new double[genomes.size()];
+        }));
+        assertEquals(0, scored.get());
+        assertThrows(IllegalStateException.class, trainer::toJson);
+        assertEquals(0, trainer.generation());
     }
 
     @Test

@@ -179,10 +179,7 @@ public final class Trainer {
      *         {@link Neat#forgetExcept} was called on its Neat
      */
     public String toJson() {
-        if (midGeneration) {
-            throw new IllegalStateException("the trainer is in the middle of a generation, and can't be used any more "
-                    + "if its selection failed");
-        }
+        checkBetweenGenerations();
         try {
             checkGenomes();
         } catch (IllegalArgumentException e) {
@@ -205,6 +202,13 @@ public final class Trainer {
             });
             out.documents("genomes", genomes.stream().map(Genome::toJson).toList());
         });
+    }
+
+    private void checkBetweenGenerations() {
+        if (midGeneration) {
+            throw new IllegalStateException("the trainer is in the middle of a generation, and can't be used any more "
+                    + "if its selection failed");
+        }
     }
 
     /** Has the Neat check the genomes that this trainer holds itself. */
@@ -240,9 +244,11 @@ public final class Trainer {
      * @return what happened in the generation that was scored
      * @throws IllegalArgumentException if the scorer is {@code null}, a score is not finite, or the selection
      *         returns an invalid position
+     * @throws IllegalStateException if the selection failed in an earlier call
      */
     public GenerationReport evolve(Scorer scorer) {
         checkScorer(scorer);
+        checkBetweenGenerations();
         return advance(scoreEach(scorer));
     }
 
@@ -259,9 +265,11 @@ public final class Trainer {
      * @return what happened in the generation that was scored
      * @throws IllegalArgumentException if the scorer is {@code null}, does not return one score per genome, a
      *         score is not finite, or the selection returns an invalid position
+     * @throws IllegalStateException if the selection failed in an earlier call
      */
     public GenerationReport evolveTogether(GroupScorer scorer) {
         checkScorer(scorer);
+        checkBetweenGenerations();
         double[] scores = scorer.score(genomes, SeededRandom.derived(neat.seed(), generation));
         if (scores == null || scores.length != genomes.size()) {
             throw new IllegalArgumentException("the scorer must return " + genomes.size() + " scores: "
