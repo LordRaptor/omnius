@@ -4,8 +4,12 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.google.gson.GsonBuilder;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import java.util.List;
 import lu.unreal.omnius.save.SaveFormatException;
 import org.junit.jupiter.api.Test;
 
@@ -50,19 +54,6 @@ class WorldSaveTest {
         newer.addProperty("version", 2);
         assertRejected(newer.toString(), "version 2");
 
-        for (String field : save.keySet()) {
-            if (save.get(field).isJsonPrimitive()) {
-                continue;
-            }
-            JsonObject incomplete = save.deepCopy();
-            incomplete.remove(field);
-            assertRejected(incomplete.toString(), "damaged");
-        }
-
-        JsonObject withoutVersion = save.deepCopy();
-        withoutVersion.remove("version");
-        assertRejected(withoutVersion.toString(), "damaged");
-
         JsonObject impossible = save.deepCopy();
         impossible.getAsJsonObject("settings").addProperty("width", -1);
         assertRejected(impossible.toString(), "damaged");
@@ -78,6 +69,35 @@ class WorldSaveTest {
         JsonObject outside = save.deepCopy();
         outside.getAsJsonArray("creatures").get(0).getAsJsonObject().addProperty("x", 80);
         assertRejected(outside.toString(), "outside");
+    }
+
+    @Test
+    void rejectsFilesInWhichAnythingIsMissing() {
+        JsonObject save = JsonParser.parseString(new World(WorldSettings.defaults(), 1).toJson()).getAsJsonObject();
+        assertEveryFieldIsNeeded(save, save);
+        assertEveryFieldIsNeeded(save, save.getAsJsonObject("settings"));
+        assertEveryFieldIsNeeded(save, save.getAsJsonArray("creatures").get(3).getAsJsonObject());
+
+        JsonObject creature = save.getAsJsonArray("creatures").get(3).getAsJsonObject();
+        creature.addProperty("direction", "UP");
+        assertRejected(save.toString(), "direction");
+        creature.addProperty("direction", "WEST");
+        World.fromJson(save.toString());
+        creature.addProperty("energy", -1);
+        assertRejected(save.toString(), "energy");
+    }
+
+    /** Removes each field of a part of the file in turn, and also sets it to null. */
+    private static void assertEveryFieldIsNeeded(JsonObject save, JsonObject part) {
+        for (String field : List.copyOf(part.keySet())) {
+            JsonElement value = part.remove(field);
+            // Without its format, a file could be anything.
+            String reason = part == save && field.equals("format") ? "not a saved world" : field;
+            assertRejected(save.toString(), reason);
+            part.add(field, JsonNull.INSTANCE);
+            assertRejected(new GsonBuilder().serializeNulls().create().toJson(save), reason);
+            part.add(field, value);
+        }
     }
 
     private static void assertRejected(String json, String reason) {

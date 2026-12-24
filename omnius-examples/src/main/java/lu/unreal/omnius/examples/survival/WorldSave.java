@@ -6,6 +6,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
 import com.google.gson.JsonPrimitive;
+import java.lang.reflect.RecordComponent;
 import java.util.List;
 import lu.unreal.omnius.brain.Brain;
 import lu.unreal.omnius.examples.survival.Creature.Direction;
@@ -46,6 +47,12 @@ record WorldSave(String format, int version, WorldSettings settings, JsonObject 
         }
 
         Creature restore() {
+            if (direction == null) {
+                throw new IllegalArgumentException("creature " + id + " has an unknown direction");
+            }
+            if (!(energy > 0 && Double.isFinite(energy))) {
+                throw new IllegalArgumentException("creature " + id + " can't live with this energy: " + energy);
+            }
             Brain restored = Brain.of(Genome.fromJson(genome.toString()), brain.toString());
             return new Creature(id, generation, restored, x, y, direction, energy);
         }
@@ -70,11 +77,31 @@ record WorldSave(String format, int version, WorldSettings settings, JsonObject 
         if (!save.isJsonObject() || !new JsonPrimitive(FORMAT).equals(save.getAsJsonObject().get("format"))) {
             throw new SaveFormatException("this is not a saved world");
         }
-        int version = save.getAsJsonObject().get("version").getAsInt();
+        int version = required(save.getAsJsonObject(), "version").getAsInt();
         if (version != VERSION) {
             throw new SaveFormatException("this saved world has version " + version + ", but only version " + VERSION
                     + " can be loaded");
         }
+        requireAll(save, WorldSave.class);
+        requireAll(save.getAsJsonObject().get("settings"), WorldSettings.class);
+        for (JsonElement creature : save.getAsJsonObject().getAsJsonArray("creatures")) {
+            requireAll(creature, SavedCreature.class);
+        }
         return GSON.fromJson(save, WorldSave.class);
+    }
+
+    /** Gson alone would read a missing number as 0, and the world would silently become another one. */
+    private static void requireAll(JsonElement json, Class<? extends Record> type) {
+        for (RecordComponent component : type.getRecordComponents()) {
+            required(json.getAsJsonObject(), component.getName());
+        }
+    }
+
+    private static JsonElement required(JsonObject json, String name) {
+        JsonElement value = json.get(name);
+        if (value == null || value.isJsonNull()) {
+            throw new IllegalArgumentException(name + " is missing");
+        }
+        return value;
     }
 }

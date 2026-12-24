@@ -256,8 +256,8 @@ public final class World {
     }
 
     /**
-     * Puts a child on a free cell next to its parent, or returns {@code null} if there is none. The parent gives half of
-     * its energy; a mate gives only its genes, and without one the child is a mutated copy of the parent.
+     * Puts a child on a free cell next to its parent, or returns {@code null} if there is none. The parent gives half
+     * of its energy; a mate gives only its genes, and without one the child is a mutated copy of the parent.
      */
     private Creature breed(Creature parent) {
         Direction direction = Direction.values()[random.nextInt(4)];
@@ -278,7 +278,10 @@ public final class World {
         return null;
     }
 
-    /** Finds the nearest creature that is similar enough, or returns {@code null}. */
+    /**
+     * Finds the nearest creature that is similar enough, or returns {@code null}. Among equally near ones it is the
+     * first in reading order. That favours those further up a little, but costs no random number and is always the same.
+     */
     private Creature findMate(Creature parent) {
         Creature nearest = null;
         int nearestDistance = Integer.MAX_VALUE;
