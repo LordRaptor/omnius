@@ -3,6 +3,8 @@ package lu.unreal.omnius.examples.survival;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
+import java.util.stream.IntStream;
 import lu.unreal.omnius.brain.Brain;
 import lu.unreal.omnius.examples.survival.Creature.Direction;
 import lu.unreal.omnius.genome.Activation;
@@ -11,6 +13,7 @@ import lu.unreal.omnius.genome.Genome;
 import lu.unreal.omnius.neat.Neat;
 import lu.unreal.omnius.neat.SeededRandom;
 import lu.unreal.omnius.neat.Settings;
+import lu.unreal.omnius.save.SaveFormatException;
 
 /**
  * A small world in which creatures evolve without scores or generations. They search for food, have a child when they
@@ -86,6 +89,63 @@ public final class World {
         world.growFood(settings.firstFood());
         genomes.forEach(world::addAnywhere);
         return world;
+    }
+
+    /**
+     * Loads a world that {@link #toJson} saved. It continues exactly where the saved one was.
+     *
+     * @param json the JSON text
+     * @return the world
+     * @throws SaveFormatException if the text is not a saved world, is damaged or belongs to another version
+     */
+    public static World fromJson(String json) {
+        try {
+            return restore(WorldSave.fromJson(json));
+        } catch (SaveFormatException e) {
+            throw e;
+        } catch (RuntimeException e) {
+            // Something is missing or impossible. An example can leave it at that.
+            throw new SaveFormatException("this saved world is damaged: " + e.getMessage(), e);
+        }
+    }
+
+    private static World restore(WorldSave save) {
+        World world = new World(save.settings(), Neat.fromJson(save.neat().toString()));
+        world.tick = save.tick();
+        world.births = save.births();
+        world.deaths = save.deaths();
+        world.newcomers = save.newcomers();
+        world.foodEaten = save.foodEaten();
+        world.nextId = save.nextId();
+        for (int cell : save.food()) {
+            world.food[Objects.checkIndex(cell, world.food.length)] = true;
+        }
+        world.foodCount = save.food().length;
+        for (WorldSave.SavedCreature saved : save.creatures()) {
+            Creature creature = saved.restore();
+            int cell = world.cell(creature.x, creature.y);
+            if (cell != creature.y * world.settings.width() + creature.x) {
+                throw new IllegalArgumentException("creature " + creature.id() + " is outside the world");
+            }
+            if (world.occupants[cell] != null) {
+                throw new IllegalArgumentException("two creatures are on the same cell");
+            }
+            world.occupants[cell] = creature;
+            world.creatures.add(creature);
+        }
+        return world;
+    }
+
+    /**
+     * Saves everything in this world. Call it between two ticks.
+     *
+     * @return the JSON text, for {@link #fromJson}
+     */
+    public String toJson() {
+        int[] cellsWithFood = IntStream.range(0, food.length).filter(cell -> food[cell]).toArray();
+        return new WorldSave(WorldSave.FORMAT, WorldSave.VERSION, settings, WorldSave.document(neat.toJson()), tick,
+                births, deaths, newcomers, foodEaten, nextId, cellsWithFood,
+                creatures.stream().map(WorldSave.SavedCreature::of).toList()).toJson();
     }
 
     /** What all brains have in common. */
