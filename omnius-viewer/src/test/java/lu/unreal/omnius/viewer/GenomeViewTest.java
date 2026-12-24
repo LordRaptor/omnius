@@ -16,6 +16,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.IntPredicate;
+import java.util.stream.IntStream;
 import lu.unreal.omnius.brain.Brain;
 import lu.unreal.omnius.genome.BrainKind;
 import lu.unreal.omnius.genome.ConnectionGene;
@@ -100,6 +101,27 @@ class GenomeViewTest {
         assertEquals(0, count(draw(), GenomeViewTest::isBlue));
         view.setShowDisabled(true);
         assertEquals(dashes, count(draw(), GenomeViewTest::isBlue));
+    }
+
+    @Test
+    void anArrowheadShowsWhereALoopLeads() {
+        // From one output to the other, and from an output back to a hidden node.
+        for (int[] ends : new int[][] {{2, 3}, {3, 2}, {2, 4}, {3, 4}}) {
+            view.showGenome(Networks.of(1, 2, 1, ends));
+            int[] pixels = draw();
+            long atSource = countNear(pixels, ends[0]);
+            long atTarget = countNear(pixels, ends[1]);
+            assertTrue(atTarget > 1.5 * atSource && atTarget < 5 * atSource, atSource + " and " + atTarget);
+        }
+    }
+
+    /** The number of blue pixels around a node. */
+    private long countNear(int[] pixels, int node) {
+        double x = view.placement().x()[node];
+        double y = view.placement().y()[node];
+        double distance = view.placement().radius() + 12;
+        return IntStream.range(0, pixels.length)
+                .filter(i -> Math.hypot(i % WIDTH - x, i / WIDTH - y) < distance && isBlue(pixels[i])).count();
     }
 
     @Test
