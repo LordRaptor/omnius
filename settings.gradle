@@ -1,0 +1,3 @@
+rootProject.name = 'omnius'
+
+include 'omnius-core', 'omnius-viewer', 'omnius-examples'

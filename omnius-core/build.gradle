@@ -1,0 +1,32 @@
+plugins {
+    id 'java-library'
+    id 'me.champeau.jmh' version '0.7.4'
+}
+
+java {
+    withSourcesJar()
+    withJavadocJar()
+}
+
+jmh {
+    jmhVersion = '1.37'
+    // For example: gradlew :omnius-core:jmh -PjmhInclude=BrainBenchmark
+    includes = [providers.gradleProperty('jmhInclude').getOrElse('.*')]
+    fork = 1
+    warmupIterations = 3
+    warmup = '500ms'
+    iterations = 3
+    timeOnIteration = '500ms'
+}
+
+dependencies {
+    // Only for saving and loading, so it is not part of the public API.
+    implementation 'com.google.code.gson:gson:2.15.0'
+}
+
+// Gson only uses these annotations when it is compiled, so neither this module nor projects using it need them to run.
+['runtimeClasspath', 'runtimeElements'].each { name ->
+    configurations.named(name) {
+        exclude group: 'com.google.errorprone', module: 'error_prone_annotations'
+    }
+}
