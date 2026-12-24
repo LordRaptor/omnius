@@ -27,6 +27,14 @@ class InnovationHistoryTest {
     }
 
     @Test
+    void stopsWhenTheConnectionNumbersRunOut() {
+        var history = new InnovationHistory(Integer.MAX_VALUE - 1, 4);
+        assertEquals(Integer.MAX_VALUE - 1, history.connection(0, 3));
+        assertThrows(IllegalStateException.class, () -> history.connection(1, 3));
+        assertEquals(Integer.MAX_VALUE - 1, history.connection(0, 3));
+    }
+
+    @Test
     void stopsWhenTheNodeIdsRunOut() {
         var history = new InnovationHistory(Integer.MAX_VALUE - 1);
         assertEquals(Integer.MAX_VALUE - 1, history.node(new SplitOrigin(0, 0)));

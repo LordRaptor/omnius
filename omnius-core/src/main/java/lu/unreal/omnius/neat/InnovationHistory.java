@@ -6,7 +6,7 @@ import lu.unreal.omnius.genome.SplitOrigin;
 
 /**
  * Remembers the number of every structural change of one run, so that genomes which make the same change share it.
- * The two maps are all of its state; the next number of each kind follows from their sizes.
+ * The two maps and the two counters are all of its state. A number is never given twice.
  */
 final class InnovationHistory {
     private record Ends(int source, int target) {
@@ -14,16 +14,28 @@ final class InnovationHistory {
 
     private final Map<Ends, Integer> connections = new LinkedHashMap<>();
     private final Map<SplitOrigin, Integer> nodes = new LinkedHashMap<>();
-    private final int firstHiddenId;
+    private int nextConnection;
+    private int nextNode;
 
     InnovationHistory(int firstHiddenId) {
-        this.firstHiddenId = firstHiddenId;
+        this(0, firstHiddenId);
     }
 
-    /** {@return the innovation number of the connection between two nodes, a new one if it never existed} */
+    InnovationHistory(int nextConnection, int nextNode) {
+        this.nextConnection = nextConnection;
+        this.nextNode = nextNode;
+    }
+
+    /** {@return the innovation number of the connection between two nodes, a new one if it has none} */
     int connection(int source, int target) {
-        // A map can't hold more entries than there are int values, so the size is the next free number.
-        return connections.computeIfAbsent(new Ends(source, target), ends -> connections.size());
+        var ends = new Ends(source, target);
+        Integer number = connections.get(ends);
+        if (number == null) {
+            number = nextConnection;
+            nextConnection = after(number, "connection numbers");
+            connections.put(ends, number);
+        }
+        return number;
     }
 
     /** {@return whether this history gave the connection between these nodes this number} */
@@ -36,18 +48,22 @@ final class InnovationHistory {
         return Integer.valueOf(id).equals(nodes.get(origin));
     }
 
-    /** {@return the id of the hidden node of this origin, a new one if it never existed} */
+    /** {@return the id of the hidden node of this origin, a new one if it has none} */
     int node(SplitOrigin origin) {
         Integer id = nodes.get(origin);
         if (id == null) {
-            long next = (long) firstHiddenId + nodes.size();
-            // Integer.MAX_VALUE stays unused, so that "one past the highest id" is still an int.
-            if (next >= Integer.MAX_VALUE) {
-                throw new IllegalStateException("there are no hidden node ids left");
-            }
-            id = (int) next;
+            id = nextNode;
+            nextNode = after(id, "hidden node ids");
             nodes.put(origin, id);
         }
         return id;
+    }
+
+    /** Integer.MAX_VALUE stays unused, so that "one past the highest number" is still an int. */
+    private static int after(int number, String name) {
+        if (number == Integer.MAX_VALUE) {
+            throw new IllegalStateException("there are no " + name + " left");
+        }
+        return number + 1;
     }
 }

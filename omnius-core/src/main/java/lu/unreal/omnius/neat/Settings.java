@@ -266,8 +266,8 @@ public final class Settings {
         }
 
         /**
-         * The probability that a mutation gives a hidden node another of the {@link #hiddenActivations()}. The
-         * default is 0.
+         * The probability that a mutation gives a hidden node one of the {@link #hiddenActivations()}, possibly
+         * the one it has. The default is 0.
          *
          * @param value the new value
          * @return this builder

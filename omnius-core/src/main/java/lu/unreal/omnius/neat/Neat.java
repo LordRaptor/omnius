@@ -118,6 +118,7 @@ public final class Neat {
      * @return the new genome, which may equal the parent
      * @throws IllegalArgumentException if the parent is {@code null}, has another number of inputs or outputs or
      *         another brain kind than the settings, or has numbers that this instance did not give
+     * @throws IllegalStateException if a new connection or hidden node is needed and there are no numbers left
      */
     public Genome mutate(Genome parent) {
         check(parent);
