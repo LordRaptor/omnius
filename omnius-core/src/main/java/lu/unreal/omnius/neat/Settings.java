@@ -214,8 +214,8 @@ public final class Settings {
         private double removeConnectionProbability = 0;
         private double changeActivationProbability = 0;
         private double enableConnectionProbability = 0.01;
-        private double weightNudge = 0.5;
-        private double weightLimit = 8;
+        private double weightNudge = 1.5;
+        private double weightLimit = 5;
         private double keepDisabledProbability = 0.75;
         private double excessCoefficient = 1;
         private double disjointCoefficient = 1;
@@ -344,7 +344,7 @@ public final class Settings {
 
         /**
          * How far a nudge moves a weight: the standard deviation of the normally distributed change. The default is
-         * 0.5.
+         * 1.5.
          *
          * @param value the new value
          * @return this builder
@@ -355,7 +355,7 @@ public final class Settings {
         }
 
         /**
-         * The largest distance of a weight from 0. The default is 8.
+         * The largest distance of a weight from 0. The default is 5.
          *
          * @param value the new value
          * @return this builder

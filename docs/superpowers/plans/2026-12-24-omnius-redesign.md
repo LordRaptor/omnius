@@ -147,7 +147,7 @@ final class Neat {
 | `addNodeProbability` / `addConnectionProbability` | 0.03 / 0.05 |
 | `removeConnectionProbability` / `changeActivationProbability` | 0 / 0 |
 | `enableConnectionProbability` | 0.01, may be tuned in Task 6 |
-| `weightNudge` (standard deviation) / `weightLimit` | 0.5 / 8, may be tuned in Task 6 |
+| `weightNudge` (standard deviation) / `weightLimit` | 1.5 / 5, tuned in Task 6 (they were 0.5 / 8) |
 
 - Probabilities must be within 0 to 1. `build()` returns an independent immutable object.
 - `mutate` tries each kind of mutation independently with its probability.
