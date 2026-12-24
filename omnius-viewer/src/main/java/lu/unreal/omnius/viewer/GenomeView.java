@@ -54,6 +54,9 @@ public final class GenomeView extends JComponent {
     private static final Color INK = new Color(0x2B3440);
     private static final Color POSITIVE = new Color(0x0072B2);
     private static final Color NEGATIVE = new Color(0xE06000);
+    /** For lines on a dark background, where the colours above would be hard to see. */
+    private static final Color POSITIVE_ON_DARK = new Color(0x56B4E9);
+    private static final Color NEGATIVE_ON_DARK = new Color(0xF59A4A);
     private static final Color NO_VALUE = new Color(0xDDE1E6);
     private static final double LABEL_GAP = 7;
     /** The largest part of the width that the labels of one side can take. */
@@ -401,7 +404,9 @@ public final class GenomeView extends JComponent {
         // In a crowded network, the lines get thinner along with the nodes.
         double size = Math.clamp(placement.radius() / 10, 0.35, 1);
         float width = (float) ((0.8 + 4.5 * strength) * size);
-        Color color = connection.weight() < 0 ? NEGATIVE : POSITIVE;
+        Color color = isDark(getBackground())
+                ? connection.weight() < 0 ? NEGATIVE_ON_DARK : POSITIVE_ON_DARK
+                : connection.weight() < 0 ? NEGATIVE : POSITIVE;
         // Paler rather than transparent, as crossing blue and orange lines would mix to brown.
         g.setColor(mix(getBackground(), color, connection.enabled() ? 0.55 + 0.45 * strength : 0.55));
         if (connection.enabled()) {
@@ -416,6 +421,10 @@ public final class GenomeView extends JComponent {
         } else {
             g.draw(line.path());
         }
+    }
+
+    private static boolean isDark(Color color) {
+        return 0.3 * color.getRed() + 0.59 * color.getGreen() + 0.11 * color.getBlue() < 128;
     }
 
     private static Color mix(Color from, Color to, double share) {
@@ -579,7 +588,7 @@ public final class GenomeView extends JComponent {
         x = Math.max(2, Math.min(x, getWidth() - width - 2));
         double y = Math.max(2, Math.min(placement.y()[node] - height / 2, getHeight() - height - 2));
         var box = new RoundRectangle2D.Double(x, y, width, height, 8, 8);
-        g.setColor(Color.WHITE);
+        g.setColor(getBackground());
         g.fill(box);
         g.setColor(getForeground());
         g.setStroke(new BasicStroke(1));

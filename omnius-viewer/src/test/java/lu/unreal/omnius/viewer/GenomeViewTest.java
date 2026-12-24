@@ -174,6 +174,29 @@ class GenomeViewTest {
     }
 
     @Test
+    void linesStandOutFromADarkBackground() {
+        view.setBackground(new Color(0x202428));
+        view.showGenome(single(1, true));
+        int brightest = Arrays.stream(draw()).filter(GenomeViewTest::isBlue).map(rgb -> rgb & 0xFF).max().orElse(0);
+        assertTrue(brightest > 150, "blue " + brightest);
+    }
+
+    @Test
+    void theTextBoxFollowsTheColoursOfTheView() {
+        view.setBackground(new Color(0x202428));
+        view.setForeground(new Color(0xE8EAED));
+        view.showGenome(Networks.of(1, 1, 0));
+        draw();
+        int x = (int) view.placement().x()[0];
+        int y = (int) view.placement().y()[0];
+        moveMouse(MouseEvent.MOUSE_MOVED, x, y);
+        int[] pixels = draw();
+        // Between the border of the box and its text.
+        int inside = pixels[y * WIDTH + (int) (x + view.placement().radius() + 8 + 4)];
+        assertEquals(view.getBackground(), new Color(inside));
+    }
+
+    @Test
     void onlyAnotherGenomeChangesTheLayout() {
         Genome genome = Networks.evolved(BrainKind.withMemory(), 3, 2, 5, 2);
         view.showGenome(genome);
