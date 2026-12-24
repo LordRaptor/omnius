@@ -519,7 +519,7 @@ public final class Trainer {
         SeededRandom random = neat.random();
         Group group = groups.get(home);
         int first = select(group);
-        if (group.members.size() == 1 || random.nextDouble() < settings.mutationOnlyShare()) {
+        if (group.members.size() == 1 || random.nextDouble() < settings.mutationOnlyProbability()) {
             return neat.mutate(group.members.get(first));
         }
         Group other = group;

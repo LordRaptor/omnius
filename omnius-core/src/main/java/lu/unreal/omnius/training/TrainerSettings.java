@@ -13,7 +13,7 @@ public final class TrainerSettings {
     private final Selection selection;
     private final boolean parallel;
     private final int eliteMinimumSpeciesSize;
-    private final double mutationOnlyShare;
+    private final double mutationOnlyProbability;
     private final double interspeciesProbability;
     private final int speciesStagnationLimit;
     private final int populationStagnationLimit;
@@ -24,7 +24,7 @@ public final class TrainerSettings {
         selection = builder.selection;
         parallel = builder.parallel;
         eliteMinimumSpeciesSize = builder.eliteMinimumSpeciesSize;
-        mutationOnlyShare = builder.mutationOnlyShare;
+        mutationOnlyProbability = builder.mutationOnlyProbability;
         interspeciesProbability = builder.interspeciesProbability;
         speciesStagnationLimit = builder.speciesStagnationLimit;
         populationStagnationLimit = builder.populationStagnationLimit;
@@ -52,7 +52,7 @@ public final class TrainerSettings {
                 .selection(Selections.read(saved.object("selection"), selection))
                 .parallel(saved.flag("parallel"))
                 .eliteMinimumSpeciesSize(saved.integer("eliteMinimumSpeciesSize"))
-                .mutationOnlyShare(saved.number("mutationOnlyShare"))
+                .mutationOnlyProbability(saved.number("mutationOnlyProbability"))
                 .interspeciesProbability(saved.number("interspeciesProbability"))
                 .speciesStagnationLimit(saved.integer("speciesStagnationLimit"))
                 .populationStagnationLimit(saved.integer("populationStagnationLimit"))
@@ -66,7 +66,7 @@ public final class TrainerSettings {
         out.object("selection", to -> Selections.write(to, selection));
         out.flag("parallel", parallel);
         out.integer("eliteMinimumSpeciesSize", eliteMinimumSpeciesSize);
-        out.number("mutationOnlyShare", mutationOnlyShare);
+        out.number("mutationOnlyProbability", mutationOnlyProbability);
         out.number("interspeciesProbability", interspeciesProbability);
         out.integer("speciesStagnationLimit", speciesStagnationLimit);
         out.integer("populationStagnationLimit", populationStagnationLimit);
@@ -93,8 +93,8 @@ public final class TrainerSettings {
     }
 
     /** {@return the probability that a child has only one parent} */
-    public double mutationOnlyShare() {
-        return mutationOnlyShare;
+    public double mutationOnlyProbability() {
+        return mutationOnlyProbability;
     }
 
     /** {@return the probability that the second parent comes from another species} */
@@ -124,7 +124,7 @@ public final class TrainerSettings {
         private Selection selection = Selections.topShare(0.2);
         private boolean parallel = true;
         private int eliteMinimumSpeciesSize = 6;
-        private double mutationOnlyShare = 0.25;
+        private double mutationOnlyProbability = 0.25;
         private double interspeciesProbability = 0.001;
         private int speciesStagnationLimit = 15;
         private int populationStagnationLimit = 20;
@@ -186,8 +186,8 @@ public final class TrainerSettings {
          * @param value the new value
          * @return this builder
          */
-        public Builder mutationOnlyShare(double value) {
-            mutationOnlyShare = value;
+        public Builder mutationOnlyProbability(double value) {
+            mutationOnlyProbability = value;
             return this;
         }
 
@@ -252,7 +252,7 @@ public final class TrainerSettings {
             check(selection != null, "selection must not be null", null);
             check(eliteMinimumSpeciesSize >= 1, "eliteMinimumSpeciesSize must be at least 1",
                     eliteMinimumSpeciesSize);
-            checkProbability(mutationOnlyShare, "mutationOnlyShare");
+            checkProbability(mutationOnlyProbability, "mutationOnlyProbability");
             checkProbability(interspeciesProbability, "interspeciesProbability");
             check(speciesStagnationLimit >= 0, "speciesStagnationLimit must be at least 0", speciesStagnationLimit);
             check(populationStagnationLimit >= 0, "populationStagnationLimit must be at least 0",

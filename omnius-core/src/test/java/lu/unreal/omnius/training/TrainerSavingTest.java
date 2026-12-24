@@ -99,13 +99,13 @@ class TrainerSavingTest {
     @Test
     void keepsEverySetting() {
         var saved = TrainerSettings.builder().populationSize(7).selection(Selections.tournament(4)).parallel(false)
-                .eliteMinimumSpeciesSize(3).mutationOnlyShare(0.11).interspeciesProbability(0.12)
+                .eliteMinimumSpeciesSize(3).mutationOnlyProbability(0.11).interspeciesProbability(0.12)
                 .speciesStagnationLimit(5).populationStagnationLimit(6)
                 .speciation(new SpeciationSettings(2, 0.13, 0.14));
         String json = trainer(saved).toJson();
         assertTrue(json.contains("\"settings\":{\"populationSize\":7,"
                 + "\"selection\":{\"type\":\"TOURNAMENT\",\"size\":4},\"parallel\":false,\"eliteMinimumSpeciesSize\":3,"
-                + "\"mutationOnlyShare\":0.11,\"interspeciesProbability\":0.12,\"speciesStagnationLimit\":5,"
+                + "\"mutationOnlyProbability\":0.11,\"interspeciesProbability\":0.12,\"speciesStagnationLimit\":5,"
                 + "\"populationStagnationLimit\":6}"), json);
         assertTrue(json.contains("\"settings\":{\"targetSpecies\":2,\"thresholdStep\":0.13,\"minimumThreshold\":0.14}"),
                 json);
