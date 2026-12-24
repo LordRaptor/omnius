@@ -10,6 +10,9 @@ import lu.unreal.omnius.genome.Genome;
 import lu.unreal.omnius.genome.NodeGene;
 import lu.unreal.omnius.genome.NodeType;
 import lu.unreal.omnius.genome.SplitOrigin;
+import lu.unreal.omnius.internal.SaveWriter;
+import lu.unreal.omnius.internal.SavedObject;
+import lu.unreal.omnius.save.SaveFormatException;
 
 /**
  * Creates the genomes of one run of NEAT. It numbers every new connection and hidden node, so that genomes which
@@ -29,6 +32,8 @@ import lu.unreal.omnius.genome.SplitOrigin;
  * <p>Not thread-safe: only one thread may use an instance at a time.
  */
 public final class Neat {
+    private static final String FORMAT = "omnius-neat";
+
     private final Settings settings;
     private final long seed;
     private final SeededRandom random;
@@ -36,11 +41,11 @@ public final class Neat {
     private final Mutation mutation;
     private final Crossover crossover;
 
-    private Neat(Settings settings, long seed) {
+    private Neat(Settings settings, long seed, SeededRandom random, InnovationHistory history) {
         this.settings = settings;
         this.seed = seed;
-        random = new SeededRandom(seed);
-        history = new InnovationHistory(settings.inputs() + 1 + settings.outputs());
+        this.random = random;
+        this.history = history;
         mutation = new Mutation(settings, history, random);
         crossover = new Crossover(settings, random);
     }
@@ -57,7 +62,43 @@ public final class Neat {
         if (settings == null) {
             throw new IllegalArgumentException("settings must not be null");
         }
-        return new Neat(settings, seed);
+        return new Neat(settings, seed, new SeededRandom(seed), new InnovationHistory(firstHiddenId(settings)));
+    }
+
+    private static int firstHiddenId(Settings settings) {
+        return settings.inputs() + 1 + settings.outputs();
+    }
+
+    /**
+     * Loads an instance that {@link #toJson} saved. It continues exactly where the saved one was.
+     *
+     * @param json the JSON text
+     * @return the instance
+     * @throws IllegalArgumentException if the text is {@code null}
+     * @throws SaveFormatException if the text is not a valid document of a Neat
+     */
+    public static Neat fromJson(String json) {
+        return SavedObject.read(json, FORMAT, saved -> {
+            Settings settings = Settings.read(saved.object("settings"));
+            return new Neat(settings, saved.longText("seed"), SeededRandom.fromState(saved.longTexts("randomState")),
+                    InnovationHistory.read(saved.object("history"), settings.inputs(), firstHiddenId(settings)));
+        });
+    }
+
+    /**
+     * Saves the settings, the seed, the state of the random generator and the numbers given so far as a JSON object,
+     * which can be part of a larger JSON document. The genomes are not included, as they belong to whoever holds
+     * them: save them at the same moment with {@link Genome#toJson}.
+     *
+     * @return the JSON text, for {@link #fromJson}
+     */
+    public String toJson() {
+        return SaveWriter.document(FORMAT, out -> {
+            out.object("settings", settings::write);
+            out.longText("seed", seed);
+            out.longTexts("randomState", random.state());
+            out.object("history", history::write);
+        });
     }
 
     /** {@return the settings of this run} */

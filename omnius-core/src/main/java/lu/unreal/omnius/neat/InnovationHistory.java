@@ -7,6 +7,8 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
 import lu.unreal.omnius.genome.SplitOrigin;
+import lu.unreal.omnius.internal.SaveWriter;
+import lu.unreal.omnius.internal.SavedObject;
 
 /**
  * Remembers the number of every structural change of one run, so that genomes which make the same change share it.
@@ -28,6 +30,83 @@ final class InnovationHistory {
     InnovationHistory(int nextConnection, int nextNode) {
         this.nextConnection = nextConnection;
         this.nextNode = nextNode;
+    }
+
+    /** Reads what {@link #write} wrote, and checks that no number is used twice, too high or missing. */
+    static InnovationHistory read(SavedObject saved, int inputs, int firstHiddenId) {
+        var history = new InnovationHistory(saved.integer("nextInnovation"), saved.integer("nextNodeId"));
+        if (history.nextNode < firstHiddenId) {
+            throw saved.invalid("nextNodeId must be at least " + firstHiddenId + ": " + history.nextNode);
+        }
+        var numbers = new HashSet<Integer>();
+        saved.objects("connections", connection -> {
+            int number = connection.integer("innovation");
+            var ends = new Ends(connection.integer("source"), connection.integer("target"));
+            if (number < 0 || number >= history.nextConnection) {
+                throw saved.invalid("connection number " + number + " is not between 0 and nextInnovation, "
+                        + history.nextConnection);
+            }
+            if (!numbers.add(number)) {
+                throw saved.invalid("connection number " + number + " is used twice in the history");
+            }
+            if (history.connections.put(ends, number) != null) {
+                throw saved.invalid("the history has two connections from node " + ends.source + " to node "
+                        + ends.target);
+            }
+            return number;
+        });
+        var ids = new HashSet<Integer>();
+        saved.objects("hiddenNodes", node -> {
+            int id = node.integer("id");
+            SavedObject split = node.object("origin");
+            var origin = new SplitOrigin(split.integer("connection"), split.integer("occurrence"));
+            if (id < firstHiddenId || id >= history.nextNode) {
+                throw saved.invalid("hidden node id " + id + " is not between " + firstHiddenId + " and nextNodeId, "
+                        + history.nextNode);
+            }
+            if (!ids.add(id)) {
+                throw saved.invalid("hidden node id " + id + " is used twice in the history");
+            }
+            if (history.nodes.put(origin, id) != null) {
+                throw saved.invalid("the history has two hidden nodes with the origin " + origin);
+            }
+            if (!numbers.contains(origin.connection())) {
+                throw saved.invalid("hidden node " + id + " splits connection " + origin.connection()
+                        + ", which is missing in the history");
+            }
+            return id;
+        });
+        for (Ends ends : history.connections.keySet()) {
+            // The bias has the id after the inputs.
+            if (ends.target <= inputs) {
+                throw saved.invalid("the history has a connection into node " + ends.target
+                        + ", which is an input or the bias");
+            }
+            // The inputs, the bias and the outputs always exist.
+            for (int id : new int[] {ends.source, ends.target}) {
+                if (id < 0 || id >= firstHiddenId && !ids.contains(id)) {
+                    throw saved.invalid("the history has a connection of node " + id + ", which is missing");
+                }
+            }
+        }
+        return history;
+    }
+
+    void write(SaveWriter out) {
+        out.integer("nextInnovation", nextConnection);
+        out.integer("nextNodeId", nextNode);
+        out.objects("connections", connections.entrySet(), (connection, entry) -> {
+            connection.integer("innovation", entry.getValue());
+            connection.integer("source", entry.getKey().source);
+            connection.integer("target", entry.getKey().target);
+        });
+        out.objects("hiddenNodes", nodes.entrySet(), (node, entry) -> {
+            node.integer("id", entry.getValue());
+            node.object("origin", split -> {
+                split.integer("connection", entry.getKey().connection());
+                split.integer("occurrence", entry.getKey().occurrence());
+            });
+        });
     }
 
     /** {@return the innovation number of the connection between two nodes, a new one if it has none} */
