@@ -95,8 +95,8 @@ public final class Speciation {
                     + settings.minimumThreshold());
         }
         nextId = saved.integer("nextSpeciesId");
-        if (nextId < 0) {
-            throw saved.invalid("nextSpeciesId must not be negative: " + nextId);
+        if (nextId < 0 || nextId == Integer.MAX_VALUE) {
+            throw saved.invalid("nextSpeciesId must be at least 0 and below " + Integer.MAX_VALUE + ": " + nextId);
         }
         species.addAll(saved.objects("species", one -> new Species(one.integer("id"),
                 one.document("representative", Genome::fromJson), one.integer("size"))));
@@ -161,6 +161,7 @@ public final class Speciation {
      * @return the species id of each genome, in the order of the list
      * @throws IllegalArgumentException if the list or a genome in it is {@code null}, or the {@link Neat} rejects a
      *         genome or a representative; nothing changes then
+     * @throws IllegalStateException if a new species is needed and there are no ids left; nothing changes then
      */
     public int[] assign(List<Genome> genomes) {
         if (genomes == null) {
@@ -192,7 +193,8 @@ public final class Speciation {
                 }
             }
             if (home == null) {
-                home = new Group(id++, genome);
+                home = new Group(id, genome);
+                id = after(id);
                 groups.add(home);
             }
             home.members.add(genome);
@@ -232,6 +234,14 @@ public final class Speciation {
      */
     public boolean compatible(Genome a, Genome b) {
         return neat.distance(a, b) < threshold;
+    }
+
+    /** Integer.MAX_VALUE stays unused, also as the next id, so that a full instance can still be saved and loaded. */
+    private static int after(int id) {
+        if (id >= Integer.MAX_VALUE - 1) {
+            throw new IllegalStateException("there are no species ids left");
+        }
+        return id + 1;
     }
 
     private void checkRepresentatives() {

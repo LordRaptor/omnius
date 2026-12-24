@@ -146,9 +146,32 @@ class SpeciationSavingTest {
     }
 
     @Test
+    void neverRunsOutOfSpeciesIdsUnnoticed() {
+        var speciation = grouped(SpeciationSettings.fixed());
+        String saved = speciation.toJson();
+        assertRejected(speciation, "\"nextSpeciesId\":\\d+", "\"nextSpeciesId\":2147483647", "nextSpeciesId");
+
+        // One more id can be given, and what is saved then can be loaded.
+        var last = Speciation.fromJson(neat,
+                saved.replaceFirst("\"nextSpeciesId\":\\d+", "\"nextSpeciesId\":2147483645"));
+        Genome genome = speciation.species().getFirst().representative();
+        Genome other = speciation.species().get(1).representative();
+        last.assign(List.of());
+        assertArrayEquals(new int[] {2147483645}, last.assign(List.of(genome)));
+        String full = last.toJson();
+        long[] state = neat.random().state();
+        assertThrows(IllegalStateException.class, () -> last.assign(List.of(other, genome)));
+        assertEquals(full, last.toJson());
+        assertArrayEquals(state, neat.random().state());
+        assertEquals(full, Speciation.fromJson(neat, full).toJson());
+        assertArrayEquals(new int[] {2147483645}, last.assign(List.of(genome)));
+    }
+
+    @Test
     void rejectsGenomesOfAnotherRun() {
         var speciation = grouped(SpeciationSettings.fixed());
-        var stranger = Neat.create(Settings.builder(3, 1, BrainKind.withMemory()).build(), 1);
+        var stranger = Neat.create(Settings.builder(3, 1, BrainKind.withMemory())
+                .compatibilityThreshold(0.5).build(), 1);
         var failure = assertThrows(SaveFormatException.class,
                 () -> Speciation.fromJson(stranger, speciation.toJson()));
         assertTrue(failure.getMessage().contains("representative of species 0"), failure.getMessage());

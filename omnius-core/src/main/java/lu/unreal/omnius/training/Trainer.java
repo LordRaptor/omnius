@@ -136,10 +136,8 @@ public final class Trainer {
         }
         generation = saved.integer("generation");
         generationsWithoutImprovement = saved.integer("generationsWithoutImprovement");
-        if (generation < 0 || generationsWithoutImprovement < 0) {
-            throw saved.invalid("generation and generationsWithoutImprovement must not be negative: " + generation
-                    + " and " + generationsWithoutImprovement);
-        }
+        checkCounter(saved, generation, "generation");
+        checkCounter(saved, generationsWithoutImprovement, "generationsWithoutImprovement");
         progress = saved.objects("speciesProgress", one -> new Progress(one.integer("species"),
                 one.number("bestScore"), one.integer("generationsWithoutImprovement")));
         List<Integer> living = speciation.species().stream().map(Species::id).toList();
@@ -160,10 +158,15 @@ public final class Trainer {
                 throw saved.invalid("the bestScore of species " + one.species + " is above the one of all, "
                         + bestScore + ": " + one.bestScore);
             }
-            if (one.generationsWithoutImprovement < 0) {
-                throw saved.invalid("generationsWithoutImprovement of species " + one.species
-                        + " must not be negative: " + one.generationsWithoutImprovement);
-            }
+            checkCounter(saved, one.generationsWithoutImprovement,
+                    "generationsWithoutImprovement of species " + one.species);
+        }
+    }
+
+    /** Rejects values that are impossible or could not be counted up any more. */
+    private static void checkCounter(SavedObject saved, int value, String name) {
+        if (value < 0 || value == Integer.MAX_VALUE) {
+            throw saved.invalid(name + " must be at least 0 and below " + Integer.MAX_VALUE + ": " + value);
         }
     }
 

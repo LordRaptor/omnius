@@ -224,6 +224,18 @@ class TrainerSavingTest {
     }
 
     @Test
+    void rejectsCountersThatCouldNotGoOn() {
+        var trainer = trainer(settings());
+        evolve(trainer, 5);
+        String saved = trainer.toJson();
+        assertRejected(saved, "\"generation\":5", "\"generation\":2147483647", "generation");
+        assertRejected(saved, "\"generationsWithoutImprovement\":\\d+", "\"generationsWithoutImprovement\":2147483647",
+                "generationsWithoutImprovement");
+        assertRejected(saved, "(\"speciesProgress\":\\[\\{.*?\"generationsWithoutImprovement\":)\\d+", "$12147483647",
+                "generationsWithoutImprovement of species");
+    }
+
+    @Test
     void checksTheSavedSelectionEvenIfItIsReplaced() {
         String saved = trainer(settings()).toJson();
         for (String damaged : List.of(saved.replaceFirst("\"selection\":\\{.*?\\},", ""),
