@@ -140,7 +140,8 @@ public final class Genome {
                 throw new IllegalArgumentException("connection " + connection.innovation() + " leads into "
                         + targetType + " node " + connection.target());
             }
-            if (!pairs.add((long) connection.source() << 32 | connection.target())) {
+            // A number per pair of positions. Packing the two ids into the halves of a long would hash them badly.
+            if (!pairs.add((long) source * nodes.size() + target)) {
                 throw new IllegalArgumentException("more than one connection leads from node " + connection.source()
                         + " to node " + connection.target());
             }
