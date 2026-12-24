@@ -1,9 +1,11 @@
 package lu.unreal.omnius.examples.survival;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import javax.swing.SwingUtilities;
 import org.junit.jupiter.api.Test;
@@ -32,6 +34,48 @@ class SurvivalWindowTest {
         window.publish();
         assertTrue(aboutOf(window).startsWith("Creature " + creature.id() + " starved at tick " + death + "."),
                 aboutOf(window));
+    }
+
+    @Test
+    void stopsFollowing() throws Exception {
+        World world = new World(BARREN, 3);
+        var window = new SurvivalWindow(world);
+        window.follow(world.creatures().get(0).id());
+        window.followNobody();
+        assertEquals("Click a creature to follow it.", aboutOf(window));
+    }
+
+    @Test
+    void closingRunsTheLastTaskAndEndsTheThread() throws Exception {
+        var window = new SurvivalWindow(new World(BARREN, 4));
+        var saved = new AtomicBoolean();
+        window.start();
+        window.close(() -> saved.set(true));
+        assertTrue(window.awaitEnd(20));
+        assertTrue(saved.get());
+    }
+
+    @Test
+    void anErrorStopsTheWorldAndClosingIsStillSafe() throws Exception {
+        var window = new SurvivalWindow(new World(BARREN, 5));
+        var saved = new AtomicBoolean();
+        window.start();
+        window.onWorldThread(() -> {
+            throw new QuietException();
+        });
+        assertTrue(window.awaitEnd(20));
+        assertTrue(aboutOf(window).startsWith("The world has stopped and is not saved"), aboutOf(window));
+
+        window.close(() -> saved.set(true));
+        assertFalse(saved.get());
+    }
+
+    /** Keeps the output of the tests clean. */
+    private static final class QuietException extends RuntimeException {
+        private static final long serialVersionUID = 1L;
+
+        @Override
+        public void printStackTrace() { }
     }
 
     @Test

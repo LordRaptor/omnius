@@ -37,14 +37,17 @@ final class GridView extends JComponent {
 
     private transient Snapshot snapshot;
 
-    GridView(LongConsumer clicked) {
+    /** Calls one of these on a click: the first with the id of a creature, or the second if none is near. */
+    GridView(LongConsumer creatureClicked, Runnable groundClicked) {
         setPreferredSize(new Dimension(800, 600));
         addMouseListener(new MouseAdapter() {
             @Override
             public void mousePressed(MouseEvent event) {
                 Dot nearest = nearest(event.getX(), event.getY());
                 if (nearest != null) {
-                    clicked.accept(nearest.id());
+                    creatureClicked.accept(nearest.id());
+                } else {
+                    groundClicked.run();
                 }
             }
         });

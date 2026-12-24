@@ -8,8 +8,8 @@ import java.awt.GridLayout;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.util.List;
-import java.util.concurrent.Executors;
-import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledThreadPoolExecutor;
+import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import javax.swing.BorderFactory;
@@ -36,9 +36,11 @@ final class SurvivalWindow {
     /** The speeds to choose from, in ticks per second. The last one is out of reach: as fast as possible. */
     private static final int[] SPEEDS = {1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 1_000_000};
     private static final int FIRST_SPEED = 3;
-    /** The world thread shows what it did this often, and works for most of that time if the speed demands it. */
-    private static final long FRAME_MILLIS = 20;
-    private static final long WORK_NANOS = TimeUnit.MILLISECONDS.toNanos(15);
+    /** How long the world thread waits before it looks again whether ticks are due. */
+    private static final long WAIT_MILLIS = 20;
+    /** At high speeds, it shows what it did this often. */
+    private static final long WORK_NANOS = TimeUnit.MILLISECONDS.toNanos(20);
+    private static final String INVITATION = "Click a creature to follow it.";
 
     /** All that Swing's thread needs to know about the world at one moment. */
     record Snapshot(WorldSettings settings, SurvivalStatistics statistics, boolean[] food, List<GridView.Dot> creatures,
@@ -47,20 +49,22 @@ final class SurvivalWindow {
     // Used by the world thread only.
     private final World world;
     private Creature followed;
-    private String about = "Click a creature to follow it.";
+    private String about = INVITATION;
     private long lastAdvance;
     private double ticksDue;
 
     // Shared by both threads.
-    private final ScheduledExecutorService worldThread =
-            Executors.newSingleThreadScheduledExecutor(task -> new Thread(task, "world"));
+    /** Ignores what it is given after it has been shut down, so that nobody has to ask first. */
+    private final ScheduledThreadPoolExecutor worldThread = new ScheduledThreadPoolExecutor(1,
+            task -> new Thread(task, "world"), new ThreadPoolExecutor.DiscardPolicy());
     private final AtomicReference<Snapshot> next = new AtomicReference<>();
     private volatile boolean paused;
     private volatile int speed = SPEEDS[FIRST_SPEED];
     private final GenomeView brainView = new GenomeView();
 
     // Used by Swing's thread only.
-    private final GridView grid = new GridView(id -> onWorldThread(() -> follow(id)));
+    private final GridView grid = new GridView(id -> onWorldThread(() -> follow(id)),
+            () -> onWorldThread(this::followNobody));
     private final JLabel aboutLabel = new JLabel(about);
     private final JLabel[] numbers = new JLabel[8];
     private final JComponent content;
@@ -68,6 +72,8 @@ final class SurvivalWindow {
     /** Prepares everything but the window itself, which needs a screen. */
     SurvivalWindow(World world) {
         this.world = world;
+        // Closing ends the thread at once, even if the next look at the world is planned already.
+        worldThread.setExecuteExistingDelayedTasksAfterShutdownPolicy(false);
         brainView.setInputLabels(Creature.SENSES);
         brainView.setOutputLabels(Creature.ACTIONS);
         content = createContent();
@@ -78,7 +84,7 @@ final class SurvivalWindow {
      * Opens a window and runs the world until the window is closed. Don't use the world anywhere else after this.
      *
      * @param world the world
-     * @param whenClosed runs at the end, on the thread that ran the world
+     * @param whenClosed runs at the end, on the thread that ran the world, unless an error has stopped it before
      */
     static void open(World world, Runnable whenClosed) {
         SwingUtilities.invokeLater(() -> {
@@ -89,9 +95,7 @@ final class SurvivalWindow {
             frame.addWindowListener(new WindowAdapter() {
                 @Override
                 public void windowClosed(WindowEvent event) {
-                    window.onWorldThread(whenClosed);
-                    // Finishes what was handed over before, and then the thread and the program end.
-                    window.worldThread.shutdown();
+                    window.close(whenClosed);
                 }
             });
             frame.add(window.content());
@@ -112,49 +116,67 @@ final class SurvivalWindow {
 
     // What the world thread does.
 
-    private void start() {
-        onWorldThread(() -> lastAdvance = System.nanoTime());
-        worldThread.scheduleWithFixedDelay(() -> guarded(this::advance), 0, FRAME_MILLIS, TimeUnit.MILLISECONDS);
+    void start() {
+        onWorldThread(() -> {
+            lastAdvance = System.nanoTime();
+            advance();
+        });
     }
 
-    private void onWorldThread(Runnable task) {
-        if (!worldThread.isShutdown()) {
-            worldThread.execute(() -> guarded(task));
-        }
+    /** Lets the world thread finish what it was given before, run a last task, and end. With it, the program ends. */
+    void close(Runnable whenClosed) {
+        onWorldThread(() -> {
+            try {
+                whenClosed.run();
+            } finally {
+                worldThread.shutdown();
+            }
+        });
     }
 
-    /** Without this, the executor would silently stop the world after an exception. */
+    /** Hands a task to the world thread, which does everything in the order it was given. */
+    void onWorldThread(Runnable task) {
+        worldThread.execute(() -> guarded(task));
+    }
+
+    /** {@return whether the world thread ended within some seconds} */
+    boolean awaitEnd(int seconds) throws InterruptedException {
+        return worldThread.awaitTermination(seconds, TimeUnit.SECONDS);
+    }
+
+    /** Without this, the executor would keep an exception to itself, and the world would just stand still. */
     private void guarded(Runnable task) {
         try {
             task.run();
         } catch (RuntimeException | Error e) {
             worldThread.shutdown();
             e.printStackTrace();
-            SwingUtilities.invokeLater(() -> aboutLabel.setText("The world has stopped: " + e));
+            SwingUtilities.invokeLater(() -> aboutLabel.setText("The world has stopped and is not saved: " + e));
         }
     }
 
-    /** Runs as many ticks as the speed asks for since the last call. */
+    /** Runs as many ticks as the speed asks for since the last call, and plans the next call. */
     private void advance() {
         long now = System.nanoTime();
         double seconds = (now - lastAdvance) / 1e9;
         lastAdvance = now;
-        if (paused) {
-            return;
-        }
-        ticksDue += seconds * speed;
-        if (ticksDue < 1) {
-            return;
-        }
-        while (ticksDue >= 1) {
-            tick();
-            ticksDue--;
-            if (System.nanoTime() - now > WORK_NANOS) {
-                // Too fast for this computer. Don't try to catch up.
-                ticksDue = 0;
+        boolean behind = false;
+        if (!paused) {
+            ticksDue += seconds * speed;
+            if (ticksDue >= 1) {
+                while (ticksDue >= 1 && !behind) {
+                    tick();
+                    ticksDue--;
+                    behind = System.nanoTime() - now > WORK_NANOS;
+                }
+                publish();
             }
         }
-        publish();
+        if (behind) {
+            // Too fast for this computer. Don't try to catch up, but don't wait either.
+            ticksDue = 0;
+        }
+        worldThread.schedule(() -> guarded(this::advance), behind ? 0 : WAIT_MILLIS, TimeUnit.MILLISECONDS);
     }
 
     void tick() {
@@ -175,6 +197,13 @@ final class SurvivalWindow {
                         about = "Creature " + id + " has just starved. Click another one.";
                     }
                 });
+        publish();
+    }
+
+    void followNobody() {
+        followed = null;
+        about = INVITATION;
+        brainView.clear();
         publish();
     }
 
@@ -228,7 +257,7 @@ final class SurvivalWindow {
 
     private JComponent createContent() {
         String[] names = {"Tick", "Creatures", "Births", "Deaths", "Newcomers", "Food eaten", "Generation",
-                "Connections"};
+                "Avg. connections"};
         String[] explanations = {"Ticks since the world began", "Living creatures", "Children born so far",
                 "Creatures that starved so far", "Random creatures added because too few were left",
                 "Pieces of food eaten so far", "The longest line of ancestors of a living creature",
@@ -274,6 +303,8 @@ final class SurvivalWindow {
         side.add(top, BorderLayout.NORTH);
         brainView.setPreferredSize(new Dimension(500, 380));
         side.add(brainView, BorderLayout.CENTER);
+        side.add(new JLabel("Blue is positive, orange negative. Thick lines are strong, dashed ones disabled. "
+                + "Fill: value."), BorderLayout.SOUTH);
 
         var legend = new JLabel("Dots are food. Arrowheads are creatures, darker the more energy they have. "
                 + "The followed one sees the tinted cells.");
