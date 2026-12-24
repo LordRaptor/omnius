@@ -262,6 +262,14 @@ class TrainerTest {
     }
 
     @Test
+    void equalRemaindersGoToTheLowestIdDespiteRoundingErrors() {
+        Trainer trainer = trainer(CLONING, size(12).mutationOnlyShare(1));
+        // Exactly 4.5 and 7.5 places, but 3.0 / 8 * 12 and the like may come out a little lower or higher.
+        assertEquals(List.of(0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1),
+                parents(trainer, 3, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0));
+    }
+
+    @Test
     void theChampionOfALargeEnoughSpeciesSurvivesUnchanged() {
         Settings restless = ONE_SPECIES.toBuilder().mutateWeightsProbability(1).build();
         Trainer large = trainer(restless, size(6));

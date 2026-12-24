@@ -301,7 +301,8 @@ public final class Trainer {
 
     /**
      * Divides the next generation among the species, in proportion to their average scores above the lowest one.
-     * The places left over by rounding down go to the species with the largest remainders.
+     * The places left over by rounding down go to the species with the largest remainders, the lower id first if they
+     * are equal.
      */
     private int[] offspring(List<Group> groups, double lowestScore) {
         int size = groups.size();
@@ -317,16 +318,17 @@ public final class Trainer {
         double total = Arrays.stream(shares).sum();
 
         int[] offspring = new int[size];
-        double[] remainders = new double[size];
+        long[] remainders = new long[size];
         int left = settings.populationSize();
         for (int i = 0; i < size; i++) {
             double exact = shares[i] / total * settings.populationSize();
             offspring[i] = (int) exact;
-            remainders[i] = exact - offspring[i];
+            // In steps of 2^-30, so that rounding errors don't make equal remainders differ.
+            remainders[i] = Math.round((exact - offspring[i]) * 0x1p30);
             left -= offspring[i];
         }
         IntStream.range(0, size).boxed()
-                .sorted(Comparator.comparingDouble((Integer i) -> remainders[i]).reversed())
+                .sorted(Comparator.comparingLong((Integer i) -> remainders[i]).reversed())
                 .limit(left)
                 .forEach(i -> offspring[i]++);
         return offspring;
