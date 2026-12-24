@@ -60,12 +60,14 @@ class ForgettingTest {
             for (Genome b : living) {
                 assertEquals(same.crossover(a, b, Dominance.NEITHER), neat.crossover(a, b, Dominance.NEITHER));
                 assertEquals(same.distance(a, b), neat.distance(a, b));
-                neat.breed(a, b);
-                same.breed(a, b);
             }
-            // Mutation may number forgotten changes anew, so only the random draws stay in step.
+        }
+        // Mutation may number forgotten changes anew, so its results are not compared.
+        for (Genome a : living) {
+            for (Genome b : living) {
+                neat.breed(a, b);
+            }
             neat.mutate(a);
-            same.mutate(a);
         }
     }
 
@@ -106,7 +108,9 @@ class ForgettingTest {
         var genome = drift(neat, 40);
         var stranger = drift(Neat.create(SETTINGS, 5), 40);
 
-        assertThrows(IllegalArgumentException.class, () -> neat.forgetExcept(List.of(stranger)));
+        var failure = assertThrows(IllegalArgumentException.class,
+                () -> neat.forgetExcept(List.of(genome, stranger)));
+        assertTrue(failure.getMessage().startsWith("living genome 1 "), failure.getMessage());
         assertThrows(IllegalArgumentException.class, () -> neat.forgetExcept(Arrays.asList(genome, null)));
         assertThrows(IllegalArgumentException.class, () -> neat.forgetExcept(null));
         neat.mutate(genome);

@@ -2,6 +2,7 @@ package lu.unreal.omnius.neat;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.stream.IntStream;
 import lu.unreal.omnius.genome.ConnectionGene;
 import lu.unreal.omnius.genome.Genome;
 
@@ -20,7 +21,7 @@ final class Genomes {
     /** {@return the genome with these weights and enabled flags for its connections, in their order} */
     static Genome genes(Genome genome, boolean enabled, double... weights) {
         List<ConnectionGene> connections = genome.connections();
-        var changed = java.util.stream.IntStream.range(0, connections.size()).mapToObj(i -> {
+        var changed = IntStream.range(0, connections.size()).mapToObj(i -> {
             ConnectionGene c = connections.get(i);
             return new ConnectionGene(c.innovation(), c.source(), c.target(), weights[i], enabled);
         }).toList();

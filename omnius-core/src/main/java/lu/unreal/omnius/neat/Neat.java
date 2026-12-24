@@ -241,8 +241,9 @@ public final class Neat {
         }
         var connections = new HashSet<Integer>();
         var nodes = new HashSet<SplitOrigin>();
+        int position = 0;
         for (Genome genome : living) {
-            check(genome, "a living genome");
+            check(genome, "living genome " + position++);
             for (ConnectionGene connection : genome.connections()) {
                 connections.add(connection.innovation());
             }
@@ -273,12 +274,14 @@ public final class Neat {
         }
         for (ConnectionGene connection : genome.connections()) {
             if (!history.isConnection(connection.innovation(), connection.source(), connection.target())) {
-                throw new IllegalArgumentException(name + " was not created by this Neat: " + connection);
+                throw new IllegalArgumentException(name + " has a number that this Neat did not give or has forgotten: "
+                        + connection);
             }
         }
         for (NodeGene node : genome.nodes()) {
             if (node.type() == NodeType.HIDDEN && !history.isNode(node.id(), node.origin())) {
-                throw new IllegalArgumentException(name + " was not created by this Neat: " + node);
+                throw new IllegalArgumentException(name + " has a number that this Neat did not give or has forgotten: "
+                        + node);
             }
         }
     }
