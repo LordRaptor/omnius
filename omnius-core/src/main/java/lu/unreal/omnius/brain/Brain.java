@@ -104,7 +104,7 @@ public abstract class Brain {
      * @throws IllegalArgumentException if an argument is {@code null}
      * @throws SaveFormatException if the text is not a valid brain document, or doesn't fit the genome
      */
-    public static Brain of(Genome genome, String stateJson) {
+    public static Brain fromJson(Genome genome, String stateJson) {
         Brain brain = of(genome);
         double[] values = brain.values;
         double[] saved = SavedObject.read(stateJson, FORMAT, FORMAT_VERSION, document -> {
@@ -133,7 +133,7 @@ public abstract class Brain {
      * Saves the node values, which are all that a brain remembers, as a JSON object. It can be part of a larger JSON
      * document. The genome is not included: save it with {@link Genome#toJson}, and keep the two together.
      *
-     * @return the JSON text, for {@link #of(Genome, String)}
+     * @return the JSON text, for {@link #fromJson(Genome, String)}
      */
     public String stateToJson() {
         return SaveWriter.document(FORMAT, FORMAT_VERSION, out -> out.numbers("nodeValues", values));

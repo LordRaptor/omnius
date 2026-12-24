@@ -53,7 +53,7 @@ record WorldSave(String format, int version, WorldSettings settings, JsonObject 
             if (!(energy > 0 && Double.isFinite(energy))) {
                 throw new IllegalArgumentException("creature " + id + " can't live with this energy: " + energy);
             }
-            Brain restored = Brain.of(Genome.fromJson(genome.toString()), brain.toString());
+            Brain restored = Brain.fromJson(Genome.fromJson(genome.toString()), brain.toString());
             return new Creature(id, generation, restored, x, y, direction, energy);
         }
     }

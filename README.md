@@ -262,7 +262,7 @@ List<Brain> loadedBrains = new ArrayList<>();
 for (JsonElement element : saved.getAsJsonArray("creatures")) {
     JsonObject creature = element.getAsJsonObject();
     Genome genome = Genome.fromJson(creature.get("genome").toString());
-    loadedBrains.add(Brain.of(genome, creature.get("brain").toString()));
+    loadedBrains.add(Brain.fromJson(genome, creature.get("brain").toString()));
 }
 ```
 

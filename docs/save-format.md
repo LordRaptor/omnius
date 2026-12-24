@@ -7,7 +7,7 @@ documents they write, for people who want to read, check or convert them. To jus
 |---|---|---|
 | Genome | `genome.toJson()` | `Genome.fromJson(json)` |
 | Neat | `neat.toJson()` | `Neat.fromJson(json)` |
-| State of a brain | `brain.stateToJson()` | `Brain.of(genome, json)` |
+| State of a brain | `brain.stateToJson()` | `Brain.fromJson(genome, json)` |
 | Speciation | `speciation.toJson()` | `Speciation.fromJson(neat, json)` |
 | Trainer | `trainer.toJson()` | `Trainer.fromJson(json)`, or `Trainer.fromJson(json, selection)` |
 

@@ -55,7 +55,7 @@ class SavedFilesTest {
 
     @Test
     void loadsAndContinuesABrain() {
-        var brain = Brain.of(Genome.fromJson(SavedFiles.read("genome")), SavedFiles.read("brain"));
+        var brain = Brain.fromJson(Genome.fromJson(SavedFiles.read("genome")), SavedFiles.read("brain"));
         assertArrayEquals(new double[] {1, -1.5, 1, -0.2470047490469649, -0.575353574711266, -1.0947229401091843,
                 -1.2817535236098843}, brain.nodeValues());
         assertArrayEquals(new double[] {-1.2606202022939255, -1.3219511851085932}, brain.tick(0.5, -1));
@@ -144,7 +144,7 @@ class SavedFilesTest {
         var neat = Neat.fromJson(SavedFiles.read("neat"));
         assertThrows(SaveFormatException.class, () -> Speciation.fromJson(neat, SavedFiles.read("genome")));
         var genome = Genome.fromJson(SavedFiles.read("genome"));
-        assertThrows(SaveFormatException.class, () -> Brain.of(genome, SavedFiles.read("speciation")));
+        assertThrows(SaveFormatException.class, () -> Brain.fromJson(genome, SavedFiles.read("speciation")));
     }
 
     /** How close a network is to XOR. */
