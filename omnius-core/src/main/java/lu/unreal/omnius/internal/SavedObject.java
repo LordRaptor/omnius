@@ -9,8 +9,11 @@ import lu.unreal.omnius.save.SaveFormatException;
 
 /**
  * A JSON object in a saved document, whose fields are read by name and type. A field that is missing or has the wrong
- * type gives a {@link SaveFormatException} that says where it is. Fields nobody asks for are ignored, so that later
- * versions can add some.
+ * type gives a {@link SaveFormatException} that says where it is.
+ *
+ * <p>Fields nobody asks for are ignored. So a later version of the library may add an optional field without raising
+ * the version of the format only if ignoring it can't change how the loaded object behaves; otherwise the version goes
+ * up. A reader treats a missing optional field as the behaviour from before the field existed.
  */
 public final class SavedObject {
     private final String format;
