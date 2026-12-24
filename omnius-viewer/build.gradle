@@ -15,3 +15,12 @@ tasks.named('test') {
     // The same on every computer, whether it has a screen or not.
     systemProperty 'java.awt.headless', 'true'
 }
+
+tasks.register('screenshots', JavaExec) {
+    description = 'Draws the pictures of the viewer in docs/images again.'
+    group = 'documentation'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'lu.unreal.omnius.viewer.Screenshots'
+    args rootProject.file('docs/images')
+    systemProperty 'java.awt.headless', 'true'
+}
