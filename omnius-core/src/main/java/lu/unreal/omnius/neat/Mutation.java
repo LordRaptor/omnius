@@ -1,0 +1,241 @@
+package lu.unreal.omnius.neat;
+
+import java.util.ArrayList;
+import java.util.BitSet;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import lu.unreal.omnius.genome.Activation;
+import lu.unreal.omnius.genome.ConnectionGene;
+import lu.unreal.omnius.genome.Genome;
+import lu.unreal.omnius.genome.NodeGene;
+import lu.unreal.omnius.genome.NodeType;
+import lu.unreal.omnius.genome.SplitOrigin;
+
+/**
+ * Makes the random changes to genomes. Parents must use the numbers of the given history.
+ */
+final class Mutation {
+    /** New weights are spread evenly between minus and plus this, or the weight limit if that is smaller. */
+    private static final double NEW_WEIGHT_RANGE = 2;
+
+    private final Settings settings;
+    private final InnovationHistory history;
+    private final SeededRandom random;
+
+    Mutation(Settings settings, InnovationHistory history, SeededRandom random) {
+        this.settings = settings;
+        this.history = history;
+        this.random = random;
+    }
+
+    /**
+     * Tries every kind of mutation once, each with its probability, in this order: weights, removing a
+     * connection, enabling one, adding one, adding a node, changing an activation. Each works on what the ones
+     * before it left.
+     */
+    Genome mutate(Genome parent) {
+        var nodes = new ArrayList<>(parent.nodes());
+        var connections = new ArrayList<>(parent.connections());
+        if (happens(settings.mutateWeightsProbability())) {
+            mutateWeights(connections);
+        }
+        if (happens(settings.removeConnectionProbability())) {
+            removeConnection(nodes, connections);
+        }
+        if (happens(settings.enableConnectionProbability())) {
+            enableConnection(connections);
+        }
+        if (happens(settings.addConnectionProbability())) {
+            addConnection(nodes, connections);
+        }
+        if (happens(settings.addNodeProbability())) {
+            addNode(nodes, connections);
+        }
+        if (happens(settings.changeActivationProbability())) {
+            changeActivation(nodes);
+        }
+        return Genome.of(parent.brainKind(), nodes, connections);
+    }
+
+    /** {@return a weight for a new connection, or to replace one with} */
+    double newWeight() {
+        double range = Math.min(NEW_WEIGHT_RANGE, settings.weightLimit());
+        return (2 * random.nextDouble() - 1) * range;
+    }
+
+    private boolean happens(double probability) {
+        return random.nextDouble() < probability;
+    }
+
+    private <T> T pick(List<T> list) {
+        return list.get(random.nextInt(list.size()));
+    }
+
+    private void mutateWeights(List<ConnectionGene> connections) {
+        double limit = settings.weightLimit();
+        connections.replaceAll(connection -> {
+            double weight = happens(settings.replaceWeightProbability())
+                    ? newWeight()
+                    : Math.clamp(connection.weight() + random.nextGaussian() * settings.weightNudge(), -limit, limit);
+            return new ConnectionGene(connection.innovation(), connection.source(), connection.target(), weight,
+                    connection.enabled());
+        });
+    }
+
+    private void removeConnection(List<NodeGene> nodes, List<ConnectionGene> connections) {
+        if (connections.isEmpty()) {
+            return;
+        }
+        connections.remove(random.nextInt(connections.size()));
+        var connected = new HashSet<Integer>();
+        for (ConnectionGene connection : connections) {
+            connected.add(connection.source());
+            connected.add(connection.target());
+        }
+        nodes.removeIf(node -> node.type() == NodeType.HIDDEN && !connected.contains(node.id()));
+    }
+
+    private void enableConnection(List<ConnectionGene> connections) {
+        var disabled = connections.stream().filter(connection -> !connection.enabled()).toList();
+        if (!disabled.isEmpty()) {
+            ConnectionGene chosen = pick(disabled);
+            connections.set(connections.indexOf(chosen), withEnabled(chosen, true));
+        }
+    }
+
+    /**
+     * Adds one of the missing connections that are allowed, each equally likely. Takes time in proportion to the
+     * number of connections, and without memory also to nodes times connections / 64.
+     */
+    private void addConnection(List<NodeGene> nodes, List<ConnectionGene> connections) {
+        int size = nodes.size();
+        var positions = new HashMap<Integer, Integer>();
+        for (int i = 0; i < size; i++) {
+            positions.put(nodes.get(i).id(), i);
+        }
+        // For each node, the positions of the sources that a new connection into it must not use.
+        var forbidden = new BitSet[size];
+        for (int i = 0; i < size; i++) {
+            forbidden[i] = new BitSet(size);
+        }
+        for (ConnectionGene connection : connections) {
+            forbidden[positions.get(connection.target())].set(positions.get(connection.source()));
+        }
+        if (!settings.brainKind().memory()) {
+            forbidLoops(nodes, positions, connections, forbidden);
+        }
+
+        // Inputs and the bias come first and take no incoming connections.
+        int firstTarget = settings.inputs() + 1;
+        long missing = 0;
+        for (int target = firstTarget; target < size; target++) {
+            missing += size - forbidden[target].cardinality();
+        }
+        if (missing == 0) {
+            return;
+        }
+        long chosen = random.nextLong(missing);
+        int target = firstTarget;
+        while (chosen >= size - forbidden[target].cardinality()) {
+            chosen -= size - forbidden[target].cardinality();
+            target++;
+        }
+        int source = forbidden[target].nextClearBit(0);
+        for (; chosen > 0; chosen--) {
+            source = forbidden[target].nextClearBit(source + 1);
+        }
+        int sourceId = nodes.get(source).id();
+        int targetId = nodes.get(target).id();
+        connections.add(new ConnectionGene(history.connection(sourceId, targetId), sourceId, targetId, newWeight(),
+                true));
+    }
+
+    /**
+     * Without memory, no output is a source, and the sources of a node must not be the node itself or any node
+     * that can be reached from it. Disabled connections count too, as they can be enabled again.
+     */
+    private void forbidLoops(List<NodeGene> nodes, HashMap<Integer, Integer> positions,
+            List<ConnectionGene> connections, BitSet[] forbidden) {
+        int size = nodes.size();
+        var outgoing = new ArrayList<List<Integer>>(size);
+        for (int i = 0; i < size; i++) {
+            outgoing.add(new ArrayList<>());
+        }
+        int[] incoming = new int[size];
+        for (ConnectionGene connection : connections) {
+            int target = positions.get(connection.target());
+            outgoing.get(positions.get(connection.source())).add(target);
+            incoming[target]++;
+        }
+        // Every node after all of its sources.
+        int[] order = new int[size];
+        int count = 0;
+        for (int i = 0; i < size; i++) {
+            if (incoming[i] == 0) {
+                order[count++] = i;
+            }
+        }
+        for (int next = 0; next < count; next++) {
+            for (int target : outgoing.get(order[next])) {
+                if (--incoming[target] == 0) {
+                    order[count++] = target;
+                }
+            }
+        }
+        var reachable = new BitSet[size];
+        for (int i = size - 1; i >= 0; i--) {
+            int node = order[i];
+            reachable[node] = new BitSet(size);
+            reachable[node].set(node);
+            for (int target : outgoing.get(node)) {
+                reachable[node].or(reachable[target]);
+            }
+        }
+        int firstOutput = settings.inputs() + 1;
+        for (int node = 0; node < size; node++) {
+            forbidden[node].or(reachable[node]);
+            forbidden[node].set(firstOutput, firstOutput + settings.outputs());
+        }
+    }
+
+    /** Replaces a connection by two that lead over a new node, with weights that keep its effect similar. */
+    private void addNode(List<NodeGene> nodes, List<ConnectionGene> connections) {
+        var enabled = connections.stream().filter(ConnectionGene::enabled).toList();
+        if (enabled.isEmpty()) {
+            return;
+        }
+        ConnectionGene split = pick(enabled);
+        var origins = new HashSet<SplitOrigin>();
+        for (NodeGene node : nodes) {
+            origins.add(node.origin());
+        }
+        var origin = new SplitOrigin(split.innovation(), 0);
+        while (origins.contains(origin)) {
+            origin = new SplitOrigin(split.innovation(), origin.occurrence() + 1);
+        }
+        int id = history.node(origin);
+        Activation activation = pick(settings.hiddenActivations());
+        nodes.add(new NodeGene(id, NodeType.HIDDEN, activation, origin));
+        connections.set(connections.indexOf(split), withEnabled(split, false));
+        connections.add(new ConnectionGene(history.connection(split.source(), id), split.source(), id,
+                Math.min(1, settings.weightLimit()), true));
+        connections.add(new ConnectionGene(history.connection(id, split.target()), id, split.target(),
+                split.weight(), true));
+    }
+
+    private void changeActivation(List<NodeGene> nodes) {
+        var hidden = nodes.stream().filter(node -> node.type() == NodeType.HIDDEN).toList();
+        if (hidden.isEmpty()) {
+            return;
+        }
+        NodeGene node = pick(hidden);
+        nodes.set(nodes.indexOf(node),
+                new NodeGene(node.id(), node.type(), pick(settings.hiddenActivations()), node.origin()));
+    }
+
+    private static ConnectionGene withEnabled(ConnectionGene connection, boolean enabled) {
+        return new ConnectionGene(connection.innovation(), connection.source(), connection.target(),
+                connection.weight(), enabled);
+    }
+}
