@@ -10,6 +10,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 import java.util.regex.MatchResult;
 import java.util.regex.Pattern;
 import javax.tools.JavaCompiler;
@@ -47,7 +48,9 @@ class ReadmeTest {
                 }
             }));
         }
-        assertTrue(tests.size() >= 2, "the examples were not found");
+        long expected = readme.lines().filter(line -> line.startsWith("```java")).count();
+        assertTrue(expected > 0, "the README has no examples");
+        assertEquals(expected, tests.size(), "some examples were not recognised");
         return tests;
     }
 
@@ -96,13 +99,18 @@ class ReadmeTest {
     /** Runs a program on its own, so that the files it writes end up in the temporary folder. */
     private void run(String name) throws IOException, InterruptedException {
         Path output = folder.resolve(name + ".txt");
-        int exitCode = new ProcessBuilder(Path.of(System.getProperty("java.home"), "bin", "java").toString(),
+        Process process = new ProcessBuilder(Path.of(System.getProperty("java.home"), "bin", "java").toString(),
                 "-cp", folder + File.pathSeparator + System.getProperty("java.class.path"), name)
                 .directory(folder.toFile())
                 .redirectErrorStream(true)
                 .redirectOutput(output.toFile())
-                .start()
-                .waitFor();
-        assertEquals(0, exitCode, Files.readString(output));
+                .start();
+        try {
+            assertTrue(process.waitFor(1, TimeUnit.MINUTES), () -> name + " didn't end within a minute");
+            assertEquals(0, process.exitValue(), Files.readString(output));
+        } finally {
+            // Does nothing if it has ended.
+            process.destroyForcibly().waitFor();
+        }
     }
 }
