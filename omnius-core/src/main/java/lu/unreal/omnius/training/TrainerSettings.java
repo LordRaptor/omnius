@@ -1,5 +1,7 @@
 package lu.unreal.omnius.training;
 
+import lu.unreal.omnius.internal.SaveWriter;
+import lu.unreal.omnius.internal.SavedObject;
 import lu.unreal.omnius.species.SpeciationSettings;
 
 /**
@@ -36,6 +38,38 @@ public final class TrainerSettings {
      */
     public static Builder builder() {
         return new Builder();
+    }
+
+    /**
+     * Reads what {@link #write} wrote.
+     *
+     * @param selection replaces the saved selection, which must be valid anyway, unless it is {@code null}
+     * @param speciation is saved elsewhere, as part of the {@code Speciation}
+     */
+    static TrainerSettings read(SavedObject saved, Selection selection, SpeciationSettings speciation) {
+        return builder()
+                .populationSize(saved.integer("populationSize"))
+                .selection(Selections.read(saved.object("selection"), selection))
+                .parallel(saved.flag("parallel"))
+                .eliteMinimumSpeciesSize(saved.integer("eliteMinimumSpeciesSize"))
+                .mutationOnlyShare(saved.number("mutationOnlyShare"))
+                .interspeciesProbability(saved.number("interspeciesProbability"))
+                .speciesStagnationLimit(saved.integer("speciesStagnationLimit"))
+                .populationStagnationLimit(saved.integer("populationStagnationLimit"))
+                .speciation(speciation)
+                .build();
+    }
+
+    /** Writes everything but the settings for speciation. */
+    void write(SaveWriter out) {
+        out.integer("populationSize", populationSize);
+        out.object("selection", to -> Selections.write(to, selection));
+        out.flag("parallel", parallel);
+        out.integer("eliteMinimumSpeciesSize", eliteMinimumSpeciesSize);
+        out.number("mutationOnlyShare", mutationOnlyShare);
+        out.number("interspeciesProbability", interspeciesProbability);
+        out.integer("speciesStagnationLimit", speciesStagnationLimit);
+        out.integer("populationStagnationLimit", populationStagnationLimit);
     }
 
     /** {@return the number of genomes in every generation, at least 1} */

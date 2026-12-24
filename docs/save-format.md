@@ -1,0 +1,130 @@
+# Save format
+
+`Genome`, `Neat`, `Brain`, `Speciation` and `Trainer` can each be saved as JSON and loaded again. This page describes the
+documents they write, for people who want to read, check or convert them. To just save and load, call the methods:
+
+| What | Save | Load |
+|---|---|---|
+| Genome | `genome.toJson()` | `Genome.fromJson(json)` |
+| Neat | `neat.toJson()` | `Neat.fromJson(json)` |
+| State of a brain | `brain.stateToJson()` | `Brain.of(genome, json)` |
+| Speciation | `speciation.toJson()` | `Speciation.fromJson(neat, json)` |
+| Trainer | `trainer.toJson()` | `Trainer.fromJson(json)`, or `Trainer.fromJson(json, selection)` |
+
+**A trainer** is one document with everything in it, its `Neat` included. Save it between two generations.
+
+**A simulation** has its own save file and puts the documents into it. Save all of these at the same moment:
+
+- the `Neat`
+- for each creature, its genome and the state of its brain
+- the `Speciation`, if there is one
+- the state of every random generator of your own. If you draw from `neat.random()`, the `Neat` document covers it. For a
+  `SeededRandom` of your own, save the four numbers of `state()` and restore it with `SeededRandom.fromState(...)`. Write them
+  as strings, because many JSON tools round numbers of that size.
+
+Everything that is loaded then continues exactly as if it had never stopped, given the same version of this library, the same
+JDK and machine, and code of your own that always does the same.
+
+Documents have no line breaks. A genome with 34 connections takes about 3.7 KB. Compressed with gzip, thousands of them shrink to
+about an eighth.
+
+## Rules for all documents
+
+- A document is a JSON object that starts with `format`, the kind of document, and `version`, the version of that format. Each of the
+  five formats has its own version number; all are 1 now. A document can be a field of any other JSON document. The order of the fields doesn't matter when loading.
+- Where a document contains another one, that is complete too, with its own `format` and `version`.
+- All fields described below must be there, unless it says otherwise. Fields that are not described here are ignored.
+- Numbers are written so that they are read back exactly. 64-bit whole numbers are strings, such as `"seed":"42"`.
+- Constants are saved by name, such as `"RELU"`.
+- Text that breaks these rules, or whose values don't fit together, gives a `SaveFormatException` that names the document and the
+  problem. So does an unknown version.
+
+**What later versions promise:** every version of this library from 1.0.0 on reads the documents that earlier ones wrote. If that
+ever has to end for an old format version, it is a breaking change, with a new major version of the library.
+
+A change to one format raises only the version of that one, even if others contain it. Two kinds of change don't raise it:
+
+- A new optional field. Older versions of the library ignore it.
+- A new name, such as another activation or type of selection. Older versions of the library reject documents that use it, with a
+  message that says which name they don't know.
+
+Any other change does.
+
+## Genome: `omnius-genome`
+
+```json
+{
+  "format": "omnius-genome", "version": 1,
+  "brainKind": {"memory": true, "stepsPerTick": 1},
+  "nodes": [
+    {"id": 0, "type": "INPUT", "activation": "IDENTITY"},
+    {"id": 1, "type": "BIAS", "activation": "IDENTITY"},
+    {"id": 2, "type": "OUTPUT", "activation": "TANH"},
+    {"id": 3, "type": "HIDDEN", "activation": "RELU", "origin": {"connection": 0, "occurrence": 0}}
+  ],
+  "connections": [
+    {"innovation": 0, "source": 0, "target": 2, "weight": 0.5, "enabled": false},
+    {"innovation": 2, "source": 0, "target": 3, "weight": 1.0, "enabled": true}
+  ]
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `brainKind` | Whether the network has memory, and its steps per tick, which is 1 without memory |
+| `nodes` | All nodes. The ids are the inputs from 0, then the bias, the outputs and the hidden nodes |
+| `nodes[].type` | `INPUT`, `BIAS`, `OUTPUT` or `HIDDEN` |
+| `nodes[].activation` | `STEEP_SIGMOID`, `TANH`, `RELU`, `IDENTITY`, `SINE` or `GAUSSIAN`; always `IDENTITY` for inputs and the bias |
+| `nodes[].origin` | Only for hidden nodes: the innovation number of the connection that was split to create it, and 0 for the first node made that way, 1 for the second and so on |
+| `connections` | All connections; `source` and `target` are node ids |
+
+## Neat: `omnius-neat`
+
+| Field | Meaning |
+|---|---|
+| `settings` | All values of `Settings`, by the names of its methods. `initialConnections` is `ALL` or `NONE` |
+| `seed` | The seed of the run, a string |
+| `randomState` | The four numbers of the random generator's state, strings |
+| `history.nextInnovation` | The number of the next new connection, above all numbers ever given |
+| `history.nextNodeId` | The id of the next new hidden node, above all ids ever given |
+| `history.connections` | The known connections, each with `innovation`, `source` and `target` |
+| `history.hiddenNodes` | The known hidden nodes, each with `id` and an `origin` as in a genome. The connection it names must be among those above, and so must every node id of a connection be known |
+
+After `forgetExcept`, the history is shorter, but the next numbers stay as they are.
+
+## State of a brain: `omnius-brain`
+
+| Field | Meaning |
+|---|---|
+| `nodeValues` | The current value of each node, in the order of the node ids, between -1000000 and 1000000. The bias is 1 |
+
+The genome is not part of it, and nothing in the document says which one it belongs to. Loading only notices a wrong genome if it has
+another number of nodes, so keep the two together in your save file.
+
+## Speciation: `omnius-speciation`
+
+| Field | Meaning |
+|---|---|
+| `settings` | `targetSpecies`, `thresholdStep` and `minimumThreshold` |
+| `threshold` | The current distance below which genomes belong to one species. If `targetSpecies` is 0, it is fixed and must equal the `compatibilityThreshold` of the Neat; otherwise it must not be below `minimumThreshold` |
+| `nextSpeciesId` | The id of the next new species, above all ids ever used and below 2147483647 |
+| `species` | The living species by ascending id, each with `id`, `size` (the number of members) and `representative` (a genome document) |
+
+The `Neat` is not part of it, and must know the numbers of the representatives.
+
+## Trainer: `omnius-trainer`
+
+| Field | Meaning |
+|---|---|
+| `neat` | A Neat document |
+| `settings` | The values of `TrainerSettings`, by the names of its methods, except `speciation`: those are in the speciation document |
+| `settings.selection` | `{"type": "TOP_SHARE", "share": 0.2}`, `{"type": "TOURNAMENT", "size": 3}`, `{"type": "PROPORTIONAL"}` or `{"type": "CUSTOM"}` |
+| `generation` | The number of the generation to be scored next, starting with 0 and below 2147483647 |
+| `generationsWithoutImprovement` | For how many generations the best score of all has not been beaten. It also returns to 0 when it reaches `populationStagnationLimit` and only the two best species breed. Below 2147483647 |
+| `best`, `bestScore` | The best genome so far, a genome document, and its score. Missing if `generation` is 0 |
+| `speciation` | A speciation document. It has no species if `generation` is 0. After that, it describes the generation that was scored last, so the sizes of its species add up to `populationSize` |
+| `speciesProgress` | For each species in the speciation document, in the same order: its id as `species`, its best score ever as `bestScore`, and `generationsWithoutImprovement`, for how many generations it has not beaten that, below 2147483647 |
+| `genomes` | The generation to be scored next, genome documents; as many as `populationSize` |
+
+A `Selection` that you wrote yourself is code, which can't be saved. It appears as `CUSTOM`, and you pass it again when loading:
+`Trainer.fromJson(json, selection)`.

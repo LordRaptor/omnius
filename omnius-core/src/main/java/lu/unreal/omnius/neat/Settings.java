@@ -4,6 +4,8 @@ import java.util.ArrayList;
 import java.util.List;
 import lu.unreal.omnius.genome.Activation;
 import lu.unreal.omnius.genome.BrainKind;
+import lu.unreal.omnius.internal.SaveWriter;
+import lu.unreal.omnius.internal.SavedObject;
 
 /**
  * Everything that shapes the genomes of one run: their inputs and outputs, how they mutate and how they are
@@ -90,6 +92,59 @@ public final class Settings {
         builder.smallGenomeSize = smallGenomeSize;
         builder.compatibilityThreshold = compatibilityThreshold;
         return builder;
+    }
+
+    /** Reads what {@link #write} wrote. */
+    static Settings read(SavedObject saved) {
+        SavedObject kind = saved.object("brainKind");
+        return builder(saved.integer("inputs"), saved.integer("outputs"),
+                new BrainKind(kind.flag("memory"), kind.integer("stepsPerTick")))
+                .initialConnections(saved.constant("initialConnections", InitialConnections.class))
+                .hiddenActivations(saved.constants("hiddenActivations", Activation.class))
+                .outputActivation(saved.constant("outputActivation", Activation.class))
+                .mutateWeightsProbability(saved.number("mutateWeightsProbability"))
+                .replaceWeightProbability(saved.number("replaceWeightProbability"))
+                .addNodeProbability(saved.number("addNodeProbability"))
+                .addConnectionProbability(saved.number("addConnectionProbability"))
+                .removeConnectionProbability(saved.number("removeConnectionProbability"))
+                .changeActivationProbability(saved.number("changeActivationProbability"))
+                .enableConnectionProbability(saved.number("enableConnectionProbability"))
+                .weightNudge(saved.number("weightNudge"))
+                .weightLimit(saved.number("weightLimit"))
+                .keepDisabledProbability(saved.number("keepDisabledProbability"))
+                .excessCoefficient(saved.number("excessCoefficient"))
+                .disjointCoefficient(saved.number("disjointCoefficient"))
+                .weightCoefficient(saved.number("weightCoefficient"))
+                .smallGenomeSize(saved.integer("smallGenomeSize"))
+                .compatibilityThreshold(saved.number("compatibilityThreshold"))
+                .build();
+    }
+
+    void write(SaveWriter out) {
+        out.integer("inputs", inputs);
+        out.integer("outputs", outputs);
+        out.object("brainKind", kind -> {
+            kind.flag("memory", brainKind.memory());
+            kind.integer("stepsPerTick", brainKind.stepsPerTick());
+        });
+        out.constant("initialConnections", initialConnections);
+        out.constants("hiddenActivations", hiddenActivations);
+        out.constant("outputActivation", outputActivation);
+        out.number("mutateWeightsProbability", mutateWeightsProbability);
+        out.number("replaceWeightProbability", replaceWeightProbability);
+        out.number("addNodeProbability", addNodeProbability);
+        out.number("addConnectionProbability", addConnectionProbability);
+        out.number("removeConnectionProbability", removeConnectionProbability);
+        out.number("changeActivationProbability", changeActivationProbability);
+        out.number("enableConnectionProbability", enableConnectionProbability);
+        out.number("weightNudge", weightNudge);
+        out.number("weightLimit", weightLimit);
+        out.number("keepDisabledProbability", keepDisabledProbability);
+        out.number("excessCoefficient", excessCoefficient);
+        out.number("disjointCoefficient", disjointCoefficient);
+        out.number("weightCoefficient", weightCoefficient);
+        out.integer("smallGenomeSize", smallGenomeSize);
+        out.number("compatibilityThreshold", compatibilityThreshold);
     }
 
     /** {@return the number of inputs} */

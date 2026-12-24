@@ -30,3 +30,8 @@ dependencies {
         exclude group: 'com.google.errorprone', module: 'error_prone_annotations'
     }
 }
+
+tasks.named('javadoc') {
+    // Public only because several packages use it, but not part of the API.
+    exclude 'lu/unreal/omnius/internal/**'
+}

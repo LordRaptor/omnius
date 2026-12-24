@@ -75,7 +75,12 @@ public final class SeededRandom implements RandomGenerator {
         return new SeededRandom(mixed);
     }
 
-    /** {@return a copy of the state, four numbers from which {@link #fromState} restores this generator} */
+    /**
+     * Returns what is needed to continue later. If you save it as JSON, write the numbers as strings, because many
+     * JSON tools round 64-bit numbers.
+     *
+     * @return a copy of the state, four numbers from which {@link #fromState} restores this generator
+     */
     public long[] state() {
         return new long[] {s0, s1, s2, s3};
     }

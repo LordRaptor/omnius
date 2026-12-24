@@ -3,7 +3,10 @@ package lu.unreal.omnius.species;
 import java.util.ArrayList;
 import java.util.List;
 import lu.unreal.omnius.genome.Genome;
+import lu.unreal.omnius.internal.SaveWriter;
+import lu.unreal.omnius.internal.SavedObject;
 import lu.unreal.omnius.neat.Neat;
+import lu.unreal.omnius.save.SaveFormatException;
 
 /**
  * Groups genomes into species of similar ones, and keeps track of the species over time. Call {@link #assign} with
@@ -20,6 +23,9 @@ import lu.unreal.omnius.neat.Neat;
  * <p>Not thread-safe: only one thread may use an instance, or its Neat, at a time.
  */
 public final class Speciation {
+    private static final String FORMAT = "omnius-speciation";
+    private static final int FORMAT_VERSION = 1;
+
     private final Neat neat;
     private final SpeciationSettings settings;
     /** The living species, by id. */
@@ -58,6 +64,97 @@ public final class Speciation {
     }
 
     /**
+     * Loads an instance that {@link #toJson} saved. It continues exactly where the saved one was.
+     *
+     * @param neat the run whose genomes are grouped, loaded from what was saved at the same moment
+     * @param json the JSON text
+     * @return the instance
+     * @throws IllegalArgumentException if an argument is {@code null}
+     * @throws SaveFormatException if the text is not a valid speciation document, or the Neat rejects a
+     *         representative
+     */
+    public static Speciation fromJson(Neat neat, String json) {
+        if (neat == null) {
+            throw new IllegalArgumentException("neat must not be null");
+        }
+        return SavedObject.read(json, FORMAT, FORMAT_VERSION, saved -> {
+            SavedObject settings = saved.object("settings");
+            var speciation = new Speciation(neat, new SpeciationSettings(settings.integer("targetSpecies"),
+                    settings.number("thresholdStep"), settings.number("minimumThreshold")));
+            speciation.readState(saved);
+            return speciation;
+        });
+    }
+
+    private void readState(SavedObject saved) {
+        threshold = saved.number("threshold");
+        if (threshold < 0) {
+            throw saved.invalid("threshold must not be negative: " + threshold);
+        }
+        if (settings.targetSpecies() > 0 && threshold < settings.minimumThreshold()) {
+            throw saved.invalid("threshold " + threshold + " is below minimumThreshold "
+                    + settings.minimumThreshold());
+        }
+        if (settings.targetSpecies() == 0 && threshold != neat.settings().compatibilityThreshold()) {
+            throw saved.invalid("threshold " + threshold + " is fixed, but differs from the compatibilityThreshold of "
+                    + "the Neat, " + neat.settings().compatibilityThreshold());
+        }
+        nextId = saved.integer("nextSpeciesId");
+        if (nextId < 0 || nextId == Integer.MAX_VALUE) {
+            throw saved.invalid("nextSpeciesId must be at least 0 and below " + Integer.MAX_VALUE + ": " + nextId);
+        }
+        species.addAll(saved.objects("species", one -> new Species(one.integer("id"),
+                one.document("representative", Genome::fromJson), one.integer("size"))));
+        int previous = -1;
+        for (Species living : species) {
+            if (living.id() <= previous) {
+                throw saved.invalid("the species ids must be ascending, but " + living.id() + " follows "
+                        + previous);
+            }
+            if (living.id() >= nextId) {
+                throw saved.invalid("species id " + living.id() + " is not below nextSpeciesId, " + nextId);
+            }
+            previous = living.id();
+        }
+        checkRepresentatives();
+    }
+
+    /**
+     * Saves the settings, the threshold and the species as a JSON object, which can be part of a larger JSON document.
+     * The {@link Neat} is not included: save it at the same moment with {@link Neat#toJson}.
+     *
+     * @return the JSON text, for {@link #fromJson}
+     * @throws IllegalStateException if the Neat has forgotten the numbers of a representative, as the document could
+     *         then not be loaded
+     */
+    public String toJson() {
+        try {
+            checkRepresentatives();
+        } catch (IllegalArgumentException e) {
+            throw new IllegalStateException(e.getMessage(), e);
+        }
+        return SaveWriter.document(FORMAT, FORMAT_VERSION, out -> {
+            out.object("settings", to -> {
+                to.integer("targetSpecies", settings.targetSpecies());
+                to.number("thresholdStep", settings.thresholdStep());
+                to.number("minimumThreshold", settings.minimumThreshold());
+            });
+            out.number("threshold", threshold);
+            out.integer("nextSpeciesId", nextId);
+            out.objects("species", species, (to, one) -> {
+                to.integer("id", one.id());
+                to.integer("size", one.size());
+                to.document("representative", one.representative().toJson());
+            });
+        });
+    }
+
+    /** {@return how the threshold is adjusted} */
+    public SpeciationSettings settings() {
+        return settings;
+    }
+
+    /**
      * Sorts the genomes into species. In the order of the list, each genome joins the first species, by id, whose
      * representative is closer to it than the {@link #threshold()}, or else founds a new species as its
      * representative. Species without members disappear, and their ids are not used again. Then each species gets a
@@ -69,6 +166,7 @@ public final class Speciation {
      * @return the species id of each genome, in the order of the list
      * @throws IllegalArgumentException if the list or a genome in it is {@code null}, or the {@link Neat} rejects a
      *         genome or a representative; nothing changes then
+     * @throws IllegalStateException if a new species is needed and there are no ids left; nothing changes then
      */
     public int[] assign(List<Genome> genomes) {
         if (genomes == null) {
@@ -82,9 +180,9 @@ public final class Speciation {
         for (int i = 0; i < genomes.size(); i++) {
             check(genomes.get(i), "genome " + i);
         }
+        checkRepresentatives();
         var groups = new ArrayList<Group>();
         for (Species living : species) {
-            check(living.representative(), "representative of species " + living.id());
             groups.add(new Group(living.id(), living.representative()));
         }
 
@@ -100,7 +198,8 @@ public final class Speciation {
                 }
             }
             if (home == null) {
-                home = new Group(id++, genome);
+                home = new Group(id, genome);
+                id = after(id);
                 groups.add(home);
             }
             home.members.add(genome);
@@ -140,6 +239,20 @@ public final class Speciation {
      */
     public boolean compatible(Genome a, Genome b) {
         return neat.distance(a, b) < threshold;
+    }
+
+    /** Integer.MAX_VALUE stays unused, also as the next id, so that a full instance can still be saved and loaded. */
+    private static int after(int id) {
+        if (id >= Integer.MAX_VALUE - 1) {
+            throw new IllegalStateException("there are no species ids left");
+        }
+        return id + 1;
+    }
+
+    private void checkRepresentatives() {
+        for (Species living : species) {
+            check(living.representative(), "representative of species " + living.id());
+        }
     }
 
     /** Has the Neat check a genome, and names the genome if it is rejected. */

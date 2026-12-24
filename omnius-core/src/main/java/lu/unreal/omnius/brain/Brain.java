@@ -7,7 +7,9 @@ import lu.unreal.omnius.genome.Activation;
 import lu.unreal.omnius.genome.ConnectionGene;
 import lu.unreal.omnius.genome.Genome;
 import lu.unreal.omnius.genome.NodeGene;
-import lu.unreal.omnius.genome.NodeType;
+import lu.unreal.omnius.internal.SaveWriter;
+import lu.unreal.omnius.internal.SavedObject;
+import lu.unreal.omnius.save.SaveFormatException;
 
 /**
  * A running network, built from a genome. Feed it inputs with {@code tick} and read its outputs.
@@ -20,6 +22,8 @@ import lu.unreal.omnius.genome.NodeType;
  * share no state and can be used on different threads.
  */
 public abstract class Brain {
+    private static final String FORMAT = "omnius-brain";
+    private static final int FORMAT_VERSION = 1;
     private static final double VALUE_LIMIT = 1e6;
 
     private final Genome genome;
@@ -86,6 +90,53 @@ public abstract class Brain {
             throw new IllegalArgumentException("genome must not be null");
         }
         return genome.brainKind().memory() ? new RecurrentBrain(genome) : new FeedForwardBrain(genome);
+    }
+
+    /**
+     * Builds a brain that continues where another one was when {@link #stateToJson} saved it.
+     *
+     * <p>The text doesn't say which genome it belongs to, so keep the two together. A wrong genome is only noticed if
+     * it has another number of nodes.
+     *
+     * @param genome the genome of the saved brain
+     * @param stateJson the JSON text
+     * @return a new brain with the saved node values
+     * @throws IllegalArgumentException if an argument is {@code null}
+     * @throws SaveFormatException if the text is not a valid brain document, or doesn't fit the genome
+     */
+    public static Brain of(Genome genome, String stateJson) {
+        Brain brain = of(genome);
+        double[] values = brain.values;
+        double[] saved = SavedObject.read(stateJson, FORMAT, FORMAT_VERSION, document -> {
+            double[] numbers = document.numbers("nodeValues");
+            if (numbers.length != values.length) {
+                throw document.invalid("it has " + numbers.length + " node values, but the genome has "
+                        + values.length + " nodes");
+            }
+            for (int i = 0; i < numbers.length; i++) {
+                if (Math.abs(numbers[i]) > VALUE_LIMIT) {
+                    throw document.invalid("nodeValues[" + i + "] must be between " + -VALUE_LIMIT + " and "
+                            + VALUE_LIMIT + ": " + numbers[i]);
+                }
+            }
+            if (numbers[brain.inputs] != 1) {
+                throw document.invalid("nodeValues[" + brain.inputs + "] is the bias and must be 1: "
+                        + numbers[brain.inputs]);
+            }
+            return numbers;
+        });
+        System.arraycopy(saved, 0, values, 0, values.length);
+        return brain;
+    }
+
+    /**
+     * Saves the node values, which are all that a brain remembers, as a JSON object. It can be part of a larger JSON
+     * document. The genome is not included: save it with {@link Genome#toJson}, and keep the two together.
+     *
+     * @return the JSON text, for {@link #of(Genome, String)}
+     */
+    public String stateToJson() {
+        return SaveWriter.document(FORMAT, FORMAT_VERSION, out -> out.numbers("nodeValues", values));
     }
 
     /** {@return the genome this brain was built from} */
