@@ -174,9 +174,10 @@ public final class GenomeView extends JComponent {
      * are dropped, so that a running simulation doesn't fail. Can be called from any thread, also before a genome is
      * shown.
      *
-     * @param labels one label per input, in the order of the node ids, without the bias
+     * @param labels one label per input, in the order of the node ids, without the bias; an empty list removes the
+     *        labels
      * @throws IllegalArgumentException if the list or a label is {@code null}, or if a genome is shown that has
-     *         another number of inputs
+     *         another number of inputs than there are labels
      */
     public void setInputLabels(List<String> labels) {
         List<String> copy = copy(labels, "input");
@@ -193,9 +194,9 @@ public final class GenomeView extends JComponent {
      * they are dropped, so that a running simulation doesn't fail. Can be called from any thread, also before a genome
      * is shown.
      *
-     * @param labels one label per output, in the order of the node ids
+     * @param labels one label per output, in the order of the node ids; an empty list removes the labels
      * @throws IllegalArgumentException if the list or a label is {@code null}, or if a genome is shown that has
-     *         another number of outputs
+     *         another number of outputs than there are labels
      */
     public void setOutputLabels(List<String> labels) {
         List<String> copy = copy(labels, "output");
@@ -221,15 +222,16 @@ public final class GenomeView extends JComponent {
         repaint();
     }
 
+    /** {@return a copy, or {@code null} for an empty list} */
     private static List<String> copy(List<String> labels, String side) {
         if (labels == null || labels.stream().anyMatch(label -> label == null)) {
             throw new IllegalArgumentException(side + " labels must not be or contain null: " + labels);
         }
-        return List.copyOf(labels);
+        return labels.isEmpty() ? null : List.copyOf(labels);
     }
 
     private static void checkCount(List<String> labels, int count, String side) {
-        if (labels.size() != count) {
+        if (labels != null && labels.size() != count) {
             throw new IllegalArgumentException("the genome has " + count + " " + side + "s, but there are "
                     + labels.size() + " " + side + " labels: " + labels);
         }
@@ -508,10 +510,11 @@ public final class GenomeView extends JComponent {
     }
 
     private void drawLabels(Graphics2D g, Content shown) {
-        // Labels of crowded nodes get smaller, and are left out when nobody could read them.
+        // Labels of crowded nodes get smaller, and are left out when nobody could read them. A small font that was
+        // chosen on purpose may get a little smaller too.
         FontMetrics metrics = g.getFontMetrics(getFont());
         double size = Math.min(1, placement.rowGap() / metrics.getHeight()) * getFont().getSize2D();
-        if (size < SMALLEST_FONT) {
+        if (size < Math.min(SMALLEST_FONT, 0.8 * getFont().getSize2D())) {
             return;
         }
         g.setFont(getFont().deriveFont((float) size));

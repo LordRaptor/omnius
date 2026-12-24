@@ -210,11 +210,33 @@ class GenomeViewTest {
         assertThrows(IllegalArgumentException.class, () -> view.setOutputLabels(Arrays.asList((String) null)));
     }
 
+    @Test
+    void anEmptyListRemovesTheLabels() {
+        view.showGenome(Networks.of(2, 1, 0));
+        int[] plain = draw();
+        view.setInputLabels(List.of("left", "right"));
+        view.setOutputLabels(List.of("go"));
+        view.setInputLabels(List.of());
+        view.setOutputLabels(List.of());
+        assertArrayEquals(plain, draw());
+    }
+
     /** Whether anything is written to the left of the inputs. */
     private boolean hasInputLabels() {
         int[] pixels = draw();
         double end = view.placement().x()[0] - view.placement().radius() - 4;
         return IntStream.range(0, pixels.length).anyMatch(i -> i % WIDTH < end && pixels[i] != pixels[0]);
+    }
+
+    @Test
+    void onlyCrowdingHidesLabels() {
+        view.showGenome(Networks.of(2, 1, 0));
+        view.setFont(view.getFont().deriveFont(5f));
+        assertTrue(hasInputLabels(), "small on purpose");
+        view.setFont(view.getFont().deriveFont(12f));
+        assertTrue(hasInputLabels());
+        view.showGenome(Networks.of(100, 1, 0));
+        assertFalse(hasInputLabels(), "too crowded to read");
     }
 
     @Test
