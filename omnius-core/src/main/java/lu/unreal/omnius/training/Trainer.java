@@ -1,5 +1,6 @@
 package lu.unreal.omnius.training;
 
+import java.lang.reflect.UndeclaredThrowableException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
@@ -79,7 +80,8 @@ public final class Trainer {
      * genomes are scored at the same time on different threads.
      *
      * <p>If scoring fails, the trainer stays as it was, and the call can be repeated. An exception of the scorer is
-     * passed on; if there are several, it is the one of the first genome.
+     * passed on; if there are several, it is the one of the first genome. A checked exception, which scorers in other
+     * JVM languages can throw, becomes the cause of an {@link UndeclaredThrowableException}.
      *
      * @param scorer scores one genome
      * @return what happened in the generation that was scored
@@ -183,7 +185,7 @@ public final class Trainer {
             }
             try {
                 scores[i] = scorer.score(genomes.get(i), SeededRandom.derived(neat.seed(), generation, i));
-            } catch (RuntimeException | Error e) {
+            } catch (Throwable e) {
                 failures[i] = e;
                 firstFailure.accumulateAndGet(i, Math::min);
             }
@@ -192,7 +194,8 @@ public final class Trainer {
             switch (failures[firstFailure.get()]) {
                 case Error e -> throw e;
                 case RuntimeException e -> throw e;
-                case Throwable e -> throw new AssertionError(e);
+                // Scorers in other JVM languages can throw checked exceptions without declaring them.
+                case Throwable e -> throw new UndeclaredThrowableException(e);
             }
         }
         return scores;

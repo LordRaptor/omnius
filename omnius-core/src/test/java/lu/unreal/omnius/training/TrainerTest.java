@@ -7,12 +7,15 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.IOException;
+import java.lang.reflect.UndeclaredThrowableException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.locks.LockSupport;
 import java.util.function.Consumer;
 import java.util.function.ToDoubleFunction;
 import java.util.random.RandomGenerator;
@@ -242,6 +245,34 @@ class TrainerTest {
             }));
             assertEquals("genome 3", e.getMessage());
         }
+    }
+
+    @Test
+    void waitsForAllScorersIfOneThrowsAnUndeclaredCheckedException() {
+        for (boolean parallel : new boolean[] {true, false}) {
+            Trainer trainer = trainer(LIVELY, size(50).parallel(parallel));
+            Genome first = trainer.genomes().getFirst();
+            var problem = new IOException("the game file is missing");
+            var running = new AtomicInteger();
+            var e = assertThrows(UndeclaredThrowableException.class, () -> trainer.evolve((genome, random) -> {
+                if (genome == first) {
+                    throw TrainerTest.<RuntimeException>undeclared(problem);
+                }
+                running.incrementAndGet();
+                LockSupport.parkNanos(20_000_000);
+                running.decrementAndGet();
+                return 0;
+            }));
+            assertEquals(0, running.get());
+            assertSame(problem, e.getCause());
+            assertEquals(0, trainer.generation());
+        }
+    }
+
+    /** Throws any exception without declaring it, as other JVM languages can. */
+    @SuppressWarnings("unchecked")
+    private static <T extends Throwable> T undeclared(Throwable exception) throws T {
+        throw (T) exception;
     }
 
     @Test
