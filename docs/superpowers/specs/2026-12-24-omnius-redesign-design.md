@@ -1,6 +1,6 @@
 # Omnius redesign
 
-Status: reviewed, waiting for the owner's approval.
+Status: approved by the owner on 2026-12-24.
 
 Items marked **(call)** were settled by Claude, not by the owner. Everything else was decided or agreed in conversation.
 
