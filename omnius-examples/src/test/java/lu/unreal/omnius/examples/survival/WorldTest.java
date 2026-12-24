@@ -14,8 +14,8 @@ import org.junit.jupiter.api.Test;
 /** The rules of the world. {@link EvolutionTest} checks what comes out of them. */
 class WorldTest {
     /** Few creatures and little food, so that things happen soon. */
-    private static final WorldSettings SMALL =
-            new WorldSettings(24, 16, 30, 10, 60, 2, 5, 20, 50, 0.4, 0.2, 0.002, true, 100, 5);
+    private static final WorldSettings SMALL = WorldSettings.builder().width(24).height(16)
+            .firstCreatures(30).minimumCreatures(10).firstFood(60).foodPerTick(2).build();
 
     @Test
     void startsWithTheGivenCreaturesAndFood() {
@@ -51,7 +51,8 @@ class WorldTest {
 
     @Test
     void creaturesStarveWithoutFood() {
-        var settings = new WorldSettings(24, 16, 30, 0, 0, 0, 5, 20, 50, 0.4, 0.2, 0.002, true, 100, 5);
+        var settings = WorldSettings.builder().width(24).height(16)
+                .firstCreatures(30).minimumCreatures(0).firstFood(0).foodPerTick(0).build();
         World world = new World(settings, 3);
         // At most 50 / 0.4 ticks.
         for (int i = 0; i < 125; i++) {
@@ -83,7 +84,7 @@ class WorldTest {
     @Test
     void rejectsImpossibleSettings() {
         var problem = assertThrows(IllegalArgumentException.class,
-                () -> new WorldSettings(24, 16, 30, 10, 60, 2, 8, 20, 50, 0.4, 0.2, 0.002, true, 100, 5));
+                () -> WorldSettings.builder().height(16).sight(8).build());
         assertEquals("sight is not possible: 8", problem.getMessage());
     }
 

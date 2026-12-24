@@ -11,8 +11,8 @@ import org.junit.jupiter.api.Test;
 /** Uses the content of the window without opening it. Here, the thread of the test runs the world. */
 class SurvivalWindowTest {
     /** Nobody finds food, so everybody starves. */
-    private static final WorldSettings BARREN =
-            new WorldSettings(20, 20, 5, 0, 0, 0, 5, 20, 50, 0.4, 0.2, 0.002, true, 100, 5);
+    private static final WorldSettings BARREN = WorldSettings.builder().width(20).height(20)
+            .firstCreatures(5).minimumCreatures(0).firstFood(0).foodPerTick(0).build();
 
     @Test
     void followsACreatureUntilItDies() throws Exception {
