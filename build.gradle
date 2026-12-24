@@ -43,5 +43,9 @@ subprojects {
 
     tasks.named('test') {
         useJUnitPlatform()
+        // Test classes run side by side, one thread per core; the tests within a class run one after another.
+        systemProperty 'junit.jupiter.execution.parallel.enabled', 'true'
+        systemProperty 'junit.jupiter.execution.parallel.mode.default', 'same_thread'
+        systemProperty 'junit.jupiter.execution.parallel.mode.classes.default', 'concurrent'
     }
 }
