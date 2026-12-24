@@ -43,7 +43,7 @@ class SettingsTest {
         assertEquals(0, settings.removeConnectionProbability());
         assertEquals(0, settings.changeActivationProbability());
         assertEquals(0.01, settings.enableConnectionProbability());
-        assertEquals(0.5, settings.weightNudge());
+        assertEquals(1.5, settings.weightNudge());
         assertEquals(8, settings.weightLimit());
         assertEquals(0.75, settings.keepDisabledProbability());
         assertEquals(1, settings.excessCoefficient());
