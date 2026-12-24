@@ -97,4 +97,9 @@ public final class Creature {
     public double energy() {
         return energy;
     }
+
+    /** {@return whether it has any energy left; without, it is no longer in the world} */
+    public boolean isAlive() {
+        return energy > 0;
+    }
 }

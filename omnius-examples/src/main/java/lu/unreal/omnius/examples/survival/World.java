@@ -168,7 +168,7 @@ public final class World {
         for (Creature creature : creatures) {
             think(creature);
             act(creature);
-            if (creature.energy <= 0) {
+            if (!creature.isAlive()) {
                 occupants[cell(creature.x, creature.y)] = null;
                 deaths++;
             } else if (settings.breeding() && creature.energy >= settings.breedingEnergy()) {
@@ -178,7 +178,7 @@ public final class World {
                 }
             }
         }
-        creatures.removeIf(creature -> creature.energy <= 0);
+        creatures.removeIf(creature -> !creature.isAlive());
         creatures.addAll(children);
 
         while (creatures.size() < settings.minimumCreatures()) {

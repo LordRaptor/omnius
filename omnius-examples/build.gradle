@@ -17,3 +17,13 @@ tasks.register('runXor', JavaExec) {
     classpath = sourceSets.main.runtimeClasspath
     mainClass = 'lu.unreal.omnius.examples.xor.Xor'
 }
+
+// For example: gradlew :omnius-examples:runSurvival --args="--seed 3 --save world.json"
+tasks.register('runSurvival', JavaExec) {
+    description = 'Runs a world of creatures that evolve.'
+    group = 'examples'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'lu.unreal.omnius.examples.survival.SurvivalMain'
+    // So that file names in the options start from where gradlew is.
+    workingDir = rootProject.projectDir
+}
