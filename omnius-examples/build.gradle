@@ -2,3 +2,16 @@ dependencies {
     implementation project(':omnius-core')
     implementation project(':omnius-viewer')
 }
+
+tasks.named('test') {
+    // The same on every computer, whether it has a screen or not.
+    systemProperty 'java.awt.headless', 'true'
+}
+
+// Pass options like this: gradlew :omnius-examples:runXor --args="--seed 3 --headless"
+tasks.register('runXor', JavaExec) {
+    description = 'Trains a network to compute XOR and shows it.'
+    group = 'examples'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'lu.unreal.omnius.examples.xor.Xor'
+}
