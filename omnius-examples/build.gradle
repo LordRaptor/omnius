@@ -8,6 +8,8 @@ dependencies {
 tasks.named('test') {
     // The same on every computer, whether it has a screen or not.
     systemProperty 'java.awt.headless', 'true'
+    // ReadmeTest compiles and runs its examples.
+    inputs.file(rootProject.file('README.md')).withPathSensitivity(PathSensitivity.RELATIVE)
 }
 
 // Pass options like this: gradlew :omnius-examples:runXor --args="--seed 3 --headless"
