@@ -44,7 +44,7 @@ class SettingsTest {
         assertEquals(0, settings.changeActivationProbability());
         assertEquals(0.01, settings.enableConnectionProbability());
         assertEquals(1.5, settings.weightNudge());
-        assertEquals(8, settings.weightLimit());
+        assertEquals(5, settings.weightLimit());
         assertEquals(0.75, settings.keepDisabledProbability());
         assertEquals(1, settings.excessCoefficient());
         assertEquals(1, settings.disjointCoefficient());
@@ -104,7 +104,7 @@ class SettingsTest {
         settings.toBuilder().weightLimit(1);
         assertEquals(List.of(Activation.RELU), settings.hiddenActivations());
         assertEquals(0.03, settings.addNodeProbability());
-        assertEquals(8, settings.weightLimit());
+        assertEquals(5, settings.weightLimit());
         assertThrows(UnsupportedOperationException.class, () -> settings.hiddenActivations().clear());
     }
 
