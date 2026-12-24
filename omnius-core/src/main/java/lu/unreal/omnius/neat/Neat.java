@@ -229,7 +229,8 @@ public final class Neat {
      *
      * <p>Genomes that are not listed, saved champions included, can no longer be bred, only run: {@link #mutate},
      * {@link #crossover}, {@link #breed} and {@link #distance} reject a genome with a forgotten number. So list
-     * every genome you may still want to breed or compare.
+     * every genome you may still want to breed or compare. If you use a {@code Speciation}, also list the
+     * representative of each of its species.
      *
      * @param living the genomes to keep on working with, each matching this instance's numbers
      * @throws IllegalArgumentException if the collection or a genome in it is {@code null}, or a genome would be

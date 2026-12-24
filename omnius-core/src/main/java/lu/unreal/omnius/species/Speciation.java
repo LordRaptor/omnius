@@ -11,7 +11,8 @@ import lu.unreal.omnius.neat.Neat;
  *
  * <p>Each species has a representative, one of its members at the last assignment. The {@link Neat} must still know
  * the numbers of the representatives at the next one, so if you call {@link Neat#forgetExcept}, list them along
- * with the living genomes, or make sure that they are among these.
+ * with the living genomes, or make sure that they are among these. If a representative was forgotten, assign throws
+ * an exception. {@code assign(List.of())} starts over by dropping all species.
  *
  * <p>The random choices come from the {@linkplain Neat#random() generator of the Neat}, so the same seed and calls
  * always give the same species.
