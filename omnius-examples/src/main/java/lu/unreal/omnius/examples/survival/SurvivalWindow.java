@@ -303,8 +303,8 @@ final class SurvivalWindow {
         side.add(top, BorderLayout.NORTH);
         brainView.setPreferredSize(new Dimension(500, 380));
         side.add(brainView, BorderLayout.CENTER);
-        side.add(new JLabel("Blue is positive, orange negative. Thick lines are strong, dashed ones disabled. "
-                + "Fill: value."), BorderLayout.SOUTH);
+        side.add(new JLabel("Blue: positive, orange: negative. Thick: strong, dashed: disabled. "
+                + "Fill: the current value."), BorderLayout.SOUTH);
 
         var legend = new JLabel("Dots are food. Arrowheads are creatures, darker the more energy they have. "
                 + "The followed one sees the tinted cells.");
