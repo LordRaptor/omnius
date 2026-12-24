@@ -1,0 +1,4 @@
+dependencies {
+    implementation project(':omnius-core')
+    implementation project(':omnius-viewer')
+}
