@@ -10,3 +10,8 @@ java {
 dependencies {
     api project(':omnius-core')
 }
+
+tasks.named('test') {
+    // The same on every computer, whether it has a screen or not.
+    systemProperty 'java.awt.headless', 'true'
+}
