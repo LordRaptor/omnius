@@ -25,6 +25,7 @@ public final class Settings {
     private final double enableConnectionProbability;
     private final double weightNudge;
     private final double weightLimit;
+    private final double keepDisabledProbability;
     private final double excessCoefficient;
     private final double disjointCoefficient;
     private final double weightCoefficient;
@@ -47,6 +48,7 @@ public final class Settings {
         enableConnectionProbability = builder.enableConnectionProbability;
         weightNudge = builder.weightNudge;
         weightLimit = builder.weightLimit;
+        keepDisabledProbability = builder.keepDisabledProbability;
         excessCoefficient = builder.excessCoefficient;
         disjointCoefficient = builder.disjointCoefficient;
         weightCoefficient = builder.weightCoefficient;
@@ -81,6 +83,7 @@ public final class Settings {
         builder.enableConnectionProbability = enableConnectionProbability;
         builder.weightNudge = weightNudge;
         builder.weightLimit = weightLimit;
+        builder.keepDisabledProbability = keepDisabledProbability;
         builder.excessCoefficient = excessCoefficient;
         builder.disjointCoefficient = disjointCoefficient;
         builder.weightCoefficient = weightCoefficient;
@@ -189,6 +192,11 @@ public final class Settings {
         return compatibilityThreshold;
     }
 
+    /** {@return the probability that a gene disabled in a parent stays disabled in the child} */
+    public double keepDisabledProbability() {
+        return keepDisabledProbability;
+    }
+
     /** Collects the values of new {@link Settings}. Every setting has a default. */
     public static final class Builder {
         private final int inputs;
@@ -208,6 +216,7 @@ public final class Settings {
         private double enableConnectionProbability = 0.01;
         private double weightNudge = 0.5;
         private double weightLimit = 8;
+        private double keepDisabledProbability = 0.75;
         private double excessCoefficient = 1;
         private double disjointCoefficient = 1;
         private double weightCoefficient = 0.4;
@@ -417,6 +426,18 @@ public final class Settings {
         }
 
         /**
+         * The probability that a child has a connection disabled if it is disabled in either parent; otherwise it is
+         * enabled. The default is 0.75.
+         *
+         * @param value the new value
+         * @return this builder
+         */
+        public Builder keepDisabledProbability(double value) {
+            keepDisabledProbability = value;
+            return this;
+        }
+
+        /**
          * Creates the settings. Later changes to this builder don't affect them.
          *
          * @return the settings
@@ -450,6 +471,7 @@ public final class Settings {
             check(smallGenomeSize >= 0, "smallGenomeSize must be at least 0", smallGenomeSize);
             check(compatibilityThreshold > 0 && Double.isFinite(compatibilityThreshold),
                     "compatibilityThreshold must be more than 0 and finite", compatibilityThreshold);
+            checkProbability(keepDisabledProbability, "keepDisabledProbability");
             return new Settings(this);
         }
 

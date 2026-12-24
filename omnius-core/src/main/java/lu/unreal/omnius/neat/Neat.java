@@ -13,6 +13,11 @@ import lu.unreal.omnius.genome.NodeType;
  * made the same structural change share the number. Use one instance for all genomes that are to be compared or
  * bred with each other.
  *
+ * <p>Any genome can run on its own, but mutating, breeding and comparing need genomes that match this instance:
+ * the same numbers of inputs and outputs and brain kind as the settings, and for every connection and hidden node
+ * the number that this instance gave that change. Other genomes are rejected, instead of silently mixing
+ * unrelated genes. No genome is ever changed; new ones are created.
+ *
  * <p>The same settings, seed and calls always give the same genomes.
  *
  * <p>New weights are spread evenly between -2 and 2, or within the
@@ -26,6 +31,7 @@ public final class Neat {
     private final SeededRandom random;
     private final InnovationHistory history;
     private final Mutation mutation;
+    private final Crossover crossover;
 
     private Neat(Settings settings, long seed) {
         this.settings = settings;
@@ -33,6 +39,7 @@ public final class Neat {
         random = new SeededRandom(seed);
         history = new InnovationHistory(settings.inputs() + 1 + settings.outputs());
         mutation = new Mutation(settings, history, random);
+        crossover = new Crossover(settings, random);
     }
 
     /**
@@ -114,7 +121,7 @@ public final class Neat {
      *
      * <p>A mutation that finds nothing to work on does nothing.
      *
-     * @param parent a genome that this instance created; it does not change
+     * @param parent a genome that matches this instance's numbers; it does not change
      * @return the new genome, which may equal the parent
      * @throws IllegalArgumentException if the parent is {@code null}, has another number of inputs or outputs or
      *         another brain kind than the settings, or has numbers that this instance did not give
@@ -123,6 +130,60 @@ public final class Neat {
     public Genome mutate(Genome parent) {
         check(parent, "parent");
         return mutation.mutate(parent);
+    }
+
+    /**
+     * Combines two genomes without mutating the result.
+     *
+     * <p>Connections match if they have the same number. A matching one comes from either parent at random, the
+     * others come from the {@code dominance} parent, or each with probability 0.5 if neither dominates. A
+     * connection that is disabled in either parent is disabled in the child with the
+     * {@linkplain Settings#keepDisabledProbability() keep disabled probability}. The child has the hidden nodes
+     * that its connections use. A node of both parents takes its activation from the dominant one, or from either.
+     * Without memory, a connection that would close a loop is left out; matching ones never are.
+     *
+     * @param first one parent, a genome that matches this instance's numbers
+     * @param second the other parent; may be the same
+     * @param dominance which parent passes on the genes that only one of them has
+     * @return the child
+     * @throws IllegalArgumentException if the dominance is {@code null}, or a parent would be rejected by
+     *         {@link #mutate}
+     */
+    public Genome crossover(Genome first, Genome second, Dominance dominance) {
+        check(first, "first");
+        check(second, "second");
+        if (dominance == null) {
+            throw new IllegalArgumentException("dominance must not be null");
+        }
+        return crossover.cross(first, second, dominance);
+    }
+
+    /**
+     * Creates a child of two genomes, of which neither dominates: {@link #crossover} followed by {@link #mutate}.
+     *
+     * @param first one parent, a genome that matches this instance's numbers
+     * @param second the other parent; may be the same
+     * @return the child
+     * @throws IllegalArgumentException if a parent would be rejected by {@link #mutate}
+     * @throws IllegalStateException if a new connection or hidden node is needed and there are no numbers left
+     */
+    public Genome breed(Genome first, Genome second) {
+        return breed(first, second, Dominance.NEITHER);
+    }
+
+    /**
+     * Creates a child of two genomes: {@link #crossover} followed by {@link #mutate}.
+     *
+     * @param first one parent, a genome that matches this instance's numbers
+     * @param second the other parent; may be the same
+     * @param dominance which parent passes on the genes that only one of them has
+     * @return the child
+     * @throws IllegalArgumentException if the dominance is {@code null}, or a parent would be rejected by
+     *         {@link #mutate}
+     * @throws IllegalStateException if a new connection or hidden node is needed and there are no numbers left
+     */
+    public Genome breed(Genome first, Genome second, Dominance dominance) {
+        return mutation.mutate(crossover(first, second, dominance));
     }
 
     /**
