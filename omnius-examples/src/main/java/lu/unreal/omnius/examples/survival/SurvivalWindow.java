@@ -220,7 +220,8 @@ final class SurvivalWindow {
             brainView.showBrain(followed.brain());
         }
         var snapshot = new Snapshot(settings, world.statistics(), food,
-                world.creatures().stream().map(GridView.Dot::of).toList(), followed == null ? null : GridView.Dot.of(followed), about);
+                world.creatures().stream().map(GridView.Dot::of).toList(),
+                followed == null ? null : GridView.Dot.of(followed), about);
         if (next.getAndSet(snapshot) == null) {
             SwingUtilities.invokeLater(() -> show(next.getAndSet(null)));
         }
