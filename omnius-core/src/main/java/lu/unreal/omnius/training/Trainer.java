@@ -83,9 +83,13 @@ public final class Trainer {
      * passed on; if there are several, it is the one of the first genome. A checked exception, which scorers in other
      * JVM languages can throw, becomes the cause of an {@link UndeclaredThrowableException}.
      *
+     * <p>If the {@link Selection} fails, that is passed on too, but the trainer can't be used any more, as it has then
+     * partly moved on.
+     *
      * @param scorer scores one genome
      * @return what happened in the generation that was scored
-     * @throws IllegalArgumentException if the scorer is {@code null} or a score is not finite
+     * @throws IllegalArgumentException if the scorer is {@code null}, a score is not finite, or the selection
+     *         returns an invalid position
      */
     public GenerationReport evolve(Scorer scorer) {
         checkScorer(scorer);
@@ -98,10 +102,13 @@ public final class Trainer {
      * <p>If scoring fails, the trainer stays as it was, and the call can be repeated. An exception of the scorer is
      * passed on.
      *
+     * <p>If the {@link Selection} fails, that is passed on too, but the trainer can't be used any more, as it has then
+     * partly moved on.
+     *
      * @param scorer scores a whole generation
      * @return what happened in the generation that was scored
-     * @throws IllegalArgumentException if the scorer is {@code null}, does not return one score per genome, or a
-     *         score is not finite
+     * @throws IllegalArgumentException if the scorer is {@code null}, does not return one score per genome, a
+     *         score is not finite, or the selection returns an invalid position
      */
     public GenerationReport evolveTogether(GroupScorer scorer) {
         checkScorer(scorer);

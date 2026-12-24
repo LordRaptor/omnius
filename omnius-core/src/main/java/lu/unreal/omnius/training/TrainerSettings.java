@@ -171,7 +171,8 @@ public final class TrainerSettings {
 
         /**
          * A species that hasn't beaten its best score for this many generations stops breeding, unless it holds the
-         * best score of all. 0 turns this off. The default is 15.
+         * best score of all. If that would leave no species, the one that is currently best breeds. 0 turns this off.
+         * The default is 15.
          *
          * @param value the new value
          * @return this builder
@@ -183,7 +184,9 @@ public final class TrainerSettings {
 
         /**
          * When the best score of all hasn't been beaten for this many generations, only the two species that are
-         * currently best breed, once. 0 turns this off. The default is 20.
+         * currently best breed, once. This overrides the {@linkplain #speciesStagnationLimit limit for species}: the two
+         * breed even if they reached it, and no other does, not even the one that holds the best score of all. 0 turns
+         * this off. The default is 20.
          *
          * @param value the new value
          * @return this builder

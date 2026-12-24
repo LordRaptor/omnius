@@ -5,7 +5,8 @@ import java.util.random.RandomGenerator;
 /**
  * Chooses which member of a species becomes a parent. {@link Selections} has the usual ways to do that.
  *
- * <p>For repeatable runs, the choice may only depend on the arguments.
+ * <p>For repeatable runs, the choice may only depend on the arguments. A selection must not fail: if it throws an
+ * exception or returns an invalid position, the {@link Trainer} that called it can't be used any more.
  */
 @FunctionalInterface
 public interface Selection {
