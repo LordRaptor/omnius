@@ -173,8 +173,10 @@ You choose the kind of brain in the settings. All genomes of a run have the same
 With memory, a signal needs several ticks to pass through hidden nodes. If that is too slow, `BrainKind.withMemory(3)` makes three
 steps in every tick. Call `brain.reset()` before a new game, so that nothing is left of the last one.
 
-Only one thread at a time can use a brain, but different brains can run on different threads. `tick(inputs, outputs)` with two
-arrays allocates no memory.
+Different brains can tick on different threads, but only one thread at a time may use the same brain. A `Neat` and everything that
+uses it, such as a `Speciation`, also belong to one thread at a time. So brains can think in parallel, but breeding can't.
+
+`tick(inputs, outputs)` with two arrays allocates no memory.
 
 ## Settings
 
@@ -213,8 +215,8 @@ neat.forgetExcept(keep);
 
 ## Training
 
-- `evolve` calls your code for one genome at a time, on several threads, so it must not change anything shared. If your game needs
-  chance, use the `random` that it is given.
+- `evolve` calls your code once for each genome, several at the same time on different threads. So it must not change anything
+  shared. If your game needs chance, use the `random` that it is given.
 - `evolveTogether` gives you the whole generation at once, for games in which the players share a world.
 - `Selections` has other ways to choose parents, and you can write your own.
 - Don't call `forgetExcept` on the `Neat` of a trainer.
@@ -227,12 +229,16 @@ breeding later, save the `Neat` along with the genomes.
 
 ## Saving
 
-`Genome`, `Neat`, `Speciation` and `Trainer` have `toJson` and `fromJson`. A trainer contains everything it needs:
+`Genome`, `Neat`, `Speciation` and `Trainer` have `toJson` and `fromJson`. The document of a trainer includes its `Neat` and the
+population:
 
 ```java
 Files.writeString(Path.of("trainer.json"), trainer.toJson());
 Trainer resumed = Trainer.fromJson(Files.readString(Path.of("trainer.json")));
 ```
+
+Only a way to choose parents that you wrote yourself is not in it, because that is code. Pass it again when you load the trainer:
+`Trainer.fromJson(json, selection)`.
 
 A simulation puts these documents into its own save file. This example uses Gson, which your project must then list as a dependency
 of its own:
@@ -275,15 +281,18 @@ The same seed gives the same run, with one thread or many, and also if you save,
 - code of yours that always does the same: take random numbers from `neat.random()`, from the `random` that a scorer is given, or
   from a `SeededRandom` of your own, and don't let the time, the order of threads or the order of a `HashMap` decide anything
 
+If you save a run that has a `SeededRandom` of its own, save that too: `state()` gives its state, and `SeededRandom.fromState(...)`
+continues from there. The generator of a `Neat` is saved with it.
+
 ## Viewer
 
 `omnius-viewer` draws networks with Swing. `GenomeView` is a component for your own window, and `GenomeWindow` is a window that has
-one:
+one. This shows a brain with two inputs and one output:
 
 ```java
 GenomeWindow window = GenomeWindow.open("My creature");
 window.view().showBrain(brain); // call it again after a tick to update the values
-window.view().setInputLabels(List.of("food left", "food right"));
+window.view().setInputLabels(List.of("food left", "food right")); // one for each input, without the bias
 window.view().setOutputLabels(List.of("move"));
 ```
 
