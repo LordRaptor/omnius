@@ -5,6 +5,8 @@ import java.io.PrintStream;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
 
 /**
  * Runs the survival world, in a window or without one.
@@ -61,6 +63,10 @@ public final class SurvivalMain {
             throw new IllegalArgumentException("--seed is for new worlds; a loaded one continues with its own");
         }
 
+        if (save != null) {
+            checkCanSave(save);
+        }
+
         World world = load != null ? World.fromJson(Files.readString(load))
                 : new World(WorldSettings.defaults(), seed == null ? 1 : seed);
         advance(world, ticks != null ? ticks : headless ? 10_000 : 0, out);
@@ -85,14 +91,41 @@ public final class SurvivalMain {
         }
     }
 
+    /** Finds out now rather than after hours of running. */
+    private static void checkCanSave(Path file) {
+        try {
+            if (Files.isDirectory(file)) {
+                throw new IOException("it is a folder");
+            }
+            Files.delete(temporaryFileFor(file));
+        } catch (IOException e) {
+            throw new IllegalArgumentException("--save can't write to " + file + ": " + e, e);
+        }
+    }
+
+    /**
+     * Writes to another file first and then gives it the right name. If anything goes wrong while writing, an older
+     * file, which may be the only copy of the world, is still there.
+     */
     private static void save(World world, Path file) {
         if (file == null) {
             return;
         }
         try {
-            Files.writeString(file, world.toJson());
+            Path temporary = temporaryFileFor(file);
+            try {
+                Files.writeString(temporary, world.toJson(), StandardOpenOption.SYNC);
+                Files.move(temporary, file, StandardCopyOption.ATOMIC_MOVE);
+            } finally {
+                Files.deleteIfExists(temporary);
+            }
         } catch (IOException e) {
-            throw new UncheckedIOException(e);
+            throw new UncheckedIOException("the world was not saved to " + file, e);
         }
+    }
+
+    /** Creates an empty file in the same folder, as only then it can be renamed in one step. */
+    private static Path temporaryFileFor(Path file) throws IOException {
+        return Files.createTempFile(file.toAbsolutePath().getParent(), file.getFileName().toString(), ".tmp");
     }
 }

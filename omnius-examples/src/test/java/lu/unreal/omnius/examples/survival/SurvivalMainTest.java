@@ -10,6 +10,8 @@ import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -28,6 +30,29 @@ class SurvivalMainTest {
 
         assertEquals(Files.readString(whole), Files.readString(resumed));
         assertTrue(output.contains("tick     300:"), output);
+    }
+
+    @Test
+    void replacesAnOlderFileAndLeavesNothingElseBehind() throws IOException {
+        Path file = folder.resolve("world.json");
+        Files.writeString(file, "old");
+        run("--headless", "--ticks", "10", "--save", file.toString());
+        assertEquals(10, World.fromJson(Files.readString(file)).statistics().tick());
+        try (Stream<Path> files = Files.list(folder)) {
+            assertEquals(List.of(file), files.toList());
+        }
+    }
+
+    @Test
+    void noticesBeforeTheFirstTickThatItCannotSave() {
+        var output = new ByteArrayOutputStream();
+        for (Path file : List.of(folder.resolve("missing").resolve("world.json"), folder)) {
+            var problem = assertThrows(IllegalArgumentException.class, () -> SurvivalMain.run(
+                    new PrintStream(output, true, StandardCharsets.UTF_8),
+                    "--headless", "--ticks", "10", "--save", file.toString()));
+            assertTrue(problem.getMessage().contains(file.toString()), problem::getMessage);
+        }
+        assertEquals("", output.toString(StandardCharsets.UTF_8));
     }
 
     @Test
