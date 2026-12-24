@@ -95,6 +95,9 @@ public abstract class Brain {
     /**
      * Builds a brain that continues where another one was when {@link #stateToJson} saved it.
      *
+     * <p>The text doesn't say which genome it belongs to, so keep the two together. A wrong genome is only noticed if
+     * it has another number of nodes.
+     *
      * @param genome the genome of the saved brain
      * @param stateJson the JSON text
      * @return a new brain with the saved node values
@@ -128,7 +131,7 @@ public abstract class Brain {
 
     /**
      * Saves the node values, which are all that a brain remembers, as a JSON object. It can be part of a larger JSON
-     * document. The genome is not included: save it with {@link Genome#toJson}.
+     * document. The genome is not included: save it with {@link Genome#toJson}, and keep the two together.
      *
      * @return the JSON text, for {@link #of(Genome, String)}
      */

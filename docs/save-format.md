@@ -30,8 +30,8 @@ about an eighth.
 
 ## Rules for all documents
 
-- A document is a JSON object that starts with `format`, the kind of document, and `version`, which is 1. It can be a field of any
-  other JSON document. The order of the fields doesn't matter when loading.
+- A document is a JSON object that starts with `format`, the kind of document, and `version`, the version of that format. Each of the
+  five formats has its own version number; all are 1 now. A document can be a field of any other JSON document. The order of the fields doesn't matter when loading.
 - Where a document contains another one, that is complete too, with its own `format` and `version`.
 - All fields described below must be there, unless it says otherwise. Fields that are not described here are ignored.
 - Numbers are written so that they are read back exactly. 64-bit whole numbers are strings, such as `"seed":"42"`.
@@ -40,8 +40,15 @@ about an eighth.
   problem. So does an unknown version.
 
 **What later versions promise:** every version of this library from 1.0.0 on reads the documents that earlier ones wrote. If that
-ever has to end for an old format version, it is a breaking change, with a new major version of the library. New optional fields can
-appear without a new format version, and older versions of the library ignore them. Any other change gets a new format version.
+ever has to end for an old format version, it is a breaking change, with a new major version of the library.
+
+A change to one format raises only the version of that one, even if others contain it. Two kinds of change don't raise it:
+
+- A new optional field. Older versions of the library ignore it.
+- A new name, such as another activation or type of selection. Older versions of the library reject documents that use it, with a
+  message that says which name they don't know.
+
+Any other change does.
 
 ## Genome: `omnius-genome`
 
@@ -91,15 +98,16 @@ After `forgetExcept`, the history is shorter, but the next numbers stay as they 
 |---|---|
 | `nodeValues` | The current value of each node, in the order of the node ids, between -1000000 and 1000000. The bias is 1 |
 
-The state only makes sense together with the genome, which is not part of it.
+The genome is not part of it, and nothing in the document says which one it belongs to. Loading only notices a wrong genome if it has
+another number of nodes, so keep the two together in your save file.
 
 ## Speciation: `omnius-speciation`
 
 | Field | Meaning |
 |---|---|
 | `settings` | `targetSpecies`, `thresholdStep` and `minimumThreshold` |
-| `threshold` | The current distance below which genomes belong to one species |
-| `nextSpeciesId` | The id of the next new species, above all ids ever used |
+| `threshold` | The current distance below which genomes belong to one species. If `targetSpecies` is 0, it is fixed and must equal the `compatibilityThreshold` of the Neat; otherwise it must not be below `minimumThreshold` |
+| `nextSpeciesId` | The id of the next new species, above all ids ever used and below 2147483647 |
 | `species` | The living species by ascending id, each with `id`, `size` (the number of members) and `representative` (a genome document) |
 
 The `Neat` is not part of it, and must know the numbers of the representatives.
@@ -111,11 +119,11 @@ The `Neat` is not part of it, and must know the numbers of the representatives.
 | `neat` | A Neat document |
 | `settings` | The values of `TrainerSettings`, by the names of its methods, except `speciation`: those are in the speciation document |
 | `settings.selection` | `{"type": "TOP_SHARE", "share": 0.2}`, `{"type": "TOURNAMENT", "size": 3}`, `{"type": "PROPORTIONAL"}` or `{"type": "CUSTOM"}` |
-| `generation` | The number of the generation to be scored next, starting with 0 |
-| `generationsWithoutImprovement` | For how many generations the best score of all has not been beaten |
+| `generation` | The number of the generation to be scored next, starting with 0 and below 2147483647 |
+| `generationsWithoutImprovement` | For how many generations the best score of all has not been beaten. It also returns to 0 when it reaches `populationStagnationLimit` and only the two best species breed. Below 2147483647 |
 | `best`, `bestScore` | The best genome so far, a genome document, and its score. Missing if `generation` is 0 |
-| `speciation` | A speciation document |
-| `speciesProgress` | For each species in the speciation document, in the same order: its id as `species`, its best score ever as `bestScore`, and `generationsWithoutImprovement` |
+| `speciation` | A speciation document. It has no species if `generation` is 0. After that, it describes the generation that was scored last, so the sizes of its species add up to `populationSize` |
+| `speciesProgress` | For each species in the speciation document, in the same order: its id as `species`, its best score ever as `bestScore`, and `generationsWithoutImprovement`, for how many generations it has not beaten that, below 2147483647 |
 | `genomes` | The generation to be scored next, genome documents; as many as `populationSize` |
 
 A `Selection` that you wrote yourself is code, which can't be saved. It appears as `CUSTOM`, and you pass it again when loading:
