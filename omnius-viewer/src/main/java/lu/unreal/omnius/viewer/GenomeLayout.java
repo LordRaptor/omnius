@@ -29,11 +29,10 @@ final class GenomeLayout {
      * A connection as it is drawn. The line starts inside its source and ends inside its target.
      *
      * @param connection the gene
-     * @param target the position of the target node
      * @param loop whether it leads back or sideways instead of to the right
      * @param path the line
      */
-    record Line(ConnectionGene connection, int target, boolean loop, Path2D path) { }
+    record Line(ConnectionGene connection, boolean loop, Path2D path) { }
 
     /**
      * The layout in a given area.
@@ -43,7 +42,7 @@ final class GenomeLayout {
      * @param x the horizontal centre of each node
      * @param y the vertical centre of each node
      * @param lines the connections, in the order to draw them: disabled ones first, then from weak to strong, and those
-     *        that close a loop last, so that nothing hides their direction
+     *        that close a loop last
      */
     record Placement(double radius, double rowGap, double[] x, double[] y, List<Line> lines) { }
 
@@ -380,7 +379,7 @@ final class GenomeLayout {
     // Placing in an area
 
     /**
-     * Fits the layout into an area. Lines go around the nodes they pass.
+     * Fits the layout into an area of a component. Lines go around the nodes they pass.
      *
      * @param left the horizontal centre of the first column
      * @param top the vertical centre of the highest place for a node

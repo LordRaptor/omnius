@@ -62,7 +62,8 @@ final class Placer {
         for (int[] nodes : columns) {
             gap = Math.min(gap, smallestGap(nodes));
         }
-        radius = Math.clamp(gap / 4, 1.5, LARGEST_RADIUS);
+        // Above the highest node, a loop needs almost three times the radius.
+        radius = Math.clamp(Math.min(gap / 4, top / 3), 1.5, LARGEST_RADIUS);
     }
 
     private double smallestGap(int[] nodes) {
@@ -88,7 +89,7 @@ final class Placer {
                 .sorted(Comparator.comparing((Edge edge) -> edge.gene().enabled())
                         .thenComparing(this::closesLoop)
                         .thenComparingDouble(edge -> Math.abs(edge.gene().weight())))
-                .map(edge -> new Line(edge.gene(), edge.target(), closesLoop(edge), path(edge, routes.get(edge))))
+                .map(edge -> new Line(edge.gene(), closesLoop(edge), path(edge, routes.get(edge))))
                 .toList();
         return new Placement(radius, rowGap, x, y, lines);
     }
@@ -104,12 +105,11 @@ final class Placer {
         return edge.source() == edge.target() ? ownLoop(edge.source()) : sideways(edge);
     }
 
-    /** A loop above the node. It ends on the side where no other arrowheads arrive. */
+    /** A loop above the node. */
     private Path2D ownLoop(int node) {
-        double side = (layout.isHidden(node) ? 4.5 : -4.5) * radius;
         var path = new Path2D.Double();
         path.moveTo(x[node], y[node]);
-        path.curveTo(x[node] + side, y[node] - 3.7 * radius, x[node] - side, y[node] - 3.7 * radius,
+        path.curveTo(x[node] - 4.5 * radius, y[node] - 3.7 * radius, x[node] + 4.5 * radius, y[node] - 3.7 * radius,
                 x[node], y[node]);
         return path;
     }

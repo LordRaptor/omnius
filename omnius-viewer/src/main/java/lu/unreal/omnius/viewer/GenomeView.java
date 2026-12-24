@@ -18,6 +18,7 @@ import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.atomic.AtomicReference;
@@ -36,8 +37,9 @@ import lu.unreal.omnius.viewer.GenomeLayout.Placement;
  *
  * <p>The inputs and the bias are on the left, the outputs on the right and hidden nodes in between. A blue line is a
  * connection with a positive weight, an orange line one with a negative weight, and thicker lines have stronger
- * weights. Disabled connections are dashed. Lines lead from left to right, except for those with an arrowhead: they
- * lead back, sideways or into the node they come from.
+ * weights. Disabled connections are dashed. The arrowhead near the middle of a line shows its direction; in crowded
+ * views, some have none. Most lines lead from left to right; those that lead back, sideways or into the node they come
+ * from make an arc.
  *
  * <p>Given a running brain, the nodes are filled according to their values: white is 0, blue is positive and orange is
  * negative. The colour gets much stronger up to 1 or -1 and only a little stronger beyond, so that large values can
@@ -62,6 +64,8 @@ public final class GenomeView extends JComponent {
     /** The largest part of the width that the labels of one side can take. */
     private static final double LABEL_SHARE = 0.25;
     private static final float SMALLEST_FONT = 7;
+    /** Where an arrowhead can be, as the distance from the middle of its line in parts of the line's length. */
+    private static final double[] ARROWHEAD_SHIFTS = {0, 0.06, -0.06, 0.12, -0.12, 0.18, -0.18, 0.24, -0.24};
     /** The largest picture of the connections that is kept: 64 MB, enough for a 5K screen. */
     private static final double BACKDROP_PIXELS = 16_000_000;
 
@@ -353,7 +357,7 @@ public final class GenomeView extends JComponent {
         outputLabelSpace = labelWidth(shown, metrics, firstOutput, firstOutput + laidOut.outputs());
         // Leaves room for the outer nodes and the loops around them.
         double sides = Math.min(30, getWidth() * 0.08);
-        double ends = Math.min(40, getHeight() * 0.1);
+        double ends = Math.min(40, getHeight() * 0.14);
         placement = layout.place(sides + inputLabelSpace, ends,
                 getWidth() - sides - outputLabelSpace, getHeight() - ends);
 
@@ -372,11 +376,18 @@ public final class GenomeView extends JComponent {
     }
 
     private void drawConnectionsAndLabels(Graphics2D g, Content shown) {
-        for (Line line : placement.lines()) {
-            if (line.connection().enabled() || shown.showDisabled) {
-                drawLine(g, line);
+        List<Line> lines = placement.lines().stream()
+                .filter(line -> line.connection().enabled() || shown.showDisabled).toList();
+        lines.forEach(line -> drawLine(g, line));
+        var arrowheads = new ArrayList<Arrowhead>();
+        // The shortest first, as they have the fewest places for an arrowhead.
+        lines.stream().map(Track::of).sorted(Comparator.comparingDouble(Track::length)).forEach(track -> {
+            Arrowhead arrowhead = arrowhead(track, arrowheads);
+            if (arrowhead != null) {
+                drawArrowhead(g, track.connection, arrowhead);
+                arrowheads.add(arrowhead);
             }
-        }
+        });
         clearAroundNodes(g);
         drawLabels(g, shown);
     }
@@ -399,28 +410,40 @@ public final class GenomeView extends JComponent {
     }
 
     private void drawLine(Graphics2D g, Line line) {
-        ConnectionGene connection = line.connection();
-        double strength = Math.abs(connection.weight()) / (Math.abs(connection.weight()) + 2);
-        // In a crowded network, the lines get thinner along with the nodes.
-        double size = Math.clamp(placement.radius() / 10, 0.35, 1);
-        float width = (float) ((0.8 + 4.5 * strength) * size);
+        float width = (float) width(line.connection());
+        if (line.connection().enabled()) {
+            g.setStroke(new BasicStroke(width, BasicStroke.CAP_BUTT, BasicStroke.JOIN_ROUND));
+        } else {
+            float dash = (float) (6 * detail());
+            g.setStroke(new BasicStroke(width, BasicStroke.CAP_BUTT, BasicStroke.JOIN_ROUND, 1,
+                    new float[] {dash, dash * 0.8f}, 0));
+        }
+        g.setColor(color(line.connection()));
+        g.draw(line.path());
+    }
+
+    /** The size of lines and arrowheads, as in a crowded network they shrink along with the nodes. */
+    private double detail() {
+        return Math.clamp(placement.radius() / 10, 0.35, 1);
+    }
+
+    /** The strength of a weight from 0 to 1, without an upper limit for the weight. */
+    private static double strength(ConnectionGene connection) {
+        double weight = Math.abs(connection.weight());
+        return weight / (weight + 2);
+    }
+
+    private double width(ConnectionGene connection) {
+        double width = (0.8 + 4.5 * strength(connection)) * detail();
+        return connection.enabled() ? width : Math.min(width, 1.5);
+    }
+
+    private Color color(ConnectionGene connection) {
         Color color = isDark(getBackground())
                 ? connection.weight() < 0 ? NEGATIVE_ON_DARK : POSITIVE_ON_DARK
                 : connection.weight() < 0 ? NEGATIVE : POSITIVE;
         // Paler rather than transparent, as crossing blue and orange lines would mix to brown.
-        g.setColor(mix(getBackground(), color, connection.enabled() ? 0.55 + 0.45 * strength : 0.55));
-        if (connection.enabled()) {
-            g.setStroke(new BasicStroke(width, BasicStroke.CAP_BUTT, BasicStroke.JOIN_ROUND));
-        } else {
-            float dash = (float) (6 * size);
-            g.setStroke(new BasicStroke(Math.min(width, 1.5f), BasicStroke.CAP_BUTT, BasicStroke.JOIN_ROUND, 1,
-                    new float[] {dash, dash * 0.8f}, 0));
-        }
-        if (line.loop()) {
-            drawWithArrow(g, line, width);
-        } else {
-            g.draw(line.path());
-        }
+        return mix(getBackground(), color, connection.enabled() ? 0.55 + 0.45 * strength(connection) : 0.55);
     }
 
     private static boolean isDark(Color color) {
@@ -433,72 +456,93 @@ public final class GenomeView extends JComponent {
                 (int) Math.round(from.getBlue() + (to.getBlue() - from.getBlue()) * share));
     }
 
-    /** Draws a line that ends in an arrowhead at the edge of its target. */
-    private void drawWithArrow(Graphics2D g, Line line, double width) {
-        double targetX = placement.x()[line.target()];
-        double targetY = placement.y()[line.target()];
-        double tipDistance = placement.radius() + 1.5;
-        // No longer than a loop at a single node has room for.
-        double length = Math.min(Math.max(4, placement.radius() * 0.7) + width, placement.radius() * 1.3);
-
-        PathIterator iterator = line.path().getPathIterator(null, 0.05);
-        var points = new ArrayList<double[]>();
-        for (; !iterator.isDone(); iterator.next()) {
-            double[] point = new double[6];
-            iterator.currentSegment(point);
-            points.add(point);
+    /** An arrowhead between the middle of its base and its tip. */
+    private record Arrowhead(double[] base, double[] tip, double length) {
+        boolean overlaps(Arrowhead other) {
+            return Math.hypot(base[0] + tip[0] - other.base[0] - other.tip[0],
+                    base[1] + tip[1] - other.base[1] - other.tip[1]) / 2 < 0.55 * (length + other.length);
         }
-        double[] tip = cut(points, targetX, targetY, tipDistance);
-        double[] base = cut(points, tip[0], tip[1], length);
-        var shaft = new Path2D.Double();
-        shaft.moveTo(points.getFirst()[0], points.getFirst()[1]);
-        for (double[] point : points) {
-            shaft.lineTo(point[0], point[1]);
-        }
-        g.draw(shaft);
-
-        double dx = (tip[0] - base[0]) / length;
-        double dy = (tip[1] - base[1]) / length;
-        double half = length * 0.5;
-        var head = new Path2D.Double();
-        head.moveTo(tip[0], tip[1]);
-        head.lineTo(base[0] - dy * half, base[1] + dx * half);
-        head.lineTo(base[0] + dy * half, base[1] - dx * half);
-        head.closePath();
-        // The edge in the background colour keeps the arrowhead visible on top of other lines.
-        Color color = g.getColor();
-        g.setStroke(new BasicStroke((float) Math.clamp(placement.radius() * 0.25, 1, 3)));
-        g.setColor(getBackground());
-        g.draw(head);
-        g.setColor(color);
-        g.fill(head);
     }
 
     /**
-     * Shortens a line from its end to where it has the given distance from a point.
+     * Finds the place for an arrowhead: the middle of the line, or near it if another arrowhead is there. At the end
+     * of the line there would be no room, as many lines can lead to the same node.
      *
-     * @return the new end
+     * @return the place, or {@code null} if an arrowhead would hide more than it shows
      */
-    private static double[] cut(List<double[]> points, double x, double y, double distance) {
-        double[] inside = points.removeLast();
-        while (points.size() > 1 && Math.hypot(points.getLast()[0] - x, points.getLast()[1] - y) < distance) {
-            inside = points.removeLast();
+    private Arrowhead arrowhead(Track track, List<Arrowhead> others) {
+        double length = 6 * detail() + 1.5 * width(track.connection);
+        double visible = track.length - 2 * placement.radius();
+        // On a very short line it would cover everything there is to see.
+        if (visible < 1.5 * length) {
+            return null;
         }
-        double[] outside = points.getLast();
-        double near = 0;
-        double far = 1;
-        for (int i = 0; i < 30; i++) {
-            double middle = (near + far) / 2;
-            if (Math.hypot(inside[0] + (outside[0] - inside[0]) * middle - x,
-                    inside[1] + (outside[1] - inside[1]) * middle - y) < distance) {
-                near = middle;
-            } else {
-                far = middle;
+        Arrowhead middle = null;
+        for (double shift : ARROWHEAD_SHIFTS) {
+            double start = (track.length - length) / 2 + shift * (visible - length);
+            var arrowhead = new Arrowhead(track.at(start), track.at(start + length), length);
+            if (others.stream().noneMatch(arrowhead::overlaps)) {
+                return arrowhead;
+            }
+            if (middle == null) {
+                middle = arrowhead;
             }
         }
-        double[] end = {inside[0] + (outside[0] - inside[0]) * far, inside[1] + (outside[1] - inside[1]) * far};
-        points.add(end);
-        return end;
+        // In a crowded network, a pile of arrowheads would show nothing.
+        return detail() < 1 ? null : middle;
+    }
+
+    private void drawArrowhead(Graphics2D g, ConnectionGene connection, Arrowhead arrowhead) {
+        double[] base = arrowhead.base;
+        double[] tip = arrowhead.tip;
+        double halfX = (tip[0] - base[0]) / 2;
+        double halfY = (tip[1] - base[1]) / 2;
+        var head = new Path2D.Double();
+        head.moveTo(tip[0], tip[1]);
+        head.lineTo(base[0] - halfY, base[1] + halfX);
+        head.lineTo(base[0] + halfY, base[1] - halfX);
+        head.closePath();
+        // The edge in the background colour keeps the arrowhead visible on top of other lines.
+        g.setStroke(new BasicStroke((float) (1.6 * detail())));
+        g.setColor(getBackground());
+        g.draw(head);
+        g.setColor(color(connection));
+        g.fill(head);
+    }
+
+    /** The line of a connection as a row of points, to find places along it. */
+    private record Track(ConnectionGene connection, List<double[]> points, double length) {
+        static Track of(Line line) {
+            var points = new ArrayList<double[]>();
+            double length = 0;
+            for (PathIterator i = line.path().getPathIterator(null, 0.05); !i.isDone(); i.next()) {
+                double[] point = new double[6];
+                i.currentSegment(point);
+                length += points.isEmpty() ? 0 : distance(points.getLast(), point);
+                points.add(point);
+            }
+            return new Track(line.connection(), points, length);
+        }
+
+        private static double distance(double[] from, double[] to) {
+            return Math.hypot(to[0] - from[0], to[1] - from[1]);
+        }
+
+        /** {@return the place at a distance from the start, measured along the line} */
+        double[] at(double distance) {
+            double left = distance;
+            for (int i = 1; i < points.size(); i++) {
+                double[] from = points.get(i - 1);
+                double[] to = points.get(i);
+                double step = distance(from, to);
+                if (step > 0 && left <= step) {
+                    double share = left / step;
+                    return new double[] {from[0] + (to[0] - from[0]) * share, from[1] + (to[1] - from[1]) * share};
+                }
+                left -= step;
+            }
+            return points.getLast();
+        }
     }
 
     /** Sets the nodes apart from the lines that end there or pass close by. */

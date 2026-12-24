@@ -22,7 +22,8 @@ class GenomeLayoutTest {
         return GenomeLayout.of(genome).place(60, 40, 740, 560);
     }
 
-    private static List<double[]> points(Line line) {
+    /** {@return points along a line, about one per pixel} */
+    static List<double[]> points(Line line) {
         var points = new ArrayList<double[]>();
         for (PathIterator i = line.path().getPathIterator(null, 0.1); !i.isDone(); i.next()) {
             double[] point = new double[6];

@@ -108,24 +108,56 @@ class GenomeViewTest {
     }
 
     @Test
-    void anArrowheadShowsWhereALoopLeads() {
-        // From one output to the other, and from an output back to a hidden node.
-        for (int[] ends : new int[][] {{2, 3}, {3, 2}, {2, 4}, {3, 4}}) {
+    void anArrowheadPointsTowardsTheTarget() {
+        for (double weight : new double[] {0.05, 1, 5, -5}) {
+            view.showGenome(single(weight, true));
+            assertArrowhead("weight " + weight);
+            view.showGenome(single(weight, false));
+            assertArrowhead("disabled, weight " + weight);
+        }
+        // Forwards to and from a hidden node, sideways between outputs, back to the hidden node, and to itself.
+        for (int[] ends : new int[][] {{0, 4}, {4, 2}, {2, 3}, {3, 2}, {2, 4}, {3, 4}, {4, 4}, {2, 2}}) {
             view.showGenome(Networks.of(1, 2, 1, ends));
-            int[] pixels = draw();
-            long atSource = countNear(pixels, ends[0]);
-            long atTarget = countNear(pixels, ends[1]);
-            assertTrue(atTarget > 1.5 * atSource && atTarget < 5 * atSource, atSource + " and " + atTarget);
+            assertArrowhead(Arrays.toString(ends));
         }
     }
 
-    /** The number of blue pixels around a node. */
-    private long countNear(int[] pixels, int node) {
-        double x = view.placement().x()[node];
-        double y = view.placement().y()[node];
-        double distance = view.placement().radius() + 12;
-        return IntStream.range(0, pixels.length)
-                .filter(i -> Math.hypot(i % WIDTH - x, i / WIDTH - y) < distance && isBlue(pixels[i])).count();
+    /** Checks that the only line is wider in its middle, and that most of the extra width is on the source's side. */
+    private void assertArrowhead(String message) {
+        int[] pixels = draw();
+        List<double[]> points = GenomeLayoutTest.points(view.placement().lines().getFirst());
+        // The points are closer to each other in bends, so look for half the length.
+        double[] lengths = new double[points.size()];
+        for (int i = 1; i < lengths.length; i++) {
+            lengths[i] = lengths[i - 1]
+                    + Math.hypot(points.get(i)[0] - points.get(i - 1)[0], points.get(i)[1] - points.get(i - 1)[1]);
+        }
+        int half = 0;
+        while (lengths[half] < lengths[lengths.length - 1] / 2) {
+            half++;
+        }
+        double[] middle = points.get(half);
+        double[] before = points.get(half - 2);
+        double[] after = points.get(half + 2);
+        double length = Math.hypot(after[0] - before[0], after[1] - before[1]);
+        double dx = (after[0] - before[0]) / length;
+        double dy = (after[1] - before[1]) / length;
+        int sourceSide = 0;
+        int targetSide = 0;
+        for (int i = 0; i < pixels.length; i++) {
+            double x = i % WIDTH + 0.5 - middle[0];
+            double y = i / WIDTH + 0.5 - middle[1];
+            double forward = x * dx + y * dy;
+            double aside = Math.abs(x * dy - y * dx);
+            if (Math.abs(forward) < 7 && aside > 2.2 && aside < 8 && (isBlue(pixels[i]) || isOrange(pixels[i]))) {
+                if (forward < 0) {
+                    sourceSide++;
+                } else {
+                    targetSide++;
+                }
+            }
+        }
+        assertTrue(sourceSide > targetSide, message + ": " + sourceSide + " and " + targetSide);
     }
 
     @Test
