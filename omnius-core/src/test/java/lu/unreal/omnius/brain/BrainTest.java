@@ -88,6 +88,16 @@ class BrainTest {
     }
 
     @Test
+    void updatesAllNodesAtOnce() {
+        // Each source comes before its target, so updating one node after the other would pass the signal on early.
+        var brain = Brain.of(genome(MEMORY, nodes(1, 1, Activation.IDENTITY, Activation.IDENTITY, 3, 4),
+                link(0, 0, 3, 1), link(1, 3, 4, 1), link(2, 4, 2, 1)));
+        assertArrayEquals(new double[] {0}, brain.tick(1));
+        assertArrayEquals(new double[] {0}, brain.tick(1));
+        assertArrayEquals(new double[] {1}, brain.tick(1));
+    }
+
+    @Test
     void takesSeveralStepsPerTick() {
         assertArrayEquals(new double[] {6}, Brain.of(chain(BrainKind.withMemory(2))).tick(1));
     }
