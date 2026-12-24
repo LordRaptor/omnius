@@ -112,7 +112,7 @@ Holds the settings, the random generator and the innovation history. It has no s
 Weights, add connection, add node, re-enable connection, remove connection, change activation. Each has a probability.
 
 - Paper values: 80% of genomes have weights mutated (per weight: 90% nudged, 10% replaced); add node 0.03; add connection 0.05.
-- Removing connections and changing activations default to 0, so the default is classic NEAT. Removal also drops hidden nodes left without any connection.
+- Removing connections and changing activations default to 0, so the default is classic NEAT. Removal also drops hidden nodes that no longer lead to another node, with the connections into them, repeatedly until none is left. This never changes the outputs. Disabled connections count as connections.
 - Splitting a connection disables it. The new incoming weight is 1 and the outgoing weight is the old one.
 - Weights stay within a configurable limit.
 - Nudge size, weight limit and the re-enable rate are not in the paper. The builder tunes the defaults on XOR.

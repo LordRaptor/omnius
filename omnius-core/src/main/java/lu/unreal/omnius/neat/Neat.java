@@ -155,7 +155,8 @@ public final class Neat {
      *
      * <ol>
      * <li>Weights: every weight is replaced by a new one or nudged.
-     * <li>Removing a connection: any one; hidden nodes left without connections go too.
+     * <li>Removing a connection: any one. Hidden nodes that then lead to no other node go too, with the connections
+     * into them, until there are none; this makes no difference to the outputs.
      * <li>Enabling a connection: one of the disabled ones.
      * <li>Adding a connection: one of the missing ones that the brain kind allows.
      * <li>Adding a node: an enabled connection is disabled, and two new ones lead over the new node, the first
