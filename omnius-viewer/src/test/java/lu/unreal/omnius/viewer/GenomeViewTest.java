@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -16,6 +17,8 @@ import java.lang.management.ManagementFactory;
 import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.IntConsumer;
 import java.util.function.IntPredicate;
 import java.util.stream.IntStream;
 import lu.unreal.omnius.brain.Brain;
@@ -390,30 +393,53 @@ class GenomeViewTest {
     }
 
     @Test
-    void aBrainCanBeShownWhileAnotherThreadDraws() throws InterruptedException {
-        Brain[] brains = {Brain.of(Networks.evolved(BrainKind.withMemory(), 3, 2, 5, 2)),
-            Brain.of(Networks.evolved(BrainKind.withMemory(), 4, 2, 9, 2))};
-        var failed = new AtomicBoolean();
-        var ready = new AtomicBoolean();
-        Thread simulation = Thread.ofPlatform().start(() -> {
+    void otherThreadsCanChangeEverythingWhileOneDraws() throws InterruptedException {
+        // The same numbers of inputs and outputs, so that the labels always fit.
+        List<Genome> genomes = List.of(Networks.evolved(BrainKind.withMemory(), 3, 2, 5, 2),
+                Networks.evolved(BrainKind.withMemory(), 3, 2, 9, 3));
+        Brain[] brains = genomes.stream().map(Brain::of).toArray(Brain[]::new);
+        var failure = new AtomicReference<Throwable>();
+        var done = new AtomicBoolean();
+        List<IntConsumer> changes = List.of(
+                i -> {
+                    brains[i % 2].tick(1, i % 7, -1);
+                    view.showBrain(brains[i % 2]);
+                },
+                i -> view.showGenome(genomes.get(i % 2)),
+                i -> {
+                    view.setInputLabels(i % 3 == 0 ? List.of() : List.of("a" + i, "b", "c"));
+                    view.setOutputLabels(i % 3 == 1 ? List.of() : List.of("d", "e" + i));
+                    view.setShowDisabled(i % 2 == 0);
+                });
+        List<Thread> threads = changes.stream().map(change -> Thread.ofPlatform().start(() -> {
             try {
-                for (int i = 0; !ready.get() || i < 1000; i++) {
-                    Brain brain = brains[i % 2];
-                    brain.tick(new double[brain.genome().inputs()]);
-                    view.showBrain(brain);
+                for (int i = 0; !done.get() || i < 1000; i++) {
+                    change.accept(i);
                 }
-            } catch (RuntimeException e) {
-                failed.set(true);
+            } catch (Throwable e) {
+                failure.set(e);
             }
-        });
+        })).toList();
         try {
             for (int i = 0; i < 100; i++) {
                 draw();
             }
         } finally {
-            ready.set(true);
-            simulation.join();
+            done.set(true);
+            for (Thread thread : threads) {
+                thread.join();
+            }
         }
-        assertFalse(failed.get());
+        assertNull(failure.get());
+
+        // Nothing is left behind from all the changes.
+        var fresh = new GenomeViewTest();
+        for (GenomeView each : List.of(view, fresh.view)) {
+            each.showBrain(brains[0]);
+            each.setInputLabels(List.of("a", "b", "c"));
+            each.setOutputLabels(List.of());
+            each.setShowDisabled(true);
+        }
+        assertArrayEquals(fresh.draw(), draw());
     }
 }
