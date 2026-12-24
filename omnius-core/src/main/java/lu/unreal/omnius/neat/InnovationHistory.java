@@ -26,6 +26,16 @@ final class InnovationHistory {
         return connections.computeIfAbsent(new Ends(source, target), ends -> connections.size());
     }
 
+    /** {@return whether this history gave the connection between these nodes this number} */
+    boolean isConnection(int number, int source, int target) {
+        return Integer.valueOf(number).equals(connections.get(new Ends(source, target)));
+    }
+
+    /** {@return whether this history gave the hidden node of this origin this id} */
+    boolean isNode(int id, SplitOrigin origin) {
+        return Integer.valueOf(id).equals(nodes.get(origin));
+    }
+
     /** {@return the id of the hidden node of this origin, a new one if it never existed} */
     int node(SplitOrigin origin) {
         Integer id = nodes.get(origin);

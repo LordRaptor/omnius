@@ -32,7 +32,7 @@ public final class Neat {
         this.seed = seed;
         random = new SeededRandom(seed);
         history = new InnovationHistory(settings.inputs() + 1 + settings.outputs());
-        mutation = new Mutation(settings, random);
+        mutation = new Mutation(settings, history, random);
     }
 
     /**
@@ -95,5 +95,60 @@ public final class Neat {
             }
         }
         return Genome.of(settings.brainKind(), nodes, connections);
+    }
+
+    /**
+     * Creates a changed copy of a genome. Each kind of mutation happens with its probability in the settings,
+     * independently of the others, in this order:
+     *
+     * <ol>
+     * <li>Weights: every weight is replaced by a new one or nudged.
+     * <li>Removing a connection: any one; hidden nodes left without connections go too.
+     * <li>Enabling a connection: one of the disabled ones.
+     * <li>Adding a connection: one of the missing ones that the brain kind allows.
+     * <li>Adding a node: an enabled connection is disabled, and two new ones lead over the new node, the first
+     * with weight 1 (or the weight limit, if smaller) and the second with the old weight.
+     * <li>Changing an activation: a hidden node gets one of the
+     * {@linkplain Settings#hiddenActivations() hidden activations}, possibly the one it has.
+     * </ol>
+     *
+     * <p>A mutation that finds nothing to work on does nothing.
+     *
+     * @param parent a genome that this instance created; it does not change
+     * @return the new genome, which may equal the parent
+     * @throws IllegalArgumentException if the parent is {@code null}, has another number of inputs or outputs or
+     *         another brain kind than the settings, or has numbers that this instance did not give
+     */
+    public Genome mutate(Genome parent) {
+        check(parent);
+        return mutation.mutate(parent);
+    }
+
+    /** Rejects genomes whose numbers would clash with the ones of this run. */
+    private void check(Genome parent) {
+        if (parent == null) {
+            throw new IllegalArgumentException("parent must not be null");
+        }
+        if (parent.inputs() != settings.inputs()) {
+            throw new IllegalArgumentException("parent has " + parent.inputs() + " inputs, not " + settings.inputs());
+        }
+        if (parent.outputs() != settings.outputs()) {
+            throw new IllegalArgumentException("parent has " + parent.outputs() + " outputs, not "
+                    + settings.outputs());
+        }
+        if (!parent.brainKind().equals(settings.brainKind())) {
+            throw new IllegalArgumentException("parent has the brain kind " + parent.brainKind() + ", not "
+                    + settings.brainKind());
+        }
+        for (ConnectionGene connection : parent.connections()) {
+            if (!history.isConnection(connection.innovation(), connection.source(), connection.target())) {
+                throw new IllegalArgumentException("parent was not created by this Neat: " + connection);
+            }
+        }
+        for (NodeGene node : parent.nodes()) {
+            if (node.type() == NodeType.HIDDEN && !history.isNode(node.id(), node.origin())) {
+                throw new IllegalArgumentException("parent was not created by this Neat: " + node);
+            }
+        }
     }
 }
