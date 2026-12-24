@@ -1,6 +1,8 @@
 package lu.unreal.omnius.training;
 
 import java.util.random.RandomGenerator;
+import lu.unreal.omnius.internal.SaveWriter;
+import lu.unreal.omnius.internal.SavedObject;
 
 /** The built-in ways to choose parents. */
 public final class Selections {
@@ -39,6 +41,39 @@ public final class Selections {
      */
     public static Selection proportional() {
         return new Proportional();
+    }
+
+    /** How a selection is called in a saved document. */
+    private enum Type {
+        TOP_SHARE, TOURNAMENT, PROPORTIONAL,
+        /** Not one of this class. It is code, so it can't be saved. */
+        CUSTOM
+    }
+
+    static void write(SaveWriter out, Selection selection) {
+        switch (selection) {
+            case TopShare(double share) -> {
+                out.constant("type", Type.TOP_SHARE);
+                out.number("share", share);
+            }
+            case Tournament(int size) -> {
+                out.constant("type", Type.TOURNAMENT);
+                out.integer("size", size);
+            }
+            case Proportional() -> out.constant("type", Type.PROPORTIONAL);
+            default -> out.constant("type", Type.CUSTOM);
+        }
+    }
+
+    /** Reads what {@link #write} wrote, and fails if that was a custom selection. */
+    static Selection read(SavedObject saved) {
+        return switch (saved.constant("type", Type.class)) {
+            case TOP_SHARE -> topShare(saved.number("share"));
+            case TOURNAMENT -> tournament(saved.integer("size"));
+            case PROPORTIONAL -> proportional();
+            case CUSTOM -> throw saved.invalid("the trainer used a selection of its own, which can't be saved; "
+                    + "load it with Trainer.fromJson(json, selection) and pass that selection again");
+        };
     }
 
     private static int count(double[] scores) {

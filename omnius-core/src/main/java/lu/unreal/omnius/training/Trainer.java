@@ -9,10 +9,14 @@ import java.util.TreeMap;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.IntStream;
 import lu.unreal.omnius.genome.Genome;
+import lu.unreal.omnius.internal.SaveWriter;
+import lu.unreal.omnius.internal.SavedObject;
 import lu.unreal.omnius.neat.Dominance;
 import lu.unreal.omnius.neat.Neat;
 import lu.unreal.omnius.neat.SeededRandom;
+import lu.unreal.omnius.save.SaveFormatException;
 import lu.unreal.omnius.species.Speciation;
+import lu.unreal.omnius.species.Species;
 
 /**
  * Trains a population of genomes generation by generation, as in the NEAT paper. Each call of {@link #evolve} or
@@ -33,6 +37,8 @@ import lu.unreal.omnius.species.Speciation;
  * <p>Not thread-safe: only one thread may use a trainer, or its {@link Neat}, at a time.
  */
 public final class Trainer {
+    private static final String FORMAT = "omnius-trainer";
+
     private final Neat neat;
     private final TrainerSettings settings;
     private final Speciation speciation;
@@ -44,16 +50,14 @@ public final class Trainer {
     /** The best genome so far, or {@code null} before the first generation was scored. */
     private Genome best;
     private double bestScore;
+    /** Whether the next generation is being bred. This stays true if the selection fails. */
+    private boolean midGeneration;
 
-    private Trainer(Neat neat, TrainerSettings settings) {
+    private Trainer(Neat neat, TrainerSettings settings, Speciation speciation, List<Genome> genomes) {
         this.neat = neat;
         this.settings = settings;
-        speciation = Speciation.create(neat, settings.speciation());
-        var first = new ArrayList<Genome>(settings.populationSize());
-        for (int i = 0; i < settings.populationSize(); i++) {
-            first.add(neat.newGenome());
-        }
-        genomes = List.copyOf(first);
+        this.speciation = speciation;
+        this.genomes = List.copyOf(genomes);
     }
 
     /**
@@ -72,7 +76,153 @@ public final class Trainer {
         if (settings == null) {
             throw new IllegalArgumentException("settings must not be null");
         }
-        return new Trainer(neat, settings);
+        var speciation = Speciation.create(neat, settings.speciation());
+        var first = new ArrayList<Genome>(settings.populationSize());
+        for (int i = 0; i < settings.populationSize(); i++) {
+            first.add(neat.newGenome());
+        }
+        return new Trainer(neat, settings, speciation, first);
+    }
+
+    /**
+     * Loads a trainer that {@link #toJson} saved, together with its {@link Neat}. With the same scores, it continues
+     * exactly as the saved one would have.
+     *
+     * @param json the JSON text
+     * @return the trainer
+     * @throws IllegalArgumentException if the text is {@code null}
+     * @throws SaveFormatException if the text is not a valid trainer document, or the trainer used a
+     *         {@link Selection} that is not one of the {@link Selections}; load it with
+     *         {@link #fromJson(String, Selection)} then
+     */
+    public static Trainer fromJson(String json) {
+        return read(json, null);
+    }
+
+    /**
+     * Loads a trainer that {@link #toJson} saved, and lets it choose parents with the given selection instead of the
+     * saved one. A {@link Selection} of your own is code and not part of the document, so pass it here again.
+     *
+     * @param json the JSON text
+     * @param selection how parents are chosen from now on
+     * @return the trainer
+     * @throws IllegalArgumentException if an argument is {@code null}
+     * @throws SaveFormatException if the text is not a valid trainer document
+     */
+    public static Trainer fromJson(String json, Selection selection) {
+        if (selection == null) {
+            throw new IllegalArgumentException("selection must not be null");
+        }
+        return read(json, selection);
+    }
+
+    /** Loads a trainer with the given selection, or with the saved one if that is {@code null}. */
+    private static Trainer read(String json, Selection selection) {
+        return SavedObject.read(json, FORMAT, saved -> {
+            Neat neat = saved.document("neat", Neat::fromJson);
+            Speciation speciation = saved.document("speciation", text -> Speciation.fromJson(neat, text));
+            var settings = TrainerSettings.read(saved.object("settings"), selection, speciation.settings());
+            var trainer = new Trainer(neat, settings, speciation, saved.documents("genomes", Genome::fromJson));
+            trainer.readProgress(saved);
+            trainer.checkGenomes();
+            return trainer;
+        });
+    }
+
+    private void readProgress(SavedObject saved) {
+        if (genomes.size() != settings.populationSize()) {
+            throw saved.invalid("it has " + genomes.size() + " genomes, but populationSize is "
+                    + settings.populationSize());
+        }
+        generation = saved.integer("generation");
+        generationsWithoutImprovement = saved.integer("generationsWithoutImprovement");
+        if (generation < 0 || generationsWithoutImprovement < 0) {
+            throw saved.invalid("generation and generationsWithoutImprovement must not be negative: " + generation
+                    + " and " + generationsWithoutImprovement);
+        }
+        progress = saved.objects("speciesProgress", one -> new Progress(one.integer("species"),
+                one.number("bestScore"), one.integer("generationsWithoutImprovement")));
+        List<Integer> living = speciation.species().stream().map(Species::id).toList();
+        if (!progress.stream().map(Progress::species).toList().equals(living)) {
+            throw saved.invalid("speciesProgress must list the species " + living + " of the speciation, in order");
+        }
+        boolean scored = generation > 0;
+        if (saved.has("best") != scored || saved.has("bestScore") != scored || living.isEmpty() == scored) {
+            throw saved.invalid("best, bestScore and species must be there after the first generation, and only "
+                    + "then; generation is " + generation);
+        }
+        if (scored) {
+            best = saved.document("best", Genome::fromJson);
+            bestScore = saved.number("bestScore");
+        }
+        for (Progress one : progress) {
+            if (one.bestScore > bestScore) {
+                throw saved.invalid("the bestScore of species " + one.species + " is above the one of all, "
+                        + bestScore + ": " + one.bestScore);
+            }
+            if (one.generationsWithoutImprovement < 0) {
+                throw saved.invalid("generationsWithoutImprovement of species " + one.species
+                        + " must not be negative: " + one.generationsWithoutImprovement);
+            }
+        }
+    }
+
+    /**
+     * Saves everything about this trainer as a JSON object, its {@link Neat} included. The object can be part of a
+     * larger JSON document. Call this between generations, not while one is being scored.
+     *
+     * <p>A {@link Selection} that is not one of the {@link Selections} can't be saved and has to be passed to
+     * {@link #fromJson(String, Selection)} again.
+     *
+     * @return the JSON text, for {@link #fromJson(String)}
+     * @throws IllegalStateException if the trainer can't be used any more, because a selection failed or
+     *         {@link Neat#forgetExcept} was called on its Neat
+     */
+    public String toJson() {
+        if (midGeneration) {
+            throw new IllegalStateException("the trainer is in the middle of a generation, and can't be used any more "
+                    + "if its selection failed");
+        }
+        try {
+            checkGenomes();
+        } catch (IllegalArgumentException e) {
+            throw new IllegalStateException(e.getMessage(), e);
+        }
+        return SaveWriter.document(FORMAT, out -> {
+            out.document("neat", neat.toJson());
+            out.object("settings", settings::write);
+            out.integer("generation", generation);
+            out.integer("generationsWithoutImprovement", generationsWithoutImprovement);
+            if (best != null) {
+                out.number("bestScore", bestScore);
+                out.document("best", best.toJson());
+            }
+            out.document("speciation", speciation.toJson());
+            out.objects("speciesProgress", progress, (to, one) -> {
+                to.integer("species", one.species);
+                to.number("bestScore", one.bestScore);
+                to.integer("generationsWithoutImprovement", one.generationsWithoutImprovement);
+            });
+            out.documents("genomes", genomes.stream().map(Genome::toJson).toList());
+        });
+    }
+
+    /** Has the Neat check the genomes that this trainer holds itself. */
+    private void checkGenomes() {
+        for (int i = 0; i < genomes.size(); i++) {
+            check(genomes.get(i), "genomes[" + i + "]");
+        }
+        if (best != null) {
+            check(best, "best");
+        }
+    }
+
+    private void check(Genome genome, String name) {
+        try {
+            neat.distance(genome, genome);
+        } catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException(name + " was rejected: " + e.getMessage(), e);
+        }
     }
 
     /**
@@ -218,7 +368,9 @@ public final class Trainer {
             scores[i] += 0.0;
         }
 
-        List<Group> groups = groups(speciation.assign(genomes), scores);
+        int[] speciesIds = speciation.assign(genomes);
+        midGeneration = true;
+        List<Group> groups = groups(speciesIds, scores);
         int champion = 0;
         for (int i = 1; i < scores.length; i++) {
             if (scores[i] > scores[champion]) {
@@ -238,6 +390,7 @@ public final class Trainer {
                 average(scores));
         genomes = breed(breeding(groups), Arrays.stream(scores).min().getAsDouble());
         generation++;
+        midGeneration = false;
         return report;
     }
 
