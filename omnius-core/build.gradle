@@ -12,11 +12,19 @@ jmh {
     jmhVersion = '1.37'
     // For example: gradlew :omnius-core:jmh -PjmhInclude=BrainBenchmark
     includes = [providers.gradleProperty('jmhInclude').getOrElse('.*')]
-    fork = 1
-    warmupIterations = 3
-    warmup = '500ms'
-    iterations = 3
-    timeOnIteration = '500ms'
+    // Three separate runs, because the compiler and the places in memory can turn out differently in each.
+    fork = 3
+    warmupIterations = 5
+    warmup = '1s'
+    iterations = 5
+    timeOnIteration = '1s'
+    // Also measures how much memory is allocated.
+    profilers = ['gc']
+}
+
+tasks.named('jmh') {
+    // Measures again every time, even if the code is the same.
+    outputs.upToDateWhen { false }
 }
 
 dependencies {
