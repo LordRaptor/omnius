@@ -45,6 +45,11 @@ class SettingsTest {
         assertEquals(0.01, settings.enableConnectionProbability());
         assertEquals(0.5, settings.weightNudge());
         assertEquals(8, settings.weightLimit());
+        assertEquals(1, settings.excessCoefficient());
+        assertEquals(1, settings.disjointCoefficient());
+        assertEquals(0.4, settings.weightCoefficient());
+        assertEquals(20, settings.smallGenomeSize());
+        assertEquals(3.0, settings.compatibilityThreshold());
     }
 
     private static Settings.Builder changed() {
@@ -60,21 +65,28 @@ class SettingsTest {
                 .changeActivationProbability(0.16)
                 .enableConnectionProbability(1)
                 .weightNudge(0)
-                .weightLimit(3);
+                .weightLimit(3)
+                .excessCoefficient(0.17)
+                .disjointCoefficient(0.18)
+                .weightCoefficient(0.19)
+                .smallGenomeSize(7)
+                .compatibilityThreshold(0.21);
     }
 
     private static List<Object> values(Settings s) {
         return List.of(s.inputs(), s.outputs(), s.brainKind(), s.initialConnections(), s.hiddenActivations(),
                 s.outputActivation(), s.mutateWeightsProbability(), s.replaceWeightProbability(),
                 s.addNodeProbability(), s.addConnectionProbability(), s.removeConnectionProbability(),
-                s.changeActivationProbability(), s.enableConnectionProbability(), s.weightNudge(), s.weightLimit());
+                s.changeActivationProbability(), s.enableConnectionProbability(), s.weightNudge(), s.weightLimit(),
+                s.excessCoefficient(), s.disjointCoefficient(), s.weightCoefficient(), s.smallGenomeSize(),
+                s.compatibilityThreshold());
     }
 
     @Test
     void keepsEverySettingThroughToBuilder() {
         List<Object> expected = List.of(4, 5, BrainKind.withMemory(2), InitialConnections.NONE,
                 List.of(Activation.RELU, Activation.SINE), Activation.TANH,
-                0.11, 0.12, 0.13, 0.14, 0.15, 0.16, 1.0, 0.0, 3.0);
+                0.11, 0.12, 0.13, 0.14, 0.15, 0.16, 1.0, 0.0, 3.0, 0.17, 0.18, 0.19, 7, 0.21);
         var settings = changed().build();
         assertEquals(expected, values(settings));
         assertEquals(expected, values(settings.toBuilder().build()));
@@ -121,6 +133,14 @@ class SettingsTest {
             assertRejected("weightLimit", builder -> builder.weightLimit(value));
         }
         assertRejected("weightLimit", builder -> builder.weightLimit(0));
+        for (double value : new double[] {-1, Double.NaN, Double.POSITIVE_INFINITY}) {
+            assertRejected("excessCoefficient", builder -> builder.excessCoefficient(value));
+            assertRejected("disjointCoefficient", builder -> builder.disjointCoefficient(value));
+            assertRejected("weightCoefficient", builder -> builder.weightCoefficient(value));
+            assertRejected("compatibilityThreshold", builder -> builder.compatibilityThreshold(value));
+        }
+        assertRejected("compatibilityThreshold", builder -> builder.compatibilityThreshold(0));
+        assertRejected("smallGenomeSize", builder -> builder.smallGenomeSize(-1));
         assertRejected("initialConnections", builder -> builder.initialConnections(null));
         assertRejected("outputActivation", builder -> builder.outputActivation(null));
         assertRejected("hiddenActivations", builder -> builder.hiddenActivations(null));

@@ -121,34 +121,67 @@ public final class Neat {
      * @throws IllegalStateException if a new connection or hidden node is needed and there are no numbers left
      */
     public Genome mutate(Genome parent) {
-        check(parent);
+        check(parent, "parent");
         return mutation.mutate(parent);
     }
 
+    /**
+     * Measures how different two genomes are, with the formula of the NEAT paper:
+     * {@code c1 * E / N + c2 * D / N + c3 * W}. The coefficients {@code c1}, {@code c2} and {@code c3} are the
+     * excess, disjoint and weight coefficient of the settings. Connections match if they have the same number.
+     * {@code E} counts the unmatched ones with a number above the highest of the other genome (all of them, if
+     * that has no connections), {@code D} counts the other unmatched ones, and {@code W} is the average weight
+     * difference of the matching ones, disabled ones included, or 0 if none match. {@code N} is the larger number
+     * of connections, or 1 if both are below the {@linkplain Settings#smallGenomeSize() small genome size}.
+     *
+     * @param a a genome that matches this instance's numbers
+     * @param b another one
+     * @return the distance, 0 or more; the same for {@code b} and {@code a}
+     * @throws IllegalArgumentException if a genome would be rejected by {@link #mutate}
+     */
+    public double distance(Genome a, Genome b) {
+        check(a, "a");
+        check(b, "b");
+        return Distance.between(settings, a, b);
+    }
+
+    /**
+     * Says whether two genomes are close enough to belong together.
+     *
+     * @param a a genome that matches this instance's numbers
+     * @param b another one
+     * @return whether their {@link #distance} is below the
+     *         {@linkplain Settings#compatibilityThreshold() compatibility threshold}
+     * @throws IllegalArgumentException if a genome would be rejected by {@link #mutate}
+     */
+    public boolean compatible(Genome a, Genome b) {
+        return distance(a, b) < settings.compatibilityThreshold();
+    }
+
     /** Rejects genomes whose numbers would clash with the ones of this run. */
-    private void check(Genome parent) {
-        if (parent == null) {
-            throw new IllegalArgumentException("parent must not be null");
+    private void check(Genome genome, String name) {
+        if (genome == null) {
+            throw new IllegalArgumentException(name + " must not be null");
         }
-        if (parent.inputs() != settings.inputs()) {
-            throw new IllegalArgumentException("parent has " + parent.inputs() + " inputs, not " + settings.inputs());
+        if (genome.inputs() != settings.inputs()) {
+            throw new IllegalArgumentException(name + " has " + genome.inputs() + " inputs, not " + settings.inputs());
         }
-        if (parent.outputs() != settings.outputs()) {
-            throw new IllegalArgumentException("parent has " + parent.outputs() + " outputs, not "
+        if (genome.outputs() != settings.outputs()) {
+            throw new IllegalArgumentException(name + " has " + genome.outputs() + " outputs, not "
                     + settings.outputs());
         }
-        if (!parent.brainKind().equals(settings.brainKind())) {
-            throw new IllegalArgumentException("parent has the brain kind " + parent.brainKind() + ", not "
+        if (!genome.brainKind().equals(settings.brainKind())) {
+            throw new IllegalArgumentException(name + " has the brain kind " + genome.brainKind() + ", not "
                     + settings.brainKind());
         }
-        for (ConnectionGene connection : parent.connections()) {
+        for (ConnectionGene connection : genome.connections()) {
             if (!history.isConnection(connection.innovation(), connection.source(), connection.target())) {
-                throw new IllegalArgumentException("parent was not created by this Neat: " + connection);
+                throw new IllegalArgumentException(name + " was not created by this Neat: " + connection);
             }
         }
-        for (NodeGene node : parent.nodes()) {
+        for (NodeGene node : genome.nodes()) {
             if (node.type() == NodeType.HIDDEN && !history.isNode(node.id(), node.origin())) {
-                throw new IllegalArgumentException("parent was not created by this Neat: " + node);
+                throw new IllegalArgumentException(name + " was not created by this Neat: " + node);
             }
         }
     }

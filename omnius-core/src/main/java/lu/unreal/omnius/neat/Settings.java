@@ -6,8 +6,8 @@ import lu.unreal.omnius.genome.Activation;
 import lu.unreal.omnius.genome.BrainKind;
 
 /**
- * Everything that shapes the genomes of one run: their inputs and outputs, and how they mutate. Settings never
- * change. Create them with {@link #builder}.
+ * Everything that shapes the genomes of one run: their inputs and outputs, how they mutate and how they are
+ * compared. Settings never change. Create them with {@link #builder}.
  */
 public final class Settings {
     private final int inputs;
@@ -25,6 +25,11 @@ public final class Settings {
     private final double enableConnectionProbability;
     private final double weightNudge;
     private final double weightLimit;
+    private final double excessCoefficient;
+    private final double disjointCoefficient;
+    private final double weightCoefficient;
+    private final int smallGenomeSize;
+    private final double compatibilityThreshold;
 
     private Settings(Builder builder) {
         inputs = builder.inputs;
@@ -42,6 +47,11 @@ public final class Settings {
         enableConnectionProbability = builder.enableConnectionProbability;
         weightNudge = builder.weightNudge;
         weightLimit = builder.weightLimit;
+        excessCoefficient = builder.excessCoefficient;
+        disjointCoefficient = builder.disjointCoefficient;
+        weightCoefficient = builder.weightCoefficient;
+        smallGenomeSize = builder.smallGenomeSize;
+        compatibilityThreshold = builder.compatibilityThreshold;
     }
 
     /**
@@ -71,6 +81,11 @@ public final class Settings {
         builder.enableConnectionProbability = enableConnectionProbability;
         builder.weightNudge = weightNudge;
         builder.weightLimit = weightLimit;
+        builder.excessCoefficient = excessCoefficient;
+        builder.disjointCoefficient = disjointCoefficient;
+        builder.weightCoefficient = weightCoefficient;
+        builder.smallGenomeSize = smallGenomeSize;
+        builder.compatibilityThreshold = compatibilityThreshold;
         return builder;
     }
 
@@ -149,6 +164,31 @@ public final class Settings {
         return weightLimit;
     }
 
+    /** {@return the weight of excess genes in the distance} */
+    public double excessCoefficient() {
+        return excessCoefficient;
+    }
+
+    /** {@return the weight of disjoint genes in the distance} */
+    public double disjointCoefficient() {
+        return disjointCoefficient;
+    }
+
+    /** {@return the weight of weight differences in the distance} */
+    public double weightCoefficient() {
+        return weightCoefficient;
+    }
+
+    /** {@return the number of connections below which a genome counts as small} */
+    public int smallGenomeSize() {
+        return smallGenomeSize;
+    }
+
+    /** {@return the distance below which two genomes are compatible} */
+    public double compatibilityThreshold() {
+        return compatibilityThreshold;
+    }
+
     /** Collects the values of new {@link Settings}. Every setting has a default. */
     public static final class Builder {
         private final int inputs;
@@ -168,6 +208,11 @@ public final class Settings {
         private double enableConnectionProbability = 0.01;
         private double weightNudge = 0.5;
         private double weightLimit = 8;
+        private double excessCoefficient = 1;
+        private double disjointCoefficient = 1;
+        private double weightCoefficient = 0.4;
+        private int smallGenomeSize = 20;
+        private double compatibilityThreshold = 3.0;
 
         private Builder(int inputs, int outputs, BrainKind brainKind) {
             this.inputs = inputs;
@@ -312,6 +357,66 @@ public final class Settings {
         }
 
         /**
+         * How much the genes beyond the other genome's highest number add to the
+         * {@linkplain Neat#distance distance}. The default is 1.
+         *
+         * @param value the new value
+         * @return this builder
+         */
+        public Builder excessCoefficient(double value) {
+            excessCoefficient = value;
+            return this;
+        }
+
+        /**
+         * How much the other genes that only one genome has add to the {@linkplain Neat#distance distance}. The
+         * default is 1.
+         *
+         * @param value the new value
+         * @return this builder
+         */
+        public Builder disjointCoefficient(double value) {
+            disjointCoefficient = value;
+            return this;
+        }
+
+        /**
+         * How much the average weight difference of matching genes adds to the
+         * {@linkplain Neat#distance distance}. The default is 0.4.
+         *
+         * @param value the new value
+         * @return this builder
+         */
+        public Builder weightCoefficient(double value) {
+            weightCoefficient = value;
+            return this;
+        }
+
+        /**
+         * If both genomes have fewer connections than this, the {@linkplain Neat#distance distance} counts excess
+         * and disjoint genes as they are instead of dividing by the size. The default is 20.
+         *
+         * @param value the new value
+         * @return this builder
+         */
+        public Builder smallGenomeSize(int value) {
+            smallGenomeSize = value;
+            return this;
+        }
+
+        /**
+         * Genomes whose {@linkplain Neat#distance distance} is below this are
+         * {@linkplain Neat#compatible compatible}. The default is 3.0.
+         *
+         * @param value the new value
+         * @return this builder
+         */
+        public Builder compatibilityThreshold(double value) {
+            compatibilityThreshold = value;
+            return this;
+        }
+
+        /**
          * Creates the settings. Later changes to this builder don't affect them.
          *
          * @return the settings
@@ -336,11 +441,20 @@ public final class Settings {
             checkProbability(removeConnectionProbability, "removeConnectionProbability");
             checkProbability(changeActivationProbability, "changeActivationProbability");
             checkProbability(enableConnectionProbability, "enableConnectionProbability");
-            check(weightNudge >= 0 && Double.isFinite(weightNudge), "weightNudge must be at least 0 and finite",
-                    weightNudge);
+            checkNotNegative(weightNudge, "weightNudge");
             check(weightLimit > 0 && Double.isFinite(weightLimit), "weightLimit must be more than 0 and finite",
                     weightLimit);
+            checkNotNegative(excessCoefficient, "excessCoefficient");
+            checkNotNegative(disjointCoefficient, "disjointCoefficient");
+            checkNotNegative(weightCoefficient, "weightCoefficient");
+            check(smallGenomeSize >= 0, "smallGenomeSize must be at least 0", smallGenomeSize);
+            check(compatibilityThreshold > 0 && Double.isFinite(compatibilityThreshold),
+                    "compatibilityThreshold must be more than 0 and finite", compatibilityThreshold);
             return new Settings(this);
+        }
+
+        private static void checkNotNegative(double value, String name) {
+            check(value >= 0 && Double.isFinite(value), name + " must be at least 0 and finite", value);
         }
 
         private static void checkProbability(double value, String name) {
