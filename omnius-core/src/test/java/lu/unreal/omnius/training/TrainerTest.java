@@ -1,5 +1,6 @@
 package lu.unreal.omnius.training;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -28,6 +29,7 @@ import lu.unreal.omnius.neat.Neat;
 import lu.unreal.omnius.neat.SeededRandom;
 import lu.unreal.omnius.neat.Settings;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.function.Executable;
 
 class TrainerTest {
     /** Changes a lot, so that runs that differ anywhere soon differ everywhere. */
@@ -524,6 +526,53 @@ class TrainerTest {
             Trainer trainer = trainer(ONE_SPECIES, size(4).selection((scores, random) -> position));
             assertRejected(String.valueOf(position), () -> trainer.evolveTogether(scores(1, 2, 3, 4)));
         }
+    }
+
+    /** Both ways of scoring must fail before they call the scorer or draw from the random generator. */
+    private static void assertFailsBeforeScoring(Trainer trainer, String named) {
+        var calls = new AtomicInteger();
+        List<Genome> genomes = trainer.genomes();
+        int generation = trainer.generation();
+        long[] randomState = trainer.neat().random().state();
+        for (Executable evolve : List.<Executable>of(
+                () -> trainer.evolve((genome, random) -> calls.incrementAndGet()),
+                () -> trainer.evolveTogether((all, random) -> {
+                    calls.incrementAndGet();
+                    return new double[all.size()];
+                }))) {
+            var failure = assertThrows(IllegalStateException.class, evolve);
+            assertTrue(failure.getMessage().contains("forgetExcept"), failure.getMessage());
+            assertTrue(failure.getMessage().contains(named), failure.getMessage());
+        }
+        assertEquals(0, calls.get());
+        assertSame(genomes, trainer.genomes());
+        assertEquals(generation, trainer.generation());
+        assertArrayEquals(randomState, trainer.neat().random().state());
+    }
+
+    @Test
+    void doesNotScoreAGenerationWhoseGenomesTheNeatForgot() {
+        Trainer trainer = trainer(LIVELY, size(10));
+        trainer.neat().forgetExcept(List.of());
+        assertFailsBeforeScoring(trainer, "genomes[0]");
+    }
+
+    @Test
+    void doesNotScoreAGenerationAfterTheNeatForgotARepresentative() {
+        // Every genome is a species of its own, and every child splits one of eleven connections.
+        Settings splitting = Settings.builder(10, 1, BrainKind.withoutMemory())
+                .mutateWeightsProbability(0)
+                .addNodeProbability(1)
+                .addConnectionProbability(0)
+                .enableConnectionProbability(0)
+                .compatibilityThreshold(1e-9)
+                .build();
+        Trainer trainer = trainer(splitting, size(4).mutationOnlyProbability(1));
+        trainer.evolveTogether(scores(1, 1, 1, 1));
+        // The last genome represents its species, but has no children.
+        trainer.evolveTogether(scores(1, 1, 1, 0));
+        trainer.neat().forgetExcept(trainer.genomes());
+        assertFailsBeforeScoring(trainer, "representative of species");
     }
 
     @Test
