@@ -7,19 +7,27 @@ import java.awt.Font;
 import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.Point;
 import java.awt.RenderingHints;
 import java.awt.geom.AffineTransform;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.Path2D;
 import java.awt.geom.PathIterator;
+import java.awt.geom.RoundRectangle2D;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.UnaryOperator;
 import javax.swing.JComponent;
+import lu.unreal.omnius.brain.Brain;
 import lu.unreal.omnius.genome.ConnectionGene;
 import lu.unreal.omnius.genome.Genome;
+import lu.unreal.omnius.genome.NodeGene;
+import lu.unreal.omnius.genome.NodeType;
 import lu.unreal.omnius.viewer.GenomeLayout.Line;
 import lu.unreal.omnius.viewer.GenomeLayout.Placement;
 
@@ -31,8 +39,13 @@ import lu.unreal.omnius.viewer.GenomeLayout.Placement;
  * weights. Disabled connections are dashed. Lines lead from left to right, except for those with an arrowhead: they
  * lead back, sideways or into the node they come from.
  *
- * <p>Unlike most of Swing, {@link #showGenome} and the setters of this class can be called from any thread. They only
- * hand over what to show and never wait for the drawing.
+ * <p>Given a running brain, the nodes are filled according to their values: white is 0, blue is positive and orange is
+ * negative. The colour gets much stronger up to 1 or -1 and only a little stronger beyond, so that large values can
+ * still be told apart. Without a brain the nodes are grey. Pointing at a node with the mouse shows its id, type,
+ * activation function and current value.
+ *
+ * <p>Unlike most of Swing, {@link #showGenome}, {@link #showBrain} and the setters of this class can be called from
+ * any thread. They only hand over what to show and never wait for the drawing.
  *
  * @serial exclude
  */
@@ -48,9 +61,11 @@ public final class GenomeView extends JComponent {
     private static final float SMALLEST_FONT = 7;
 
     /** Everything that other threads can change. Never modified, only replaced. */
-    private record Content(Genome genome, List<String> inputLabels, List<String> outputLabels, boolean showDisabled) {
-        Content withGenome(Genome shown) {
-            return new Content(shown,
+    private record Content(Genome genome, double[] values, List<String> inputLabels, List<String> outputLabels,
+            boolean showDisabled) {
+        /** Shows another genome, with the values of its nodes or {@code null}. */
+        Content with(Genome shown, double[] shownValues) {
+            return new Content(shown, shownValues,
                     inputLabels != null && inputLabels.size() == shown.inputs() ? inputLabels : null,
                     outputLabels != null && outputLabels.size() == shown.outputs() ? outputLabels : null,
                     showDisabled);
@@ -72,9 +87,12 @@ public final class GenomeView extends JComponent {
     private record Scene(Genome genome, List<String> inputLabels, List<String> outputLabels, boolean showDisabled,
             int width, int height, double scale, Font font, Color background, Color foreground) { }
 
-    private final AtomicReference<Content> content = new AtomicReference<>(new Content(null, null, null, true));
+    private final AtomicReference<Content> content = new AtomicReference<>(new Content(null, null, null, null, true));
 
-    // The fields below are only used while painting.
+    // The fields below belong to the thread that paints.
+
+    /** Where the mouse is, or {@code null} if it is outside. */
+    private Point mouse;
 
     private Genome laidOut;
     private GenomeLayout layout;
@@ -90,6 +108,24 @@ public final class GenomeView extends JComponent {
         setForeground(INK);
         setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 12));
         setPreferredSize(new Dimension(640, 480));
+        var pointer = new MouseAdapter() {
+            @Override
+            public void mouseMoved(MouseEvent event) {
+                pointAt(event.getPoint());
+            }
+
+            @Override
+            public void mouseDragged(MouseEvent event) {
+                pointAt(event.getPoint());
+            }
+
+            @Override
+            public void mouseExited(MouseEvent event) {
+                pointAt(null);
+            }
+        };
+        addMouseListener(pointer);
+        addMouseMotionListener(pointer);
     }
 
     /**
@@ -103,7 +139,26 @@ public final class GenomeView extends JComponent {
         if (genome == null) {
             throw new IllegalArgumentException("genome must not be null");
         }
-        change(old -> old.withGenome(genome));
+        change(old -> old.with(genome, null));
+    }
+
+    /**
+     * Shows a brain with the current values of its nodes. Labels whose number doesn't fit its genome are dropped.
+     *
+     * <p>The values are copied, so call this from the thread that runs the brain, for example after every tick. The
+     * view doesn't follow the brain by itself. This is cheap: drawing happens later on Swing's thread, which skips
+     * values that are replaced before it gets to them, and the layout stays as long as the genome does.
+     *
+     * @param brain the brain
+     * @throws IllegalArgumentException if the brain is {@code null}
+     */
+    public void showBrain(Brain brain) {
+        if (brain == null) {
+            throw new IllegalArgumentException("brain must not be null");
+        }
+        Genome genome = brain.genome();
+        double[] values = brain.nodeValues();
+        change(old -> old.with(genome, values));
     }
 
     /**
@@ -121,7 +176,7 @@ public final class GenomeView extends JComponent {
             if (old.genome != null) {
                 checkCount(copy, old.genome.inputs(), "input");
             }
-            return new Content(old.genome, copy, old.outputLabels, old.showDisabled);
+            return new Content(old.genome, old.values, copy, old.outputLabels, old.showDisabled);
         });
     }
 
@@ -140,7 +195,7 @@ public final class GenomeView extends JComponent {
             if (old.genome != null) {
                 checkCount(copy, old.genome.outputs(), "output");
             }
-            return new Content(old.genome, old.inputLabels, copy, old.showDisabled);
+            return new Content(old.genome, old.values, old.inputLabels, copy, old.showDisabled);
         });
     }
 
@@ -150,7 +205,7 @@ public final class GenomeView extends JComponent {
      * @param show whether to draw them
      */
     public void setShowDisabled(boolean show) {
-        change(old -> new Content(old.genome, old.inputLabels, old.outputLabels, show));
+        change(old -> new Content(old.genome, old.values, old.inputLabels, old.outputLabels, show));
     }
 
     private void change(UnaryOperator<Content> update) {
@@ -177,6 +232,63 @@ public final class GenomeView extends JComponent {
         return layout;
     }
 
+    /** {@return where everything was painted last} */
+    Placement placement() {
+        return placement;
+    }
+
+    // Pointing at nodes
+
+    private void pointAt(Point point) {
+        int before = nodeAt(mouse);
+        mouse = point;
+        if (nodeAt(mouse) != before) {
+            repaint();
+        }
+    }
+
+    /** {@return the node at a point, or -1} */
+    private int nodeAt(Point point) {
+        if (point == null || placement == null) {
+            return -1;
+        }
+        int nearest = -1;
+        // Small nodes would be hard to hit exactly.
+        double best = placement.radius() + 3;
+        for (int node = 0; node < placement.x().length; node++) {
+            double distance = Math.hypot(placement.x()[node] - point.x, placement.y()[node] - point.y);
+            if (distance <= best) {
+                nearest = node;
+                best = distance;
+            }
+        }
+        return nearest;
+    }
+
+    /** {@return the lines of text about the node at a position in {@code genome.nodes()}} */
+    List<String> describe(int node) {
+        return describe(content.get(), node);
+    }
+
+    private static List<String> describe(Content shown, int node) {
+        NodeGene gene = shown.genome.nodes().get(node);
+        var lines = new ArrayList<String>();
+        String label = gene.type() == NodeType.BIAS ? "" : shown.label(node);
+        if (!label.isEmpty()) {
+            lines.add(label);
+        }
+        lines.add("Node " + gene.id() + ", " + words(gene.type()));
+        lines.add("Function: " + words(gene.activation()));
+        if (shown.values != null) {
+            lines.add(String.format(Locale.ROOT, "Value: %.3f", shown.values[node]));
+        }
+        return lines;
+    }
+
+    private static String words(Enum<?> constant) {
+        return constant.name().toLowerCase(Locale.ROOT).replace('_', ' ');
+    }
+
     // Painting
 
     @Override
@@ -192,7 +304,11 @@ public final class GenomeView extends JComponent {
                 prepare(shown, g);
                 drawBackdrop(g);
                 smooth(g);
-                drawNodes(g, shown);
+                int pointed = nodeAt(mouse);
+                drawNodes(g, shown, pointed);
+                if (pointed >= 0) {
+                    drawText(g, describe(shown, pointed), pointed);
+                }
             }
         } finally {
             g.dispose();
@@ -237,6 +353,7 @@ public final class GenomeView extends JComponent {
                     drawLine(canvas, line);
                 }
             }
+            clearAroundNodes(canvas);
             drawLabels(canvas, shown, left, right);
         } finally {
             canvas.dispose();
@@ -355,6 +472,15 @@ public final class GenomeView extends JComponent {
         return end;
     }
 
+    /** Sets the nodes apart from the lines that end there or pass close by. */
+    private void clearAroundNodes(Graphics2D g) {
+        double ring = placement.radius() + Math.min(2, placement.radius() * 0.2);
+        g.setColor(getBackground());
+        for (int node = 0; node < placement.x().length; node++) {
+            g.fill(new Ellipse2D.Double(placement.x()[node] - ring, placement.y()[node] - ring, 2 * ring, 2 * ring));
+        }
+    }
+
     private double labelWidth(Content shown, FontMetrics metrics, int from, int to) {
         double width = 0;
         for (int node = from; node < to; node++) {
@@ -394,21 +520,51 @@ public final class GenomeView extends JComponent {
         return end == 0 ? "" : label.substring(0, end).stripTrailing() + "…";
     }
 
-    private void drawNodes(Graphics2D g, Content shown) {
+    private void drawNodes(Graphics2D g, Content shown, int pointed) {
         double radius = placement.radius();
-        // A ring in the background colour sets the node apart from lines that pass close by.
-        double ring = radius + Math.min(2, radius * 0.2);
-        g.setStroke(new BasicStroke((float) Math.clamp(radius * 0.13, 0.5, 1.5)));
+        float outline = (float) Math.clamp(radius * 0.13, 0.5, 1.5);
         for (int node = 0; node < placement.x().length; node++) {
             double x = placement.x()[node];
             double y = placement.y()[node];
-            g.setColor(getBackground());
-            g.fill(new Ellipse2D.Double(x - ring, y - ring, 2 * ring, 2 * ring));
             var circle = new Ellipse2D.Double(x - radius, y - radius, 2 * radius, 2 * radius);
-            g.setColor(NO_VALUE);
+            g.setColor(shown.values == null ? NO_VALUE : fill(shown.values[node]));
             g.fill(circle);
             g.setColor(getForeground());
+            g.setStroke(new BasicStroke(node == pointed ? 2 * outline : outline));
             g.draw(circle);
+        }
+    }
+
+    /** The colour for a value: most of the range is for values up to 1, the rest for all larger ones. */
+    private static Color fill(double value) {
+        double size = Math.abs(value);
+        double share = size <= 1 ? 0.7 * size : 1 - 0.3 / size;
+        return mix(Color.WHITE, value < 0 ? NEGATIVE : POSITIVE, share);
+    }
+
+    /** Draws a box with text beside a node, inside the component as far as it fits. */
+    private void drawText(Graphics2D g, List<String> lines, int node) {
+        g.setFont(getFont());
+        FontMetrics metrics = g.getFontMetrics();
+        int padding = 7;
+        double width = lines.stream().mapToInt(metrics::stringWidth).max().orElse(0) + 2 * padding;
+        double height = lines.size() * metrics.getHeight() + 2 * padding;
+        double distance = placement.radius() + 8;
+        double x = placement.x()[node] + distance;
+        if (x + width > getWidth() - 2) {
+            x = placement.x()[node] - distance - width;
+        }
+        x = Math.max(2, Math.min(x, getWidth() - width - 2));
+        double y = Math.max(2, Math.min(placement.y()[node] - height / 2, getHeight() - height - 2));
+        var box = new RoundRectangle2D.Double(x, y, width, height, 8, 8);
+        g.setColor(Color.WHITE);
+        g.fill(box);
+        g.setColor(getForeground());
+        g.setStroke(new BasicStroke(1));
+        g.draw(box);
+        for (int i = 0; i < lines.size(); i++) {
+            g.drawString(lines.get(i), (float) x + padding,
+                    (float) y + padding + metrics.getAscent() + i * metrics.getHeight());
         }
     }
 }

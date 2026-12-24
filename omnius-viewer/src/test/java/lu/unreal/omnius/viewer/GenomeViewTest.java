@@ -10,10 +10,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.Color;
 import java.awt.Graphics2D;
+import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
 import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.IntPredicate;
+import lu.unreal.omnius.brain.Brain;
 import lu.unreal.omnius.genome.BrainKind;
 import lu.unreal.omnius.genome.ConnectionGene;
 import lu.unreal.omnius.genome.Genome;
@@ -191,5 +194,132 @@ class GenomeViewTest {
     @Test
     void theGenomeIsRequired() {
         assertThrows(IllegalArgumentException.class, () -> view.showGenome(null));
+    }
+
+    private Color nodeColour(int node) {
+        int[] pixels = draw();
+        GenomeLayout.Placement placement = view.placement();
+        return new Color(pixels[(int) placement.y()[node] * WIDTH + (int) placement.x()[node]]);
+    }
+
+    @Test
+    void nodesShowTheValuesOfABrain() {
+        Brain brain = Brain.of(Networks.of(1, 1, 0));
+        view.showGenome(brain.genome());
+        Color none = nodeColour(0);
+        int previousRed = 256;
+        for (double value : new double[] {0, 0.3, 1, 4, 50}) {
+            brain.tick(value);
+            view.showBrain(brain);
+            Color colour = nodeColour(0);
+            assertTrue(colour.getRed() < previousRed, "more blue for " + value);
+            assertFalse(colour.equals(none));
+            previousRed = colour.getRed();
+        }
+        brain.tick(-1);
+        view.showBrain(brain);
+        assertTrue(isOrange(nodeColour(0).getRGB()));
+        view.showGenome(brain.genome());
+        assertEquals(none, nodeColour(0));
+    }
+
+    @Test
+    void theValuesAreACopy() {
+        Brain brain = Brain.of(Networks.of(2, 1, 1, new int[] {0, 4}, new int[] {4, 4}, new int[] {4, 3}));
+        brain.tick(1, -1);
+        view.showBrain(brain);
+        int[] before = draw();
+        brain.tick(-5, 3);
+        assertArrayEquals(before, draw());
+        view.showBrain(brain);
+        assertFalse(Arrays.equals(before, draw()));
+    }
+
+    @Test
+    void settersKeepTheValues() {
+        Brain brain = Brain.of(Networks.of(1, 1, 0));
+        brain.tick(1);
+        view.showBrain(brain);
+        Color colour = nodeColour(0);
+        view.setInputLabels(List.of("a"));
+        view.setOutputLabels(List.of("b"));
+        view.setShowDisabled(false);
+        assertEquals(colour, nodeColour(0));
+    }
+
+    @Test
+    void theBrainIsRequired() {
+        assertThrows(IllegalArgumentException.class, () -> view.showBrain(null));
+    }
+
+    private void moveMouse(int id, double x, double y) {
+        view.dispatchEvent(new MouseEvent(view, id, 0, 0, (int) x, (int) y, 0, false));
+    }
+
+    @Test
+    void hoveringDescribesANode() {
+        Brain brain = Brain.of(Networks.of(2, 1, 1, new int[] {0, 4}));
+        view.showGenome(brain.genome());
+        view.setInputLabels(List.of("food", "energy"));
+        assertEquals(List.of("food", "Node 0, input", "Function: identity"), view.describe(0));
+        assertEquals(List.of("Node 2, bias", "Function: identity"), view.describe(2));
+        brain.tick(0.25, 7);
+        view.showBrain(brain);
+        assertEquals(List.of("energy", "Node 1, input", "Function: identity", "Value: 7.000"), view.describe(1));
+        assertEquals(List.of("Node 4, hidden", "Function: relu", "Value: 0.250"), view.describe(4));
+
+        int[] plain = draw();
+        GenomeLayout.Placement placement = view.placement();
+        moveMouse(MouseEvent.MOUSE_MOVED, placement.x()[4] + 3, placement.y()[4]);
+        int[] hovered = draw();
+        assertFalse(Arrays.equals(plain, hovered));
+        brain.tick(0.75, 7);
+        view.showBrain(brain);
+        assertFalse(Arrays.equals(hovered, draw()), "the text follows the value");
+        view.showGenome(brain.genome());
+        moveMouse(MouseEvent.MOUSE_EXITED, -1, -1);
+        int[] left = draw();
+        moveMouse(MouseEvent.MOUSE_MOVED, placement.x()[4] + 60, placement.y()[4] + 60);
+        assertArrayEquals(left, draw(), "nothing is described between the nodes");
+    }
+
+    @Test
+    void hoveringWorksForAllSizesAndNodes() {
+        for (int[] size : new int[][] {{800, 600}, {60, 40}, {3, 3}}) {
+            view.showBrain(Brain.of(Networks.evolved(BrainKind.withMemory(), 3, 2, 5, 2)));
+            draw(size[0], size[1], 1);
+            for (int node = 0; node < 11; node++) {
+                moveMouse(MouseEvent.MOUSE_MOVED, view.placement().x()[node], view.placement().y()[node]);
+                draw(size[0], size[1], 1);
+            }
+        }
+    }
+
+    @Test
+    void aBrainCanBeShownWhileAnotherThreadDraws() throws InterruptedException {
+        Brain[] brains = {Brain.of(Networks.evolved(BrainKind.withMemory(), 3, 2, 5, 2)),
+            Brain.of(Networks.evolved(BrainKind.withMemory(), 4, 2, 9, 2))};
+        var failed = new AtomicBoolean();
+        var ready = new AtomicBoolean();
+        Thread simulation = Thread.ofPlatform().start(() -> {
+            try {
+                for (int i = 0; !ready.get() || i < 1000; i++) {
+                    Brain brain = brains[i % 2];
+                    brain.tick(new double[brain.genome().inputs()]);
+                    view.showBrain(brain);
+                }
+            } catch (RuntimeException e) {
+                failed.set(true);
+            }
+        });
+        try {
+            for (int i = 0; i < 100; i++) {
+                draw();
+            }
+        } finally {
+            ready.set(true);
+            simulation.join();
+        }
+        assertFalse(failed.get());
     }
 }

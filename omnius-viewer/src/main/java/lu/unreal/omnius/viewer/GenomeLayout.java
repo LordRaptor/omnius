@@ -127,7 +127,9 @@ final class GenomeLayout {
         for (int node = 0; node < size; node++) {
             members.get(column[node]).add(node);
         }
-        return members.stream().map(nodes -> nodes.stream().mapToInt(Integer::intValue).toArray()).toArray(int[][]::new);
+        return members.stream()
+                .map(nodes -> nodes.stream().mapToInt(Integer::intValue).toArray())
+                .toArray(int[][]::new);
     }
 
     /**
