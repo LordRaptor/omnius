@@ -196,21 +196,34 @@ public final class World {
         senses[1] = 0;
         senses[2] = 0;
         Direction ahead = creature.direction;
-        Direction right = ahead.right();
-        // Everything in sight is ahead, or further to one side than ahead. What is behind stays unseen.
-        for (int forward = 0; forward <= settings.sight(); forward++) {
-            for (int side = -settings.sight(); side <= settings.sight(); side++) {
-                int distance = forward + Math.abs(side);
-                if (distance > 0 && food[cell(creature.x + forward * ahead.dx + side * right.dx,
-                        creature.y + forward * ahead.dy + side * right.dy)]) {
-                    int sense = Math.abs(side) <= forward ? 1 : side < 0 ? 0 : 2;
-                    senses[sense] = Math.max(senses[sense], 1.0 / distance);
-                }
+        forEachCellInSight(settings, creature.x, creature.y, ahead, (cell, forward, side) -> {
+            if (food[cell]) {
+                // Everything in sight is ahead, or further to one side than ahead.
+                int sense = Math.abs(side) <= forward ? 1 : side < 0 ? 0 : 2;
+                senses[sense] = Math.max(senses[sense], 1.0 / (forward + Math.abs(side)));
             }
-        }
+        });
         senses[3] = occupants[cell(creature.x + ahead.dx, creature.y + ahead.dy)] == null ? 0 : 1;
         senses[4] = creature.energy / settings.breedingEnergy();
         creature.brain().tick(senses, actions);
+    }
+
+    /** Receives a cell, counted row by row, and how many steps ahead and to the right it is; left is negative. */
+    interface SeenCell {
+        void accept(int cell, int forward, int side);
+    }
+
+    /** Goes through all cells that a creature sees: those ahead and beside it, but not its own or any behind. */
+    static void forEachCellInSight(WorldSettings settings, int x, int y, Direction ahead, SeenCell action) {
+        Direction right = ahead.right();
+        for (int forward = 0; forward <= settings.sight(); forward++) {
+            for (int side = -settings.sight(); side <= settings.sight(); side++) {
+                if (forward != 0 || side != 0) {
+                    action.accept(cell(settings, x + forward * ahead.dx + side * right.dx,
+                            y + forward * ahead.dy + side * right.dy), forward, side);
+                }
+            }
+        }
     }
 
     private void act(Creature creature) {
@@ -280,7 +293,7 @@ public final class World {
 
     /**
      * Finds the nearest creature that is similar enough, or returns {@code null}. Among equally near ones it is the
-     * first in reading order. That favours those further up a little, but costs no random number and is always the same.
+     * first in reading order. That favours those further up a little, but it is simple and always the same.
      */
     private Creature findMate(Creature parent) {
         Creature nearest = null;
@@ -333,6 +346,10 @@ public final class World {
 
     /** {@return the index of a cell; beyond an edge, the world continues on the other side} */
     private int cell(int x, int y) {
+        return cell(settings, x, y);
+    }
+
+    private static int cell(WorldSettings settings, int x, int y) {
         return Math.floorMod(y, settings.height()) * settings.width() + Math.floorMod(x, settings.width());
     }
 
