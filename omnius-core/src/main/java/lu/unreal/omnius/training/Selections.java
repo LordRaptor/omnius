@@ -65,15 +65,23 @@ public final class Selections {
         }
     }
 
-    /** Reads what {@link #write} wrote, and fails if that was a custom selection. */
-    static Selection read(SavedObject saved) {
-        return switch (saved.constant("type", Type.class)) {
+    /**
+     * Reads what {@link #write} wrote.
+     *
+     * @param replacement is returned instead if the document is valid; if it is {@code null}, a custom selection fails
+     */
+    static Selection read(SavedObject saved, Selection replacement) {
+        Selection selection = switch (saved.constant("type", Type.class)) {
             case TOP_SHARE -> topShare(saved.number("share"));
             case TOURNAMENT -> tournament(saved.integer("size"));
             case PROPORTIONAL -> proportional();
-            case CUSTOM -> throw saved.invalid("the trainer used a selection of its own, which can't be saved; "
-                    + "load it with Trainer.fromJson(json, selection) and pass that selection again");
+            case CUSTOM -> null;
         };
+        if (selection == null && replacement == null) {
+            throw saved.invalid("the trainer used a selection of its own, which can't be saved; "
+                    + "load it with Trainer.fromJson(json, selection) and pass that selection again");
+        }
+        return replacement != null ? replacement : selection;
     }
 
     private static int count(double[] scores) {

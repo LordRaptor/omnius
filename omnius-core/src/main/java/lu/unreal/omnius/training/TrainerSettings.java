@@ -43,13 +43,13 @@ public final class TrainerSettings {
     /**
      * Reads what {@link #write} wrote.
      *
-     * @param selection replaces the saved selection, unless it is {@code null}
+     * @param selection replaces the saved selection, which must be valid anyway, unless it is {@code null}
      * @param speciation is saved elsewhere, as part of the {@code Speciation}
      */
     static TrainerSettings read(SavedObject saved, Selection selection, SpeciationSettings speciation) {
         return builder()
                 .populationSize(saved.integer("populationSize"))
-                .selection(selection != null ? selection : Selections.read(saved.object("selection")))
+                .selection(Selections.read(saved.object("selection"), selection))
                 .parallel(saved.flag("parallel"))
                 .eliteMinimumSpeciesSize(saved.integer("eliteMinimumSpeciesSize"))
                 .mutationOnlyShare(saved.number("mutationOnlyShare"))

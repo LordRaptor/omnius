@@ -224,6 +224,18 @@ class TrainerSavingTest {
     }
 
     @Test
+    void checksTheSavedSelectionEvenIfItIsReplaced() {
+        String saved = trainer(settings()).toJson();
+        for (String damaged : List.of(saved.replaceFirst("\"selection\":\\{.*?\\},", ""),
+                saved.replaceFirst("\"selection\":\\{.*?\\}", "\"selection\":null"),
+                saved.replace("TOP_SHARE", "LUCKY"), saved.replace("\"share\":0.2", "\"share\":2"))) {
+            assertFalse(damaged.equals(saved));
+            var failure = assertThrows(SaveFormatException.class, () -> Trainer.fromJson(damaged, WORST), damaged);
+            assertTrue(failure.getMessage().contains("omnius-trainer"), failure.getMessage());
+        }
+    }
+
+    @Test
     void canBeSavedAfterScoringFailed() {
         var trainer = trainer(settings());
         evolve(trainer, 2);
