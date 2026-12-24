@@ -1,0 +1,356 @@
+package lu.unreal.omnius.neat;
+
+import java.util.ArrayList;
+import java.util.List;
+import lu.unreal.omnius.genome.Activation;
+import lu.unreal.omnius.genome.BrainKind;
+
+/**
+ * Everything that shapes the genomes of one run: their inputs and outputs, and how they mutate. Settings never
+ * change. Create them with {@link #builder}.
+ */
+public final class Settings {
+    private final int inputs;
+    private final int outputs;
+    private final BrainKind brainKind;
+    private final InitialConnections initialConnections;
+    private final List<Activation> hiddenActivations;
+    private final Activation outputActivation;
+    private final double mutateWeightsProbability;
+    private final double replaceWeightProbability;
+    private final double addNodeProbability;
+    private final double addConnectionProbability;
+    private final double removeConnectionProbability;
+    private final double changeActivationProbability;
+    private final double enableConnectionProbability;
+    private final double weightNudge;
+    private final double weightLimit;
+
+    private Settings(Builder builder) {
+        inputs = builder.inputs;
+        outputs = builder.outputs;
+        brainKind = builder.brainKind;
+        initialConnections = builder.initialConnections;
+        hiddenActivations = List.copyOf(builder.hiddenActivations);
+        outputActivation = builder.outputActivation;
+        mutateWeightsProbability = builder.mutateWeightsProbability;
+        replaceWeightProbability = builder.replaceWeightProbability;
+        addNodeProbability = builder.addNodeProbability;
+        addConnectionProbability = builder.addConnectionProbability;
+        removeConnectionProbability = builder.removeConnectionProbability;
+        changeActivationProbability = builder.changeActivationProbability;
+        enableConnectionProbability = builder.enableConnectionProbability;
+        weightNudge = builder.weightNudge;
+        weightLimit = builder.weightLimit;
+    }
+
+    /**
+     * Starts settings with their default values.
+     *
+     * @param inputs the number of inputs of every network, at least 1
+     * @param outputs the number of outputs of every network, at least 1
+     * @param kind how the networks run
+     * @return a new builder; {@link Builder#build()} checks the values
+     */
+    public static Builder builder(int inputs, int outputs, BrainKind kind) {
+        return new Builder(inputs, outputs, kind);
+    }
+
+    /** {@return a new builder that starts with the values of these settings} */
+    public Builder toBuilder() {
+        var builder = new Builder(inputs, outputs, brainKind);
+        builder.initialConnections = initialConnections;
+        builder.hiddenActivations = hiddenActivations;
+        builder.outputActivation = outputActivation;
+        builder.mutateWeightsProbability = mutateWeightsProbability;
+        builder.replaceWeightProbability = replaceWeightProbability;
+        builder.addNodeProbability = addNodeProbability;
+        builder.addConnectionProbability = addConnectionProbability;
+        builder.removeConnectionProbability = removeConnectionProbability;
+        builder.changeActivationProbability = changeActivationProbability;
+        builder.enableConnectionProbability = enableConnectionProbability;
+        builder.weightNudge = weightNudge;
+        builder.weightLimit = weightLimit;
+        return builder;
+    }
+
+    /** {@return the number of inputs} */
+    public int inputs() {
+        return inputs;
+    }
+
+    /** {@return the number of outputs} */
+    public int outputs() {
+        return outputs;
+    }
+
+    /** {@return how the networks run} */
+    public BrainKind brainKind() {
+        return brainKind;
+    }
+
+    /** {@return which connections a new genome starts with} */
+    public InitialConnections initialConnections() {
+        return initialConnections;
+    }
+
+    /** {@return the functions of new hidden nodes, at least one} */
+    public List<Activation> hiddenActivations() {
+        return hiddenActivations;
+    }
+
+    /** {@return the function of the output nodes} */
+    public Activation outputActivation() {
+        return outputActivation;
+    }
+
+    /** {@return the probability that a mutation changes the weights} */
+    public double mutateWeightsProbability() {
+        return mutateWeightsProbability;
+    }
+
+    /** {@return the probability, for each weight, of a new value instead of a nudge} */
+    public double replaceWeightProbability() {
+        return replaceWeightProbability;
+    }
+
+    /** {@return the probability of a new hidden node} */
+    public double addNodeProbability() {
+        return addNodeProbability;
+    }
+
+    /** {@return the probability of a new connection} */
+    public double addConnectionProbability() {
+        return addConnectionProbability;
+    }
+
+    /** {@return the probability of removing a connection} */
+    public double removeConnectionProbability() {
+        return removeConnectionProbability;
+    }
+
+    /** {@return the probability of changing the function of a hidden node} */
+    public double changeActivationProbability() {
+        return changeActivationProbability;
+    }
+
+    /** {@return the probability of enabling a disabled connection} */
+    public double enableConnectionProbability() {
+        return enableConnectionProbability;
+    }
+
+    /** {@return the standard deviation of a nudge, not negative} */
+    public double weightNudge() {
+        return weightNudge;
+    }
+
+    /** {@return the largest distance of a weight from 0, more than 0} */
+    public double weightLimit() {
+        return weightLimit;
+    }
+
+    /** Collects the values of new {@link Settings}. Every setting has a default. */
+    public static final class Builder {
+        private final int inputs;
+        private final int outputs;
+        private final BrainKind brainKind;
+
+        // The default values.
+        private InitialConnections initialConnections = InitialConnections.ALL;
+        private List<Activation> hiddenActivations = List.of(Activation.STEEP_SIGMOID);
+        private Activation outputActivation = Activation.STEEP_SIGMOID;
+        private double mutateWeightsProbability = 0.8;
+        private double replaceWeightProbability = 0.1;
+        private double addNodeProbability = 0.03;
+        private double addConnectionProbability = 0.05;
+        private double removeConnectionProbability = 0;
+        private double changeActivationProbability = 0;
+        private double enableConnectionProbability = 0.01;
+        private double weightNudge = 0.5;
+        private double weightLimit = 8;
+
+        private Builder(int inputs, int outputs, BrainKind brainKind) {
+            this.inputs = inputs;
+            this.outputs = outputs;
+            this.brainKind = brainKind;
+        }
+
+        /**
+         * Which connections a new genome starts with. The default is {@code ALL}.
+         *
+         * @param value the new value
+         * @return this builder
+         */
+        public Builder initialConnections(InitialConnections value) {
+            initialConnections = value;
+            return this;
+        }
+
+        /**
+         * The functions of new hidden nodes, of which each picks one at random; one listed twice is picked twice as
+         * often. The default is {@code STEEP_SIGMOID} only.
+         *
+         * @param value the new value
+         * @return this builder
+         */
+        public Builder hiddenActivations(List<Activation> value) {
+            hiddenActivations = value == null ? null : new ArrayList<>(value);
+            return this;
+        }
+
+        /**
+         * The function of the output nodes. The default is {@code STEEP_SIGMOID}.
+         *
+         * @param value the new value
+         * @return this builder
+         */
+        public Builder outputActivation(Activation value) {
+            outputActivation = value;
+            return this;
+        }
+
+        /**
+         * The probability that a mutation changes the weights. The default is 0.8.
+         *
+         * @param value the new value
+         * @return this builder
+         */
+        public Builder mutateWeightsProbability(double value) {
+            mutateWeightsProbability = value;
+            return this;
+        }
+
+        /**
+         * When the weights change, the probability that a weight gets a new random value; otherwise it is nudged.
+         * The default is 0.1.
+         *
+         * @param value the new value
+         * @return this builder
+         */
+        public Builder replaceWeightProbability(double value) {
+            replaceWeightProbability = value;
+            return this;
+        }
+
+        /**
+         * The probability that a mutation splits a connection with a new hidden node. The default is 0.03.
+         *
+         * @param value the new value
+         * @return this builder
+         */
+        public Builder addNodeProbability(double value) {
+            addNodeProbability = value;
+            return this;
+        }
+
+        /**
+         * The probability that a mutation adds a connection. The default is 0.05.
+         *
+         * @param value the new value
+         * @return this builder
+         */
+        public Builder addConnectionProbability(double value) {
+            addConnectionProbability = value;
+            return this;
+        }
+
+        /**
+         * The probability that a mutation removes a connection. The default is 0.
+         *
+         * @param value the new value
+         * @return this builder
+         */
+        public Builder removeConnectionProbability(double value) {
+            removeConnectionProbability = value;
+            return this;
+        }
+
+        /**
+         * The probability that a mutation gives a hidden node another of the {@link #hiddenActivations()}. The
+         * default is 0.
+         *
+         * @param value the new value
+         * @return this builder
+         */
+        public Builder changeActivationProbability(double value) {
+            changeActivationProbability = value;
+            return this;
+        }
+
+        /**
+         * The probability that a mutation enables a disabled connection. The default is 0.01.
+         *
+         * @param value the new value
+         * @return this builder
+         */
+        public Builder enableConnectionProbability(double value) {
+            enableConnectionProbability = value;
+            return this;
+        }
+
+        /**
+         * How far a nudge moves a weight: the standard deviation of the normally distributed change. The default is
+         * 0.5.
+         *
+         * @param value the new value
+         * @return this builder
+         */
+        public Builder weightNudge(double value) {
+            weightNudge = value;
+            return this;
+        }
+
+        /**
+         * The largest distance of a weight from 0. The default is 8.
+         *
+         * @param value the new value
+         * @return this builder
+         */
+        public Builder weightLimit(double value) {
+            weightLimit = value;
+            return this;
+        }
+
+        /**
+         * Creates the settings. Later changes to this builder don't affect them.
+         *
+         * @return the settings
+         * @throws IllegalArgumentException if a value is not allowed
+         */
+        public Settings build() {
+            check(inputs >= 1, "inputs must be at least 1", inputs);
+            check(outputs >= 1, "outputs must be at least 1", outputs);
+            // The node ids of the inputs, the bias and the outputs must fit into an int.
+            check((long) inputs + outputs < Integer.MAX_VALUE, "inputs plus outputs is too large",
+                    (long) inputs + outputs);
+            check(brainKind != null, "brain kind must not be null", null);
+            check(initialConnections != null, "initialConnections must not be null", null);
+            check(hiddenActivations != null && !hiddenActivations.isEmpty()
+                    && hiddenActivations.stream().allMatch(activation -> activation != null),
+                    "hiddenActivations must list at least one function and no null", hiddenActivations);
+            check(outputActivation != null, "outputActivation must not be null", null);
+            checkProbability(mutateWeightsProbability, "mutateWeightsProbability");
+            checkProbability(replaceWeightProbability, "replaceWeightProbability");
+            checkProbability(addNodeProbability, "addNodeProbability");
+            checkProbability(addConnectionProbability, "addConnectionProbability");
+            checkProbability(removeConnectionProbability, "removeConnectionProbability");
+            checkProbability(changeActivationProbability, "changeActivationProbability");
+            checkProbability(enableConnectionProbability, "enableConnectionProbability");
+            check(weightNudge >= 0 && Double.isFinite(weightNudge), "weightNudge must be at least 0 and finite",
+                    weightNudge);
+            check(weightLimit > 0 && Double.isFinite(weightLimit), "weightLimit must be more than 0 and finite",
+                    weightLimit);
+            return new Settings(this);
+        }
+
+        private static void checkProbability(double value, String name) {
+            check(value >= 0 && value <= 1, name + " must be within 0 to 1", value);
+        }
+
+        private static void check(boolean valid, String rule, Object value) {
+            if (!valid) {
+                throw new IllegalArgumentException(rule + ": " + value);
+            }
+        }
+    }
+}
