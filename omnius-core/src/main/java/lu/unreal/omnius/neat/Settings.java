@@ -366,6 +366,9 @@ public final class Settings {
         /**
          * The probability that a mutation removes a connection. The default is 0.
          *
+         * <p>Without removals, genomes only grow. Set this in a simulation that makes large brains costly, as
+         * brains can't become smaller otherwise.
+         *
          * @param value the new value
          * @return this builder
          */

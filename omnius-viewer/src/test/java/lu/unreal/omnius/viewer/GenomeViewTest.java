@@ -321,6 +321,21 @@ class GenomeViewTest {
     }
 
     @Test
+    void clearingLeavesOnlyTheLabels() {
+        view.setInputLabels(List.of("in"));
+        view.setOutputLabels(List.of("out"));
+        view.showGenome(single(1, true));
+        int[] before = draw();
+        moveMouse(MouseEvent.MOUSE_MOVED, view.placement().x()[0], view.placement().y()[0]);
+        view.clear();
+        assertEquals(1, Arrays.stream(draw()).distinct().count());
+
+        view.showGenome(single(1, true));
+        moveMouse(MouseEvent.MOUSE_EXITED, -1, -1);
+        assertArrayEquals(before, draw());
+    }
+
+    @Test
     void theGenomeIsRequired() {
         assertThrows(IllegalArgumentException.class, () -> view.showGenome(null));
     }
@@ -438,6 +453,7 @@ class GenomeViewTest {
                     view.showBrain(brains[i % 2]);
                 },
                 i -> view.showGenome(genomes.get(i % 2)),
+                i -> view.clear(),
                 i -> {
                     view.setInputLabels(i % 3 == 0 ? List.of() : List.of("a" + i, "b", "c"));
                     view.setOutputLabels(i % 3 == 1 ? List.of() : List.of("d", "e" + i));

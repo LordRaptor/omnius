@@ -7,9 +7,11 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Collectors;
 import lu.unreal.omnius.brain.Brain;
 import lu.unreal.omnius.genome.Activation;
@@ -18,6 +20,7 @@ import lu.unreal.omnius.genome.ConnectionGene;
 import lu.unreal.omnius.genome.Genome;
 import lu.unreal.omnius.genome.NodeGene;
 import lu.unreal.omnius.genome.NodeType;
+import lu.unreal.omnius.genome.SplitOrigin;
 import org.junit.jupiter.api.Test;
 
 class MutationTest {
@@ -318,6 +321,101 @@ class MutationTest {
             genome = child;
         }
         assertTrue(removedNodes > 0);
+    }
+
+    /**
+     * Finds everything that removing a connection can make of a genome with input 0, bias 1, output 2 and the hidden
+     * nodes 3 and 4.
+     *
+     * @param connections the ends of all connections, such as "3>2"; a disabled one ends with "off"
+     * @return for each possible child, the ends of its connections and then the ids of its hidden nodes
+     */
+    private static Set<List<String>> childrenAfterRemoving(String... connections) {
+        var nodes = List.of(new NodeGene(0, NodeType.INPUT, Activation.IDENTITY, null),
+                new NodeGene(1, NodeType.BIAS, Activation.IDENTITY, null),
+                new NodeGene(2, NodeType.OUTPUT, Activation.TANH, null),
+                new NodeGene(3, NodeType.HIDDEN, Activation.TANH, new SplitOrigin(0, 0)),
+                new NodeGene(4, NodeType.HIDDEN, Activation.TANH, new SplitOrigin(1, 0)));
+        var genes = new ArrayList<ConnectionGene>();
+        for (String connection : connections) {
+            genes.add(new ConnectionGene(genes.size(), connection.charAt(0) - '0', connection.charAt(2) - '0', 1,
+                    !connection.endsWith("off")));
+        }
+        Genome parent = Genome.of(MEMORY, nodes, genes);
+        var mutation = new Mutation(still(1, 1, MEMORY).removeConnectionProbability(1).build(),
+                new InnovationHistory(3), new SeededRandom(1));
+        var children = new HashSet<List<String>>();
+        for (int i = 0; i < 200; i++) {
+            Genome child = mutation.mutate(parent);
+            var left = new ArrayList<>(child.connections().stream().map(MutationTest::ends).toList());
+            hidden(child).forEach(node -> left.add(String.valueOf(node.id())));
+            children.add(left);
+        }
+        return children;
+    }
+
+    @Test
+    void removingAConnectionAlsoRemovesWhatOnlyLedToIt() {
+        assertEquals(Set.of(
+                List.of("3>4", "4>2", "1>2", "3", "4"),
+                List.of("4>2", "1>2", "4"),
+                List.of("1>2"),
+                List.of("0>3", "3>4", "4>2", "3", "4")), childrenAfterRemoving("0>3", "3>4", "4>2", "1>2"));
+    }
+
+    @Test
+    void aConnectionToItselfDoesNotKeepANode() {
+        assertEquals(Set.of(
+                List.of("3>3", "3>4", "4>4", "4>2", "3", "4"),
+                List.of("0>3", "3>4", "4>4", "4>2", "3", "4"),
+                List.of("4>4", "4>2", "4"),
+                List.of("0>3", "3>3", "3>4", "4>2", "3", "4"),
+                List.of()), childrenAfterRemoving("0>3", "3>3", "3>4", "4>4", "4>2"));
+    }
+
+    @Test
+    void aDisabledConnectionKeepsANode() {
+        assertEquals(Set.of(
+                List.of("3>2", "0>2", "3"),
+                List.of("0>2"),
+                List.of("0>3", "3>2", "3")), childrenAfterRemoving("0>3", "3>2 off", "0>2"));
+    }
+
+    @Test
+    void removingWhatLeadsNowhereNeverChangesTheOutputs() {
+        for (BrainKind kind : List.of(FORWARD, MEMORY)) {
+            var neat = Neat.create(busy(kind).removeConnectionProbability(0).build(), 21);
+            // Uses no numbers of its own, so it can work on the genomes of the other one.
+            var mutation = new Mutation(still(3, 2, kind).removeConnectionProbability(1).build(),
+                    new InnovationHistory(6), new SeededRandom(22));
+            int alsoRemoved = 0;
+            for (Genome parent : lineage(neat, 40)) {
+                for (int i = 0; i < 20; i++) {
+                    Genome child = mutation.mutate(parent);
+                    var gone = new ArrayList<>(parent.connections());
+                    gone.removeAll(child.connections());
+                    alsoRemoved += gone.size() - 1;
+                    // The child behaves like the parent without one connection, whatever else is gone.
+                    assertTrue(gone.stream().anyMatch(one -> {
+                        var rest = new ArrayList<>(parent.connections());
+                        rest.remove(one);
+                        return sameOutputs(Genome.of(kind, parent.nodes(), rest), child);
+                    }), () -> parent + " became " + child);
+                }
+            }
+            assertTrue(alsoRemoved > 0);
+        }
+    }
+
+    private static boolean sameOutputs(Genome a, Genome b) {
+        Brain first = Brain.of(a);
+        Brain second = Brain.of(b);
+        for (int i = 0; i < 10; i++) {
+            if (!Arrays.equals(first.tick(Math.sin(i), 1, -0.1 * i), second.tick(Math.sin(i), 1, -0.1 * i))) {
+                return false;
+            }
+        }
+        return true;
     }
 
     @Test

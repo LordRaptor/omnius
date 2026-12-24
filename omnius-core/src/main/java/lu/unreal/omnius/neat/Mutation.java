@@ -88,12 +88,32 @@ final class Mutation {
             return;
         }
         connections.remove(random.nextInt(connections.size()));
-        var connected = new HashSet<Integer>();
-        for (ConnectionGene connection : connections) {
-            connected.add(connection.source());
-            connected.add(connection.target());
-        }
-        nodes.removeIf(node -> node.type() == NodeType.HIDDEN && !connected.contains(node.id()));
+        removeDeadEnds(nodes, connections);
+    }
+
+    /**
+     * Removes the hidden nodes that lead to no other node, with the connections into them, until there are none.
+     * Nothing depends on their values, so the outputs stay the same. Disabled connections count too, as they can be
+     * enabled again.
+     */
+    private static void removeDeadEnds(List<NodeGene> nodes, List<ConnectionGene> connections) {
+        boolean removed;
+        do {
+            var leading = new HashSet<Integer>();
+            for (ConnectionGene connection : connections) {
+                if (connection.source() != connection.target()) {
+                    leading.add(connection.source());
+                }
+            }
+            var deadEnds = new HashSet<Integer>();
+            for (NodeGene node : nodes) {
+                if (node.type() == NodeType.HIDDEN && !leading.contains(node.id())) {
+                    deadEnds.add(node.id());
+                }
+            }
+            connections.removeIf(connection -> deadEnds.contains(connection.target()));
+            removed = nodes.removeIf(node -> deadEnds.contains(node.id()));
+        } while (removed);
     }
 
     private void enableConnection(List<ConnectionGene> connections) {

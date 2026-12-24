@@ -46,8 +46,8 @@ import lu.unreal.omnius.viewer.GenomeLayout.Placement;
  * still be told apart. Without a brain the nodes are grey. Pointing at a node with the mouse shows its id, type,
  * activation function and current value.
  *
- * <p>Unlike most of Swing, {@link #showGenome}, {@link #showBrain} and the setters of this class can be called from
- * any thread. They only hand over what to show and never wait for the drawing.
+ * <p>Unlike most of Swing, {@link #showGenome}, {@link #showBrain}, {@link #clear} and the setters of this class can
+ * be called from any thread. They only hand over what to show and never wait for the drawing.
  *
  * @serial exclude
  */
@@ -174,6 +174,14 @@ public final class GenomeView extends JComponent {
         Genome genome = brain.genome();
         double[] values = brain.nodeValues();
         change(old -> old.with(genome, values));
+    }
+
+    /**
+     * Shows nothing again, as before the first genome. The labels stay for the next one. Can be called from any
+     * thread.
+     */
+    public void clear() {
+        change(old -> new Content(null, null, old.inputLabels, old.outputLabels, old.showDisabled));
     }
 
     /**
