@@ -59,6 +59,8 @@ public final class GenomeView extends JComponent {
     /** The largest part of the width that the labels of one side can take. */
     private static final double LABEL_SHARE = 0.25;
     private static final float SMALLEST_FONT = 7;
+    /** The largest picture of the connections that is kept: 64 MB, enough for a 5K screen. */
+    private static final double BACKDROP_PIXELS = 16_000_000;
 
     /** Everything that other threads can change. Never modified, only replaced. */
     private record Content(Genome genome, double[] values, List<String> inputLabels, List<String> outputLabels,
@@ -98,7 +100,13 @@ public final class GenomeView extends JComponent {
     private GenomeLayout layout;
     private Scene scene;
     private Placement placement;
-    /** The connections and labels, which stay the same while the values of the nodes change. */
+    /** The space beside the nodes for the labels of the inputs and of the outputs. */
+    private double inputLabelSpace;
+    private double outputLabelSpace;
+    /**
+     * The connections and labels, which stay the same while the values of the nodes change. In a huge view it would
+     * take too much memory: then this is {@code null}, and they are drawn every time.
+     */
     private BufferedImage backdrop;
 
     /** Creates a view that is empty until it is given a genome. */
@@ -301,9 +309,9 @@ public final class GenomeView extends JComponent {
             }
             Content shown = content.get();
             if (shown.genome != null && getWidth() > 0 && getHeight() > 0) {
-                prepare(shown, g);
-                drawBackdrop(g);
                 smooth(g);
+                prepare(shown, g);
+                drawBackdrop(g, shown);
                 int pointed = nodeAt(mouse);
                 drawNodes(g, shown, pointed);
                 if (pointed >= 0) {
@@ -334,35 +342,45 @@ public final class GenomeView extends JComponent {
         if (next.equals(scene)) {
             return;
         }
-        var image = new BufferedImage((int) Math.ceil(getWidth() * scale), (int) Math.ceil(getHeight() * scale),
-                BufferedImage.TYPE_INT_ARGB_PRE);
-        Graphics2D canvas = image.createGraphics();
-        try {
+        FontMetrics metrics = g.getFontMetrics(getFont());
+        int firstOutput = laidOut.inputs() + 1;
+        inputLabelSpace = labelWidth(shown, metrics, 0, firstOutput);
+        outputLabelSpace = labelWidth(shown, metrics, firstOutput, firstOutput + laidOut.outputs());
+        // Leaves room for the outer nodes and the loops around them.
+        double sides = Math.min(30, getWidth() * 0.08);
+        double ends = Math.min(40, getHeight() * 0.1);
+        placement = layout.place(sides + inputLabelSpace, ends,
+                getWidth() - sides - outputLabelSpace, getHeight() - ends);
+
+        backdrop = null;
+        double width = Math.ceil(getWidth() * scale);
+        double height = Math.ceil(getHeight() * scale);
+        if (width * height <= BACKDROP_PIXELS) {
+            backdrop = new BufferedImage((int) width, (int) height, BufferedImage.TYPE_INT_ARGB_PRE);
+            Graphics2D canvas = backdrop.createGraphics();
             canvas.scale(scale, scale);
             smooth(canvas);
-            canvas.setFont(getFont());
-            FontMetrics metrics = canvas.getFontMetrics();
-            double left = labelWidth(shown, metrics, 0, laidOut.inputs() + 1);
-            double right = labelWidth(shown, metrics, laidOut.inputs() + 1, laidOut.inputs() + 1 + laidOut.outputs());
-            // Leaves room for the outer nodes and the loops around them.
-            double sides = Math.min(30, getWidth() * 0.08);
-            double ends = Math.min(40, getHeight() * 0.1);
-            placement = layout.place(sides + left, ends, getWidth() - sides - right, getHeight() - ends);
-            for (Line line : placement.lines()) {
-                if (line.connection().enabled() || shown.showDisabled) {
-                    drawLine(canvas, line);
-                }
-            }
-            clearAroundNodes(canvas);
-            drawLabels(canvas, shown, left, right);
-        } finally {
+            drawConnectionsAndLabels(canvas, shown);
             canvas.dispose();
         }
-        backdrop = image;
         scene = next;
     }
 
-    private void drawBackdrop(Graphics2D g) {
+    private void drawConnectionsAndLabels(Graphics2D g, Content shown) {
+        for (Line line : placement.lines()) {
+            if (line.connection().enabled() || shown.showDisabled) {
+                drawLine(g, line);
+            }
+        }
+        clearAroundNodes(g);
+        drawLabels(g, shown);
+    }
+
+    private void drawBackdrop(Graphics2D g, Content shown) {
+        if (backdrop == null) {
+            drawConnectionsAndLabels(g, shown);
+            return;
+        }
         // Pixel by pixel, as scaling the image would blur it on a high-resolution screen.
         AffineTransform before = g.getTransform();
         if ((before.getType() & ~(AffineTransform.TYPE_TRANSLATION | AffineTransform.TYPE_UNIFORM_SCALE)) == 0) {
@@ -489,9 +507,9 @@ public final class GenomeView extends JComponent {
         return width == 0 ? 0 : Math.min(width + LABEL_GAP, getWidth() * LABEL_SHARE);
     }
 
-    private void drawLabels(Graphics2D g, Content shown, double left, double right) {
+    private void drawLabels(Graphics2D g, Content shown) {
         // Labels of crowded nodes get smaller, and are left out when nobody could read them.
-        FontMetrics metrics = g.getFontMetrics();
+        FontMetrics metrics = g.getFontMetrics(getFont());
         double size = Math.min(1, placement.rowGap() / metrics.getHeight()) * getFont().getSize2D();
         if (size < SMALLEST_FONT) {
             return;
@@ -501,7 +519,8 @@ public final class GenomeView extends JComponent {
         g.setColor(getForeground());
         for (int node = 0; node <= laidOut.inputs() + laidOut.outputs(); node++) {
             boolean output = node > laidOut.inputs();
-            String label = shorten(shown.label(node), metrics, (output ? right : left) - LABEL_GAP);
+            double space = output ? outputLabelSpace : inputLabelSpace;
+            String label = shorten(shown.label(node), metrics, space - LABEL_GAP);
             double x = output ? placement.x()[node] + placement.radius() + LABEL_GAP
                     : placement.x()[node] - placement.radius() - LABEL_GAP - metrics.stringWidth(label);
             double y = placement.y()[node] + (metrics.getAscent() - metrics.getDescent()) / 2.0;

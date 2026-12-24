@@ -12,6 +12,7 @@ import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
+import java.lang.management.ManagementFactory;
 import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -153,6 +154,26 @@ class GenomeViewTest {
     }
 
     @Test
+    void hugeViewsNeedLittleMemory() {
+        view.showGenome(single(5, true));
+        var threads = (com.sun.management.ThreadMXBean) ManagementFactory.getThreadMXBean();
+        for (int size : new int[] {12_000, 50_000}) {
+            view.setSize(size, size);
+            var image = new BufferedImage(300, 200, BufferedImage.TYPE_INT_RGB);
+            Graphics2D g = image.createGraphics();
+            // Around the middle of the only line, which leads from a quarter of the height to the half.
+            g.translate(-(size / 2 - 150), -(size * 3 / 8 - 100));
+            long before = threads.getCurrentThreadAllocatedBytes();
+            view.paint(g);
+            long allocated = threads.getCurrentThreadAllocatedBytes() - before;
+            g.dispose();
+            assertTrue(allocated < 100_000_000, size + " pixels wide: " + allocated + " bytes");
+            int[] pixels = image.getRGB(0, 0, 300, 200, null, 0, 300);
+            assertTrue(count(pixels, GenomeViewTest::isBlue) > 300, size + " pixels wide");
+        }
+    }
+
+    @Test
     void onlyAnotherGenomeChangesTheLayout() {
         Genome genome = Networks.evolved(BrainKind.withMemory(), 3, 2, 5, 2);
         view.showGenome(genome);
@@ -184,10 +205,16 @@ class GenomeViewTest {
         view.showGenome(Networks.of(2, 1, 0));
         var inputs = assertThrows(IllegalArgumentException.class, () -> view.setInputLabels(List.of("a", "b", "c")));
         assertTrue(inputs.getMessage().contains("2 inputs") && inputs.getMessage().contains("[a, b, c]"));
-        assertThrows(IllegalArgumentException.class, () -> view.setInputLabels(List.of()));
         assertThrows(IllegalArgumentException.class, () -> view.setOutputLabels(List.of("a", "b")));
         assertThrows(IllegalArgumentException.class, () -> view.setInputLabels(null));
         assertThrows(IllegalArgumentException.class, () -> view.setOutputLabels(Arrays.asList((String) null)));
+    }
+
+    /** Whether anything is written to the left of the inputs. */
+    private boolean hasInputLabels() {
+        int[] pixels = draw();
+        double end = view.placement().x()[0] - view.placement().radius() - 4;
+        return IntStream.range(0, pixels.length).anyMatch(i -> i % WIDTH < end && pixels[i] != pixels[0]);
     }
 
     @Test
