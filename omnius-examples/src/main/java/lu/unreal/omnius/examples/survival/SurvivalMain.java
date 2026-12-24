@@ -97,6 +97,10 @@ public final class SurvivalMain {
             if (Files.isDirectory(file)) {
                 throw new IOException("it is a folder");
             }
+            // Windows would refuse to replace it, but only at the end.
+            if (Files.exists(file) && !Files.isWritable(file)) {
+                throw new IOException("it is read-only");
+            }
             Files.delete(temporaryFileFor(file));
         } catch (IOException e) {
             throw new IllegalArgumentException("--save can't write to " + file + ": " + e, e);

@@ -3,6 +3,7 @@ package lu.unreal.omnius.examples.survival;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeFalse;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -53,6 +54,27 @@ class SurvivalMainTest {
             assertTrue(problem.getMessage().contains(file.toString()), problem::getMessage);
         }
         assertEquals("", output.toString(StandardCharsets.UTF_8));
+    }
+
+    @Test
+    void noticesBeforeTheFirstTickThatTheFileIsReadOnly() throws IOException {
+        Path file = folder.resolve("world.json");
+        Files.writeString(file, "old");
+        assertTrue(file.toFile().setReadOnly());
+        try {
+            // An administrator on Linux can write to it anyway.
+            assumeFalse(Files.isWritable(file));
+            var output = new ByteArrayOutputStream();
+            var problem = assertThrows(IllegalArgumentException.class, () -> SurvivalMain.run(
+                    new PrintStream(output, true, StandardCharsets.UTF_8),
+                    "--headless", "--ticks", "10", "--save", file.toString()));
+            assertTrue(problem.getMessage().contains(file.toString()), problem::getMessage);
+            assertEquals("", output.toString(StandardCharsets.UTF_8));
+            assertEquals("old", Files.readString(file));
+        } finally {
+            // Otherwise Windows can't delete the folder.
+            assertTrue(file.toFile().setWritable(true));
+        }
     }
 
     @Test
