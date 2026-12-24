@@ -20,14 +20,15 @@ public final class SaveWriter {
      * Writes a whole document.
      *
      * @param format the kind of document
+     * @param version the version of that format
      * @param fields writes the fields after the format and the version
      * @return the JSON text
      */
-    public static String document(String format, Consumer<SaveWriter> fields) {
+    public static String document(String format, int version, Consumer<SaveWriter> fields) {
         var writer = new SaveWriter();
         writer.object(() -> {
             writer.json.name("format").value(format);
-            writer.integer("version", SavedObject.VERSION);
+            writer.integer("version", version);
             fields.accept(writer);
         });
         return writer.text.toString();

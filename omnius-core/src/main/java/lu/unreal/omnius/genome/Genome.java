@@ -21,6 +21,7 @@ import lu.unreal.omnius.save.SaveFormatException;
  */
 public final class Genome {
     private static final String FORMAT = "omnius-genome";
+    private static final int FORMAT_VERSION = 1;
 
     private final BrainKind brainKind;
     private final List<NodeGene> nodes;
@@ -76,7 +77,7 @@ public final class Genome {
      * @throws SaveFormatException if the text is not a valid genome document
      */
     public static Genome fromJson(String json) {
-        return SavedObject.read(json, FORMAT, saved -> {
+        return SavedObject.read(json, FORMAT, FORMAT_VERSION, saved -> {
             SavedObject kind = saved.object("brainKind");
             return of(new BrainKind(kind.flag("memory"), kind.integer("stepsPerTick")),
                     saved.objects("nodes", Genome::readNode), saved.objects("connections", Genome::readConnection));
@@ -104,7 +105,7 @@ public final class Genome {
      * @return the JSON text, for {@link #fromJson}
      */
     public String toJson() {
-        return SaveWriter.document(FORMAT, out -> {
+        return SaveWriter.document(FORMAT, FORMAT_VERSION, out -> {
             out.object("brainKind", kind -> {
                 kind.flag("memory", brainKind.memory());
                 kind.integer("stepsPerTick", brainKind.stepsPerTick());

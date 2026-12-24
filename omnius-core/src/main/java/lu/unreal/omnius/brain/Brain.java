@@ -23,6 +23,7 @@ import lu.unreal.omnius.save.SaveFormatException;
  */
 public abstract class Brain {
     private static final String FORMAT = "omnius-brain";
+    private static final int FORMAT_VERSION = 1;
     private static final double VALUE_LIMIT = 1e6;
 
     private final Genome genome;
@@ -103,7 +104,7 @@ public abstract class Brain {
     public static Brain of(Genome genome, String stateJson) {
         Brain brain = of(genome);
         double[] values = brain.values;
-        double[] saved = SavedObject.read(stateJson, FORMAT, document -> {
+        double[] saved = SavedObject.read(stateJson, FORMAT, FORMAT_VERSION, document -> {
             double[] numbers = document.numbers("nodeValues");
             if (numbers.length != values.length) {
                 throw document.invalid("it has " + numbers.length + " node values, but the genome has "
@@ -132,7 +133,7 @@ public abstract class Brain {
      * @return the JSON text, for {@link #of(Genome, String)}
      */
     public String stateToJson() {
-        return SaveWriter.document(FORMAT, out -> out.numbers("nodeValues", values));
+        return SaveWriter.document(FORMAT, FORMAT_VERSION, out -> out.numbers("nodeValues", values));
     }
 
     /** {@return the genome this brain was built from} */

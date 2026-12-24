@@ -13,9 +13,6 @@ import lu.unreal.omnius.save.SaveFormatException;
  * versions can add some.
  */
 public final class SavedObject {
-    /** The version of all documents that this library writes, and the only one it reads. */
-    static final int VERSION = 1;
-
     private final String format;
     private final Map<?, ?> fields;
     /** The object that contains this one, or {@code null} for the document itself. */
@@ -38,13 +35,14 @@ public final class SavedObject {
      * @param <T> the type of the result
      * @param json the text
      * @param format the kind of document it must be
+     * @param version the version of that format it must have
      * @param reader makes the result from the document; an {@link IllegalArgumentException} it throws means that the
      *        document is invalid
      * @return what the reader returned
      * @throws IllegalArgumentException if the text is {@code null}
      * @throws SaveFormatException if the document is invalid
      */
-    public static <T> T read(String json, String format, Function<SavedObject, T> reader) {
+    public static <T> T read(String json, String format, int version, Function<SavedObject, T> reader) {
         if (json == null) {
             throw new IllegalArgumentException("json must not be null");
         }
@@ -57,9 +55,9 @@ public final class SavedObject {
             if (!actual.equals(format)) {
                 throw document.invalid("its format is " + actual);
             }
-            int version = document.integer("version");
-            if (version != VERSION) {
-                throw document.invalid("version " + version + " is unknown; this library reads version " + VERSION
+            int actualVersion = document.integer("version");
+            if (actualVersion != version) {
+                throw document.invalid("version " + actualVersion + " is unknown; this library reads version " + version
                         + ", so the document may come from a newer one");
             }
             return reader.apply(document);

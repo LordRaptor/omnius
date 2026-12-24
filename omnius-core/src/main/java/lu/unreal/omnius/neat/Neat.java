@@ -33,6 +33,7 @@ import lu.unreal.omnius.save.SaveFormatException;
  */
 public final class Neat {
     private static final String FORMAT = "omnius-neat";
+    private static final int FORMAT_VERSION = 1;
 
     private final Settings settings;
     private final long seed;
@@ -78,7 +79,7 @@ public final class Neat {
      * @throws SaveFormatException if the text is not a valid document of a Neat
      */
     public static Neat fromJson(String json) {
-        return SavedObject.read(json, FORMAT, saved -> {
+        return SavedObject.read(json, FORMAT, FORMAT_VERSION, saved -> {
             Settings settings = Settings.read(saved.object("settings"));
             return new Neat(settings, saved.longText("seed"), SeededRandom.fromState(saved.longTexts("randomState")),
                     InnovationHistory.read(saved.object("history"), settings.inputs(), firstHiddenId(settings)));
@@ -93,7 +94,7 @@ public final class Neat {
      * @return the JSON text, for {@link #fromJson}
      */
     public String toJson() {
-        return SaveWriter.document(FORMAT, out -> {
+        return SaveWriter.document(FORMAT, FORMAT_VERSION, out -> {
             out.object("settings", settings::write);
             out.longText("seed", seed);
             out.longTexts("randomState", random.state());

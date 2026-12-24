@@ -38,6 +38,7 @@ import lu.unreal.omnius.species.Species;
  */
 public final class Trainer {
     private static final String FORMAT = "omnius-trainer";
+    private static final int FORMAT_VERSION = 1;
 
     private final Neat neat;
     private final TrainerSettings settings;
@@ -118,7 +119,7 @@ public final class Trainer {
 
     /** Loads a trainer with the given selection, or with the saved one if that is {@code null}. */
     private static Trainer read(String json, Selection selection) {
-        return SavedObject.read(json, FORMAT, saved -> {
+        return SavedObject.read(json, FORMAT, FORMAT_VERSION, saved -> {
             Neat neat = saved.document("neat", Neat::fromJson);
             Speciation speciation = saved.document("speciation", text -> Speciation.fromJson(neat, text));
             var settings = TrainerSettings.read(saved.object("settings"), selection, speciation.settings());
@@ -193,7 +194,7 @@ public final class Trainer {
         } catch (IllegalArgumentException e) {
             throw new IllegalStateException(e.getMessage(), e);
         }
-        return SaveWriter.document(FORMAT, out -> {
+        return SaveWriter.document(FORMAT, FORMAT_VERSION, out -> {
             out.document("neat", neat.toJson());
             out.object("settings", settings::write);
             out.integer("generation", generation);

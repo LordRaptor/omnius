@@ -24,6 +24,7 @@ import lu.unreal.omnius.save.SaveFormatException;
  */
 public final class Speciation {
     private static final String FORMAT = "omnius-speciation";
+    private static final int FORMAT_VERSION = 1;
 
     private final Neat neat;
     private final SpeciationSettings settings;
@@ -76,7 +77,7 @@ public final class Speciation {
         if (neat == null) {
             throw new IllegalArgumentException("neat must not be null");
         }
-        return SavedObject.read(json, FORMAT, saved -> {
+        return SavedObject.read(json, FORMAT, FORMAT_VERSION, saved -> {
             SavedObject settings = saved.object("settings");
             var speciation = new Speciation(neat, new SpeciationSettings(settings.integer("targetSpecies"),
                     settings.number("thresholdStep"), settings.number("minimumThreshold")));
@@ -132,7 +133,7 @@ public final class Speciation {
         } catch (IllegalArgumentException e) {
             throw new IllegalStateException(e.getMessage(), e);
         }
-        return SaveWriter.document(FORMAT, out -> {
+        return SaveWriter.document(FORMAT, FORMAT_VERSION, out -> {
             out.object("settings", to -> {
                 to.integer("targetSpecies", settings.targetSpecies());
                 to.number("thresholdStep", settings.thresholdStep());
