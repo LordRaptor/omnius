@@ -1,12 +1,15 @@
 package lu.unreal.omnius.neat;
 
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
 import lu.unreal.omnius.genome.Activation;
 import lu.unreal.omnius.genome.ConnectionGene;
 import lu.unreal.omnius.genome.Genome;
 import lu.unreal.omnius.genome.NodeGene;
 import lu.unreal.omnius.genome.NodeType;
+import lu.unreal.omnius.genome.SplitOrigin;
 
 /**
  * Creates the genomes of one run of NEAT. It numbers every new connection and hidden node, so that genomes which
@@ -217,6 +220,39 @@ public final class Neat {
      */
     public boolean compatible(Genome a, Genome b) {
         return distance(a, b) < settings.compatibilityThreshold();
+    }
+
+    /**
+     * Forgets the numbers of all changes that none of the living genomes has, so that very long runs don't keep
+     * growing. Also remembered is how the hidden nodes of the living genomes came about. Forgotten numbers are
+     * never given again; a change that happens again gets a new one.
+     *
+     * <p>Genomes that are not listed, saved champions included, can no longer be bred, only run: {@link #mutate},
+     * {@link #crossover}, {@link #breed} and {@link #distance} reject a genome with a forgotten number. So list
+     * every genome you may still want to breed or compare.
+     *
+     * @param living the genomes to keep on working with, each matching this instance's numbers
+     * @throws IllegalArgumentException if the collection or a genome in it is {@code null}, or a genome would be
+     *         rejected by {@link #mutate}; nothing is forgotten then
+     */
+    public void forgetExcept(Collection<Genome> living) {
+        if (living == null) {
+            throw new IllegalArgumentException("living must not be null");
+        }
+        var connections = new HashSet<Integer>();
+        var nodes = new HashSet<SplitOrigin>();
+        for (Genome genome : living) {
+            check(genome, "a living genome");
+            for (ConnectionGene connection : genome.connections()) {
+                connections.add(connection.innovation());
+            }
+            for (NodeGene node : genome.nodes()) {
+                if (node.type() == NodeType.HIDDEN) {
+                    nodes.add(node.origin());
+                }
+            }
+        }
+        history.forgetExcept(connections, nodes);
     }
 
     /** Rejects genomes whose numbers would clash with the ones of this run. */

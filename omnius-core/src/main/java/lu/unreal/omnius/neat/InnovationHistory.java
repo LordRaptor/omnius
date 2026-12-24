@@ -1,7 +1,11 @@
 package lu.unreal.omnius.neat;
 
+import java.util.ArrayDeque;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
 import lu.unreal.omnius.genome.SplitOrigin;
 
 /**
@@ -57,6 +61,36 @@ final class InnovationHistory {
             nodes.put(origin, id);
         }
         return id;
+    }
+
+    /**
+     * Drops the entries that are not listed. Kept in any case are those that say how a listed node came about: its
+     * split connection, and the hidden nodes at the ends of that, with their split connections and so on. The
+     * counters stay, so no number is given twice.
+     */
+    void forgetExcept(Set<Integer> usedConnections, Set<SplitOrigin> usedNodes) {
+        var ends = new HashMap<Integer, Ends>();
+        connections.forEach((connectionEnds, number) -> ends.put(number, connectionEnds));
+        var origins = new HashMap<Integer, SplitOrigin>();
+        nodes.forEach((origin, id) -> origins.put(id, origin));
+
+        var keptConnections = new HashSet<>(usedConnections);
+        var keptNodes = new HashSet<SplitOrigin>();
+        var open = new ArrayDeque<>(usedNodes);
+        while (!open.isEmpty()) {
+            SplitOrigin origin = open.remove();
+            if (keptNodes.add(origin)) {
+                keptConnections.add(origin.connection());
+                Ends split = ends.get(origin.connection());
+                for (int id : new int[] {split.source(), split.target()}) {
+                    if (origins.containsKey(id)) {
+                        open.add(origins.get(id));
+                    }
+                }
+            }
+        }
+        connections.values().retainAll(keptConnections);
+        nodes.keySet().retainAll(keptNodes);
     }
 
     /** Integer.MAX_VALUE stays unused, so that "one past the highest number" is still an int. */
