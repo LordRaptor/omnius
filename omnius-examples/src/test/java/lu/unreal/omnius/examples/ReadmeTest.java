@@ -43,7 +43,7 @@ class ReadmeTest {
             String code = whole ? example.group(2) : complete(name, example.group(2));
             tests.add(DynamicTest.dynamicTest(name, () -> {
                 compile(name, code);
-                if (!code.contains("GenomeWindow.open")) {
+                if (!code.contains("GenomeWindow.open") && !code.contains("extends Application")) {
                     run(name);
                 }
             }));

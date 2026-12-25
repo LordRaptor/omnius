@@ -25,6 +25,8 @@ import lu.unreal.omnius.brain.Brain;
 import lu.unreal.omnius.genome.BrainKind;
 import lu.unreal.omnius.genome.ConnectionGene;
 import lu.unreal.omnius.genome.Genome;
+import lu.unreal.omnius.viewer.internal.GenomeLayout;
+import lu.unreal.omnius.viewer.internal.GenomeLayoutTest;
 import org.junit.jupiter.api.Test;
 
 class GenomeViewTest {
@@ -185,6 +187,21 @@ class GenomeViewTest {
         for (double scale : new double[] {1.25, 1.5, 2}) {
             double scaled = count(draw(WIDTH, HEIGHT, scale), GenomeViewTest::isBlue);
             assertEquals(1, scaled / (normal * scale * scale), 0.15, "scale " + scale);
+        }
+    }
+
+    @Test
+    void anotherResolutionMeasuresTheLabelsAgain() {
+        double[] scales = {1, 1.25, 1.5, 2, 1};
+        for (int i = 0; i < scales.length; i++) {
+            var fresh = new GenomeViewTest();
+            for (GenomeView each : List.of(view, fresh.view)) {
+                each.showGenome(Networks.of(2, 1, 0));
+                each.setInputLabels(List.of("food left", "food right"));
+                each.setOutputLabels(List.of("move"));
+            }
+            assertArrayEquals(fresh.draw(WIDTH, HEIGHT, scales[i]), draw(WIDTH, HEIGHT, scales[i]),
+                    "scale " + scales[i]);
         }
     }
 

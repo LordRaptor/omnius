@@ -1,4 +1,4 @@
-package lu.unreal.omnius.viewer;
+package lu.unreal.omnius.viewer.internal;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -11,19 +11,20 @@ import java.util.ArrayList;
 import java.util.List;
 import lu.unreal.omnius.genome.BrainKind;
 import lu.unreal.omnius.genome.Genome;
-import lu.unreal.omnius.viewer.GenomeLayout.Line;
-import lu.unreal.omnius.viewer.GenomeLayout.Placement;
+import lu.unreal.omnius.viewer.Networks;
+import lu.unreal.omnius.viewer.internal.GenomeLayout.Line;
+import lu.unreal.omnius.viewer.internal.GenomeLayout.Placement;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
-class GenomeLayoutTest {
+public class GenomeLayoutTest {
     private static Placement place(Genome genome) {
         return GenomeLayout.of(genome).place(60, 40, 740, 560);
     }
 
     /** {@return points along a line, about one per pixel} */
-    static List<double[]> points(Line line) {
+    public static List<double[]> points(Line line) {
         var points = new ArrayList<double[]>();
         for (PathIterator i = line.path().getPathIterator(null, 0.1); !i.isDone(); i.next()) {
             double[] point = new double[6];

@@ -154,6 +154,8 @@ dependencies {
 }
 ```
 
+If your program uses JavaFX, take `omnius-viewer-javafx` instead of `omnius-viewer`; see [Viewer](#viewer).
+
 Your project also needs `repositories { mavenCentral() }`, because Gson comes from there.
 
 **From GitHub Packages**, with Gradle. This also works in the CI of other private repositories. You need a personal access token
@@ -187,7 +189,8 @@ Replace `VERSION` with a release after 1.0.0, which is not in GitHub Packages. O
     PACKAGES_TOKEN: ${{ secrets.PACKAGES_TOKEN }}
 ```
 
-**As jars** from the releases on GitHub: `omnius-core`, and `omnius-viewer` if you want it. Then you must also add
+**As jars** from the releases on GitHub: `omnius-core`, and `omnius-viewer` if you want it. For JavaFX you need
+`omnius-viewer-javafx` as well as the other two. Then you must also add
 [Gson](https://github.com/google/gson) 2.15.0 yourself. Without it, saving and loading fail.
 
 ## With or without memory
@@ -344,6 +347,64 @@ Call `showBrain` from the thread that ticks the brain. To show a network that is
 
 Point at a node with the mouse to see its exact value.
 
+### JavaFX
+
+`omnius-viewer-javafx` has a `GenomeView` for programs that use JavaFX. It draws the same picture, resizes with the layout around it,
+and has the same methods. You can call them from any thread, so a simulation can show a brain after every tick:
+
+```java
+// CreatureApp.java
+import java.util.List;
+import javafx.application.Application;
+import javafx.scene.Scene;
+import javafx.scene.layout.BorderPane;
+import javafx.scene.paint.Color;
+import javafx.stage.Stage;
+import lu.unreal.omnius.brain.Brain;
+import lu.unreal.omnius.genome.BrainKind;
+import lu.unreal.omnius.neat.Neat;
+import lu.unreal.omnius.neat.Settings;
+import lu.unreal.omnius.viewer.javafx.GenomeView;
+
+public class CreatureApp extends Application {
+    @Override
+    public void start(Stage stage) {
+        GenomeView view = new GenomeView();
+        view.setInputLabels(List.of("food left", "food right"));
+        view.setOutputLabels(List.of("move"));
+        view.setBackgroundColor(Color.web("#202428")); // optional, as are the foreground colour and the font
+        view.setForegroundColor(Color.web("#E8EAED"));
+        stage.setScene(new Scene(new BorderPane(view)));
+        stage.show();
+        Thread.ofPlatform().daemon().start(() -> simulate(view));
+    }
+
+    private static void simulate(GenomeView view) {
+        Neat neat = Neat.create(Settings.builder(2, 1, BrainKind.withMemory()).build(), 1);
+        Brain brain = Brain.of(neat.newGenome());
+        while (true) {
+            brain.tick(Math.random(), Math.random());
+            view.showBrain(brain); // from the thread that ticks the brain; frames in between are skipped
+        }
+    }
+}
+```
+
+The module doesn't bring JavaFX with it, so your program chooses the version, from 25 on. It needs `javafx-graphics`, which every
+JavaFX program has. With the [JavaFX plugin](https://github.com/openjfx/javafx-gradle-plugin) for Gradle:
+
+```groovy
+plugins {
+    id 'application'
+    id 'org.openjfx.javafxplugin' version '0.1.0'
+}
+
+javafx {
+    version = '26'
+    modules = ['javafx.graphics'] // or others that need it, such as javafx.controls
+}
+```
+
 ## Examples
 
 The programs are in [`omnius-examples`](omnius-examples/src/main/java/lu/unreal/omnius/examples).
@@ -376,19 +437,20 @@ You need JDK 25. The wrapper downloads Gradle. The commands work as written in P
 | `./gradlew assemble` | Makes the jars, in the `build/libs` folder of each module |
 | `./gradlew :omnius-core:jmh` | Measures how long 10,000 brains take, in about a minute and a half |
 
-There are three modules:
+There are four modules:
 
 - `omnius-core`: the library. Its only dependency is Gson.
-- `omnius-viewer`: shows networks; depends on core.
-- `omnius-examples`: programs that use the two. Not part of a release.
+- `omnius-viewer`: shows networks with Swing; depends on core.
+- `omnius-viewer-javafx`: shows networks with JavaFX; depends on the other viewer, which has the code that both share.
+- `omnius-examples`: programs that use the library and the Swing viewer. Not part of a release.
 
 The [design](docs/superpowers/specs/2026-12-24-omnius-redesign-design.md) explains why things are the way they are.
 
 ## Releases
 
 Every change on `master` that passes all checks can become a release: [semantic-release](https://semantic-release.gitbook.io) reads
-the commit messages since the last one, chooses the version, writes the notes, attaches the jars of core and viewer,
-and publishes both to GitHub Packages.
+the commit messages since the last one, chooses the version, writes the notes, attaches the jars of core and the viewers,
+and publishes them to GitHub Packages.
 
 | Commit message | New version |
 |---|---|

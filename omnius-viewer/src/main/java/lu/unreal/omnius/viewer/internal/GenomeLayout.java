@@ -1,4 +1,4 @@
-package lu.unreal.omnius.viewer;
+package lu.unreal.omnius.viewer.internal;
 
 import java.awt.geom.Path2D;
 import java.util.ArrayDeque;
@@ -17,7 +17,7 @@ import lu.unreal.omnius.genome.Genome;
  * between, each to the right of the nodes that feed it. Connections that can't go to the right are the ones that
  * close a loop. Nodes are identified by their position in {@code genome.nodes()}.
  */
-final class GenomeLayout {
+public final class GenomeLayout {
     private static final int SWEEPS = 24;
     /** Limits the search for fewer crossings, so that large networks don't hold up the user interface. */
     private static final long SEARCH_LIMIT = 20_000_000;
@@ -32,7 +32,7 @@ final class GenomeLayout {
      * @param loop whether it leads back or sideways instead of to the right
      * @param path the line
      */
-    record Line(ConnectionGene connection, boolean loop, Path2D path) { }
+    public record Line(ConnectionGene connection, boolean loop, Path2D path) { }
 
     /**
      * The layout in a given area.
@@ -44,7 +44,7 @@ final class GenomeLayout {
      * @param lines the connections, in the order to draw them: disabled ones first, then from weak to strong, and those
      *        that close a loop last
      */
-    record Placement(double radius, double rowGap, double[] x, double[] y, List<Line> lines) { }
+    public record Placement(double radius, double rowGap, double[] x, double[] y, List<Line> lines) { }
 
     private final int inputs;
     private final int outputs;
