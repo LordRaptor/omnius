@@ -48,7 +48,7 @@ class SpeciationSavingTest {
             var loadedNeat = Neat.fromJson(neat.toJson());
             var loadedBrains = new ArrayList<Brain>();
             for (Brain brain : brains) {
-                loadedBrains.add(Brain.of(Genome.fromJson(brain.genome().toJson()), brain.stateToJson()));
+                loadedBrains.add(Brain.fromJson(Genome.fromJson(brain.genome().toJson()), brain.stateToJson()));
             }
             return new World(loadedNeat, Speciation.fromJson(loadedNeat, speciation.toJson()), loadedBrains);
         }

@@ -32,7 +32,7 @@ class BrainSavingTest {
     private static void assertRejected(String json, String messagePart) {
         // One input, the bias and one output.
         var genome = Neat.create(Settings.builder(1, 1, BrainKind.withMemory()).build(), 1).newGenome();
-        var failure = assertThrows(SaveFormatException.class, () -> Brain.of(genome, json), json);
+        var failure = assertThrows(SaveFormatException.class, () -> Brain.fromJson(genome, json), json);
         assertTrue(failure.getMessage().contains("omnius-brain"), failure.getMessage());
         assertTrue(failure.getMessage().contains(messagePart), failure.getMessage());
     }
@@ -43,7 +43,7 @@ class BrainSavingTest {
         for (int i = 0; i < 10; i++) {
             brain.tick(i, -0.3 * i);
         }
-        var loaded = Brain.of(REMEMBERING, brain.stateToJson());
+        var loaded = Brain.fromJson(REMEMBERING, brain.stateToJson());
         assertArrayEquals(brain.nodeValues(), loaded.nodeValues());
         for (int i = 0; i < 10; i++) {
             assertArrayEquals(brain.tick(1, i), loaded.tick(1, i));
@@ -56,7 +56,7 @@ class BrainSavingTest {
         var genome = genome(BrainKind.withoutMemory());
         var brain = Brain.of(genome);
         brain.tick(1e9, -0.0);
-        var loaded = Brain.of(genome, brain.stateToJson());
+        var loaded = Brain.fromJson(genome, brain.stateToJson());
         assertArrayEquals(brain.nodeValues(), loaded.nodeValues());
         assertArrayEquals(brain.tick(0.5, 2), loaded.tick(0.5, 2));
     }
@@ -65,7 +65,8 @@ class BrainSavingTest {
     void writesTheDocumentedFormat() {
         var genome = Neat.create(Settings.builder(1, 1, BrainKind.withMemory()).build(), 1).newGenome();
         assertEquals(state("[0.0,1.0,0.0]"), Brain.of(genome).stateToJson());
-        assertArrayEquals(new double[] {-1e6, 1, 0.25}, Brain.of(genome, state("[-1000000,1,0.25]")).nodeValues());
+        assertArrayEquals(new double[] {-1e6, 1, 0.25},
+                Brain.fromJson(genome, state("[-1000000,1,0.25]")).nodeValues());
     }
 
     @Test
@@ -77,7 +78,7 @@ class BrainSavingTest {
         assertRejected(state("[-1e7,1,0]"), "nodeValues[0]");
         assertRejected(state("[1e999,1,0]"), "nodeValues[0]");
         assertRejected(state("[0,1,null]"), "nodeValues[2]");
-        assertThrows(IllegalArgumentException.class, () -> Brain.of(null, state("[0,1,0]")));
-        assertThrows(IllegalArgumentException.class, () -> Brain.of(REMEMBERING, null));
+        assertThrows(IllegalArgumentException.class, () -> Brain.fromJson(null, state("[0,1,0]")));
+        assertThrows(IllegalArgumentException.class, () -> Brain.fromJson(REMEMBERING, null));
     }
 }

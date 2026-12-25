@@ -171,6 +171,46 @@ class MutationTest {
     }
 
     @Test
+    void splitsAndBreedsWithNodeIdsAbove127() {
+        var neat = Neat.create(still(3, 2, FORWARD)
+                .addNodeProbability(1)
+                .hiddenActivations(List.of(Activation.RELU))
+                .build(), 3);
+        // Positive weights only, so that no node ever sends a negative value into a new node.
+        var start = neat.newGenome();
+        Genome genome = Genome.of(start.brainKind(), start.nodes(), start.connections().stream()
+                .map(c -> new ConnectionGene(c.innovation(), c.source(), c.target(), Math.abs(c.weight()), true))
+                .toList());
+        double[] inputs = {0.1, 0.2, 0.3};
+        double[] expected = Brain.of(genome).tick(inputs);
+        for (int i = 0; i < 200; i++) {
+            genome = neat.mutate(genome);
+        }
+
+        assertTrue(genome.nodes().getLast().id() > 200);
+        assertArrayEquals(expected, Brain.of(genome).tick(inputs), 1e-12);
+        assertEquals(genome.nodes(), neat.crossover(genome, genome, Dominance.NEITHER).nodes());
+        assertEquals(0, neat.distance(genome, genome));
+    }
+
+    @Test
+    void neverGivesDifferentSplitsTheSameNode() {
+        var neat = Neat.create(busy(FORWARD).build(), 7);
+        var origins = new HashMap<Integer, SplitOrigin>();
+        for (int i = 0; i < 10; i++) {
+            for (Genome genome : lineage(neat, 100)) {
+                for (NodeGene node : hidden(genome)) {
+                    var earlier = origins.put(node.id(), node.origin());
+                    assertTrue(earlier == null || earlier.equals(node.origin()),
+                            () -> "node " + node.id() + " comes from " + earlier + " and " + node.origin());
+                }
+            }
+        }
+        assertEquals(origins.size(), new HashSet<>(origins.values()).size());
+        assertTrue(origins.keySet().stream().anyMatch(id -> id > 127));
+    }
+
+    @Test
     void neverReusesAnOutputId() {
         var neat = Neat.create(still(2, 3, FORWARD)
                 .initialConnections(InitialConnections.NONE)

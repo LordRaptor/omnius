@@ -29,7 +29,7 @@ class DamagedFilesTest {
             case "neat" -> Neat::fromJson;
             case "brain" -> {
                 var genome = Genome.fromJson(SavedFiles.read("genome"));
-                yield json -> Brain.of(genome, json);
+                yield json -> Brain.fromJson(genome, json);
             }
             case "speciation" -> {
                 var neat = Neat.fromJson(SavedFiles.read("neat"));

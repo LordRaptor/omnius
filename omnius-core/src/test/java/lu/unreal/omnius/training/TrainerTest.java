@@ -1,5 +1,6 @@
 package lu.unreal.omnius.training;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -28,6 +29,7 @@ import lu.unreal.omnius.neat.Neat;
 import lu.unreal.omnius.neat.SeededRandom;
 import lu.unreal.omnius.neat.Settings;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.function.Executable;
 
 class TrainerTest {
     /** Changes a lot, so that runs that differ anywhere soon differ everywhere. */
@@ -56,7 +58,7 @@ class TrainerTest {
 
     /** Four species of one genome each, whose children are exact copies. */
     private static Trainer cloning(int speciesLimit, int populationLimit) {
-        return trainer(CLONING, size(4).mutationOnlyShare(1).speciesStagnationLimit(speciesLimit)
+        return trainer(CLONING, size(4).mutationOnlyProbability(1).speciesStagnationLimit(speciesLimit)
                 .populationStagnationLimit(populationLimit));
     }
 
@@ -294,7 +296,7 @@ class TrainerTest {
 
     @Test
     void equalRemaindersGoToTheLowestIdDespiteRoundingErrors() {
-        Trainer trainer = trainer(CLONING, size(12).mutationOnlyShare(1));
+        Trainer trainer = trainer(CLONING, size(12).mutationOnlyProbability(1));
         // Exactly 4.5 and 7.5 places, but 3.0 / 8 * 12 and the like may come out a little lower or higher.
         assertEquals(List.of(0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1),
                 parents(trainer, 3, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0));
@@ -328,7 +330,8 @@ class TrainerTest {
     void someChildrenHaveOnlyOneParent() {
         for (double share : new double[] {0, 0.25, 1}) {
             var parents = new AtomicInteger();
-            Trainer trainer = trainer(ONE_SPECIES, size(2000).eliteMinimumSpeciesSize(2001).mutationOnlyShare(share)
+            Trainer trainer = trainer(ONE_SPECIES, size(2000).eliteMinimumSpeciesSize(2001)
+                    .mutationOnlyProbability(share)
                     .selection((scores, random) -> {
                         parents.incrementAndGet();
                         return 0;
@@ -341,7 +344,7 @@ class TrainerTest {
     @Test
     void speciesMateWithEachOtherOnlyIfAllowed() {
         for (double probability : new double[] {0, 1}) {
-            Trainer trainer = trainer(CLONING, size(4).mutationOnlyShare(0).interspeciesProbability(probability));
+            Trainer trainer = trainer(CLONING, size(4).mutationOnlyProbability(0).interspeciesProbability(probability));
             assertEquals(List.of(0, 0, 0, 1), parents(trainer, 3, 1, 0, 0));
             List<Genome> before = trainer.genomes();
             // Both species get two places. A lone member can't choose a mate, so only the first can mix.
@@ -390,7 +393,7 @@ class TrainerTest {
         Settings byGenes = LIVELY.toBuilder().addNodeProbability(0.5).addConnectionProbability(0)
                 .weightCoefficient(0).compatibilityThreshold(0.5).build();
         var chosenFrom = new ArrayList<double[]>();
-        Trainer trainer = trainer(byGenes, size(40).mutationOnlyShare(0).interspeciesProbability(1)
+        Trainer trainer = trainer(byGenes, size(40).mutationOnlyProbability(0).interspeciesProbability(1)
                 .eliteMinimumSpeciesSize(41).selection((scores, random) -> {
                     chosenFrom.add(scores.clone());
                     return 0;
@@ -422,7 +425,7 @@ class TrainerTest {
     private static Trainer crossing(long seed, boolean betterFirst) {
         Settings growing = ONE_SPECIES.toBuilder().addNodeProbability(1).addConnectionProbability(0).build();
         var calls = new AtomicInteger();
-        Trainer trainer = Trainer.create(Neat.create(growing, seed), size(2).mutationOnlyShare(0)
+        Trainer trainer = Trainer.create(Neat.create(growing, seed), size(2).mutationOnlyProbability(0)
                 .selection((scores, random) -> calls.getAndIncrement() % 2 == 0 == betterFirst ? 0 : 1)
                 .build());
         trainer.evolveTogether(scores(1, 1));
@@ -495,7 +498,7 @@ class TrainerTest {
                 .enableConnectionProbability(0)
                 .compatibilityThreshold(1e-9)
                 .build();
-        Trainer trainer = trainer(splitting, size(4).mutationOnlyShare(1).populationStagnationLimit(2));
+        Trainer trainer = trainer(splitting, size(4).mutationOnlyProbability(1).populationStagnationLimit(2));
         for (int expected : new int[] {4, 4, 2, 2, 1}) {
             GenerationReport report = trainer.evolveTogether(scores(1, 1, 1, 1));
             assertEquals(4, report.species().size());
@@ -523,6 +526,53 @@ class TrainerTest {
             Trainer trainer = trainer(ONE_SPECIES, size(4).selection((scores, random) -> position));
             assertRejected(String.valueOf(position), () -> trainer.evolveTogether(scores(1, 2, 3, 4)));
         }
+    }
+
+    /** Both ways of scoring must fail before they call the scorer or draw from the random generator. */
+    private static void assertFailsBeforeScoring(Trainer trainer, String named) {
+        var calls = new AtomicInteger();
+        List<Genome> genomes = trainer.genomes();
+        int generation = trainer.generation();
+        long[] randomState = trainer.neat().random().state();
+        for (Executable evolve : List.<Executable>of(
+                () -> trainer.evolve((genome, random) -> calls.incrementAndGet()),
+                () -> trainer.evolveTogether((all, random) -> {
+                    calls.incrementAndGet();
+                    return new double[all.size()];
+                }))) {
+            var failure = assertThrows(IllegalStateException.class, evolve);
+            assertTrue(failure.getMessage().contains("forgetExcept"), failure.getMessage());
+            assertTrue(failure.getMessage().contains(named), failure.getMessage());
+        }
+        assertEquals(0, calls.get());
+        assertSame(genomes, trainer.genomes());
+        assertEquals(generation, trainer.generation());
+        assertArrayEquals(randomState, trainer.neat().random().state());
+    }
+
+    @Test
+    void doesNotScoreAGenerationWhoseGenomesTheNeatForgot() {
+        Trainer trainer = trainer(LIVELY, size(10));
+        trainer.neat().forgetExcept(List.of());
+        assertFailsBeforeScoring(trainer, "genomes[0]");
+    }
+
+    @Test
+    void doesNotScoreAGenerationAfterTheNeatForgotARepresentative() {
+        // Every genome is a species of its own, and every child splits one of eleven connections.
+        Settings splitting = Settings.builder(10, 1, BrainKind.withoutMemory())
+                .mutateWeightsProbability(0)
+                .addNodeProbability(1)
+                .addConnectionProbability(0)
+                .enableConnectionProbability(0)
+                .compatibilityThreshold(1e-9)
+                .build();
+        Trainer trainer = trainer(splitting, size(4).mutationOnlyProbability(1));
+        trainer.evolveTogether(scores(1, 1, 1, 1));
+        // The last genome represents its species, but has no children.
+        trainer.evolveTogether(scores(1, 1, 1, 0));
+        trainer.neat().forgetExcept(trainer.genomes());
+        assertFailsBeforeScoring(trainer, "representative of species");
     }
 
     @Test

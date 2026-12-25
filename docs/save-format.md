@@ -7,15 +7,18 @@ documents they write, for people who want to read, check or convert them. To jus
 |---|---|---|
 | Genome | `genome.toJson()` | `Genome.fromJson(json)` |
 | Neat | `neat.toJson()` | `Neat.fromJson(json)` |
-| State of a brain | `brain.stateToJson()` | `Brain.of(genome, json)` |
+| State of a brain | `brain.stateToJson()` | `Brain.fromJson(genome, json)` |
 | Speciation | `speciation.toJson()` | `Speciation.fromJson(neat, json)` |
 | Trainer | `trainer.toJson()` | `Trainer.fromJson(json)`, or `Trainer.fromJson(json, selection)` |
 
-**A trainer** is one document with everything in it, its `Neat` included. Save it between two generations.
+**A trainer** is one document with everything in it, its `Neat` included. Save it between two generations. If your simulation
+shares that `Neat`, for example to create genomes of its own, don't save and load it a second time: after loading the trainer, use
+`trainer.neat()`. A second copy would draw its own random numbers and number new changes on its own, so that its genomes and the
+trainer's would no longer match.
 
 **A simulation** has its own save file and puts the documents into it. Save all of these at the same moment:
 
-- the `Neat`
+- the `Neat`, unless it is part of a trainer's document that you save
 - for each creature, its genome and the state of its brain
 - the `Speciation`, if there is one
 - the state of every random generator of your own. If you draw from `neat.random()`, the `Neat` document covers it. For a
@@ -44,11 +47,13 @@ ever has to end for an old format version, it is a breaking change, with a new m
 
 A change to one format raises only the version of that one, even if others contain it. Two kinds of change don't raise it:
 
-- A new optional field. Older versions of the library ignore it.
+- A new optional field, but only if ignoring it can't change how the loaded object behaves, because older versions of the library
+  ignore it. A version that reads a document without the field behaves as before the field existed.
 - A new name, such as another activation or type of selection. Older versions of the library reject documents that use it, with a
   message that says which name they don't know.
 
-Any other change does.
+Any other change does. So a new field that changes behaviour, such as the probability of a new kind of mutation, raises the version:
+an older version would otherwise load the document, ignore the field and evolve differently without a word.
 
 ## Genome: `omnius-genome`
 

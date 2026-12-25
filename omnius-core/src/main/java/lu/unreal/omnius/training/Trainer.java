@@ -126,6 +126,7 @@ public final class Trainer {
             var trainer = new Trainer(neat, settings, speciation, saved.documents("genomes", Genome::fromJson));
             trainer.readProgress(saved);
             trainer.checkGenomes();
+            trainer.checkBest();
             return trainer;
         });
     }
@@ -189,11 +190,10 @@ public final class Trainer {
      */
     public String toJson() {
         checkBetweenGenerations();
-        try {
-            checkGenomes();
-        } catch (IllegalArgumentException e) {
-            throw new IllegalStateException(e.getMessage(), e);
-        }
+        requireKnownNumbers(() -> {
+            checkNextGeneration();
+            checkBest();
+        });
         return SaveWriter.document(FORMAT, FORMAT_VERSION, out -> {
             out.document("neat", neat.toJson());
             out.object("settings", settings::write);
@@ -220,11 +220,34 @@ public final class Trainer {
         }
     }
 
-    /** Has the Neat check the genomes that this trainer holds itself. */
+    /**
+     * Turns the rejection of a genome that this trainer holds into an {@link IllegalStateException}, as only
+     * {@link Neat#forgetExcept} can cause it.
+     */
+    private static void requireKnownNumbers(Runnable check) {
+        try {
+            check.run();
+        } catch (IllegalArgumentException e) {
+            throw new IllegalStateException("the Neat of this trainer has forgotten numbers that the trainer still "
+                    + "needs, so forgetExcept must not be called on it: " + e.getMessage(), e);
+        }
+    }
+
+    /** Has the Neat check what breeding the next generation needs: the genomes and the species representatives. */
+    private void checkNextGeneration() {
+        checkGenomes();
+        for (Species living : speciation.species()) {
+            check(living.representative(), "representative of species " + living.id());
+        }
+    }
+
     private void checkGenomes() {
         for (int i = 0; i < genomes.size(); i++) {
             check(genomes.get(i), "genomes[" + i + "]");
         }
+    }
+
+    private void checkBest() {
         if (best != null) {
             check(best, "best");
         }
@@ -253,11 +276,14 @@ public final class Trainer {
      * @return what happened in the generation that was scored
      * @throws IllegalArgumentException if the scorer is {@code null}, a score is not finite, or the selection
      *         returns an invalid position
-     * @throws IllegalStateException if the selection failed in an earlier call
+     * @throws IllegalStateException if the selection failed in an earlier call, or the {@link Neat} has forgotten
+     *         numbers of the genomes or species representatives because {@link Neat#forgetExcept} was called on it;
+     *         the scorer is not called then
      */
     public GenerationReport evolve(Scorer scorer) {
         checkScorer(scorer);
         checkBetweenGenerations();
+        requireKnownNumbers(this::checkNextGeneration);
         return advance(scoreEach(scorer));
     }
 
@@ -274,11 +300,14 @@ public final class Trainer {
      * @return what happened in the generation that was scored
      * @throws IllegalArgumentException if the scorer is {@code null}, does not return one score per genome, a
      *         score is not finite, or the selection returns an invalid position
-     * @throws IllegalStateException if the selection failed in an earlier call
+     * @throws IllegalStateException if the selection failed in an earlier call, or the {@link Neat} has forgotten
+     *         numbers of the genomes or species representatives because {@link Neat#forgetExcept} was called on it;
+     *         the scorer is not called then
      */
     public GenerationReport evolveTogether(GroupScorer scorer) {
         checkScorer(scorer);
         checkBetweenGenerations();
+        requireKnownNumbers(this::checkNextGeneration);
         double[] scores = scorer.score(genomes, SeededRandom.derived(neat.seed(), generation));
         if (scores == null || scores.length != genomes.size()) {
             throw new IllegalArgumentException("the scorer must return " + genomes.size() + " scores: "
@@ -291,7 +320,8 @@ public final class Trainer {
      * The Neat that creates and breeds the genomes.
      *
      * <p>Don't call {@link Neat#forgetExcept} on it. The trainer still needs the numbers of the species
-     * representatives, which you can't list, and would fail in the next generation.
+     * representatives, which you can't list, so {@link #evolve} and {@link #evolveTogether} would throw an
+     * {@link IllegalStateException}.
      *
      * @return the Neat this trainer was created with
      */
@@ -519,7 +549,7 @@ public final class Trainer {
         SeededRandom random = neat.random();
         Group group = groups.get(home);
         int first = select(group);
-        if (group.members.size() == 1 || random.nextDouble() < settings.mutationOnlyShare()) {
+        if (group.members.size() == 1 || random.nextDouble() < settings.mutationOnlyProbability()) {
             return neat.mutate(group.members.get(first));
         }
         Group other = group;

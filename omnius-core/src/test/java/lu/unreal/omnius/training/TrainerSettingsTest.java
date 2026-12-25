@@ -18,7 +18,7 @@ class TrainerSettingsTest {
         assertEquals(Selections.topShare(0.2), settings.selection());
         assertTrue(settings.parallel());
         assertEquals(6, settings.eliteMinimumSpeciesSize());
-        assertEquals(0.25, settings.mutationOnlyShare());
+        assertEquals(0.25, settings.mutationOnlyProbability());
         assertEquals(0.001, settings.interspeciesProbability());
         assertEquals(15, settings.speciesStagnationLimit());
         assertEquals(20, settings.populationStagnationLimit());
@@ -33,7 +33,7 @@ class TrainerSettingsTest {
                 .selection(selection)
                 .parallel(false)
                 .eliteMinimumSpeciesSize(1)
-                .mutationOnlyShare(1)
+                .mutationOnlyProbability(1)
                 .interspeciesProbability(0)
                 .speciesStagnationLimit(0)
                 .populationStagnationLimit(7)
@@ -43,7 +43,7 @@ class TrainerSettingsTest {
         assertSame(selection, settings.selection());
         assertFalse(settings.parallel());
         assertEquals(1, settings.eliteMinimumSpeciesSize());
-        assertEquals(1, settings.mutationOnlyShare());
+        assertEquals(1, settings.mutationOnlyProbability());
         assertEquals(0, settings.interspeciesProbability());
         assertEquals(0, settings.speciesStagnationLimit());
         assertEquals(7, settings.populationStagnationLimit());
@@ -55,8 +55,8 @@ class TrainerSettingsTest {
         assertRejected("populationSize", "0", builder -> builder.populationSize(0));
         assertRejected("selection", "null", builder -> builder.selection(null));
         assertRejected("eliteMinimumSpeciesSize", "0", builder -> builder.eliteMinimumSpeciesSize(0));
-        assertRejected("mutationOnlyShare", "1.5", builder -> builder.mutationOnlyShare(1.5));
-        assertRejected("mutationOnlyShare", "NaN", builder -> builder.mutationOnlyShare(Double.NaN));
+        assertRejected("mutationOnlyProbability", "1.5", builder -> builder.mutationOnlyProbability(1.5));
+        assertRejected("mutationOnlyProbability", "NaN", builder -> builder.mutationOnlyProbability(Double.NaN));
         assertRejected("interspeciesProbability", "-0.1", builder -> builder.interspeciesProbability(-0.1));
         assertRejected("speciesStagnationLimit", "-1", builder -> builder.speciesStagnationLimit(-1));
         assertRejected("populationStagnationLimit", "-2", builder -> builder.populationStagnationLimit(-2));

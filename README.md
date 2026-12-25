@@ -215,8 +215,9 @@ neat.forgetExcept(keep);
 
 ## Training
 
-- `evolve` calls your code once for each genome, several at the same time on different threads. So it must not change anything
-  shared. If your game needs chance, use the `random` that it is given.
+- `evolve` calls your code once for each genome, by default several at the same time on different threads. So it must not change
+  anything shared. `parallel(false)` in the `TrainerSettings` turns this off. If your game needs chance, use the `random` that it
+  is given.
 - `evolveTogether` gives you the whole generation at once, for games in which the players share a world.
 - `Selections` has other ways to choose parents, and you can write your own.
 - Don't call `forgetExcept` on the `Neat` of a trainer.
@@ -262,7 +263,7 @@ List<Brain> loadedBrains = new ArrayList<>();
 for (JsonElement element : saved.getAsJsonArray("creatures")) {
     JsonObject creature = element.getAsJsonObject();
     Genome genome = Genome.fromJson(creature.get("genome").toString());
-    loadedBrains.add(Brain.of(genome, creature.get("brain").toString()));
+    loadedBrains.add(Brain.fromJson(genome, creature.get("brain").toString()));
 }
 ```
 

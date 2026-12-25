@@ -74,11 +74,11 @@ Genome first = neat.newGenome();
 Genome child = neat.breed(mother, father);   // crossover, then mutation
 Genome clone = neat.mutate(parent);          // splitting, no mate
 boolean canMate = neat.compatible(a, b);
-Brain brain = child.newBrain();
+Brain brain = Brain.of(child);
 brain.tick(senses, actions);
 
 // Training
-Trainer trainer = neat.trainer(trainerSettings);
+Trainer trainer = Trainer.create(neat, trainerSettings);
 GenerationReport report = trainer.evolve((genome, random) -> play(genome, random));
 Genome best = trainer.best();
 ```
