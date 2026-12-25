@@ -2,12 +2,17 @@ package lu.unreal.omnius.neat;
 
 import static lu.unreal.omnius.neat.Genomes.genes;
 import static lu.unreal.omnius.neat.Genomes.only;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.stream.IntStream;
 import lu.unreal.omnius.genome.BrainKind;
 import lu.unreal.omnius.genome.Genome;
@@ -94,6 +99,39 @@ class DistanceTest {
                 assertEquals(neat.distance(a, b), neat.distance(b, a));
             }
         }
+    }
+
+    @Test
+    void manyThreadsCanCompareAtTheSameTime() throws Exception {
+        var neat = Neat.create(settings(5).addNodeProbability(0.5).addConnectionProbability(0.5).build(), 3);
+        var genomes = new ArrayList<Genome>();
+        Genome genome = neat.newGenome();
+        for (int i = 0; i < 150; i++) {
+            genome = neat.mutate(genome);
+            genomes.add(genome);
+        }
+        double[] expected = distances(neat, genomes);
+        String state = neat.toJson();
+        int threads = 8;
+        var start = new CyclicBarrier(threads);
+        try (var pool = Executors.newFixedThreadPool(threads)) {
+            var results = new ArrayList<Future<double[]>>();
+            for (int i = 0; i < threads; i++) {
+                results.add(pool.submit(() -> {
+                    start.await();
+                    return distances(neat, genomes);
+                }));
+            }
+            for (var result : results) {
+                assertArrayEquals(expected, result.get());
+            }
+        }
+        assertEquals(state, neat.toJson());
+    }
+
+    /** The distances of all pairs. */
+    private static double[] distances(Neat neat, List<Genome> genomes) {
+        return genomes.stream().flatMapToDouble(a -> genomes.stream().mapToDouble(b -> neat.distance(a, b))).toArray();
     }
 
     @Test

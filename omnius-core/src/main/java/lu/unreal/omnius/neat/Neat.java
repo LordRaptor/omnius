@@ -29,7 +29,10 @@ import lu.unreal.omnius.save.SaveFormatException;
  * <p>New weights are spread evenly between -2 and 2, or within the
  * {@linkplain Settings#weightLimit() weight limit} if that is smaller.
  *
- * <p>Not thread-safe: only one thread may use an instance at a time.
+ * <p>Only one thread may use an instance at a time, with one exception: any number of threads may call
+ * {@link #distance}, {@link #compatible}, {@link #settings} and {@link #seed} at the same time, as these change
+ * nothing. No other method may run meanwhile, and the threads must see what earlier calls changed, as they do if they
+ * are started, or given their work through an executor, after those calls.
  */
 public final class Neat {
     private static final String FORMAT = "omnius-neat";
