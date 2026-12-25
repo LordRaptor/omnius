@@ -43,11 +43,12 @@ public final class GenomePainter {
      *
      * @param width the width of the view
      * @param height the height of the view
+     * @param scale the size of a unit in pixels, if the width of texts depends on it, or else always the same number
      * @param font the font of the view, which is only compared with the one before
      * @param background the colour behind the network
      * @param foreground the colour of texts and the edges of nodes
      */
-    public record Style(double width, double height, Object font, int background, int foreground) { }
+    public record Style(double width, double height, double scale, Object font, int background, int foreground) { }
 
     /** What the drawing of the connections and labels depends on. */
     private record Scene(Genome genome, List<String> inputLabels, List<String> outputLabels, boolean showDisabled,

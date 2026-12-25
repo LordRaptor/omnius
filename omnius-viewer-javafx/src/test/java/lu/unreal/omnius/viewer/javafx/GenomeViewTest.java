@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.lang.management.ManagementFactory;
 import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
@@ -304,6 +305,55 @@ class GenomeViewTest {
         } finally {
             FxThread.run(stage::hide);
         }
+    }
+
+    @Test
+    void aFastSimulationLeavesTheJavaFxThreadFree() throws InterruptedException {
+        Brain brain = Brain.of(Networks.single(1, true));
+        view.showBrain(brain);
+        Stage stage = FxThread.call(() -> {
+            var window = new Stage();
+            window.setScene(scene);
+            window.show();
+            return window;
+        });
+        var done = new AtomicBoolean();
+        Thread simulation = Thread.ofPlatform().start(() -> {
+            while (!done.get()) {
+                brain.tick(1);
+                view.showBrain(brain);
+            }
+        });
+        try {
+            FxThread.waitForFrames();
+            long id = FxThread.call(() -> Thread.currentThread().threadId());
+            var threads = ManagementFactory.getThreadMXBean();
+            long start = System.nanoTime();
+            long before = threads.getThreadCpuTime(id);
+            Thread.sleep(1500);
+            double busy = (double) (threads.getThreadCpuTime(id) - before) / (System.nanoTime() - start);
+            assertTrue(busy < 0.3, "busy for " + busy + " of the time");
+        } finally {
+            done.set(true);
+            simulation.join();
+            FxThread.run(stage::hide);
+        }
+    }
+
+    @Test
+    void updatesWhileOutsideOfAWindowAreShownLater() {
+        Brain brain = Brain.of(Networks.single(1, true));
+        brain.tick(1);
+        view.showBrain(brain);
+        draw();
+        FxThread.run(() -> parent.getChildren().clear());
+        for (int i = 0; i < 10; i++) {
+            brain.tick(-1);
+            view.showBrain(brain);
+            FxThread.run(() -> scene.snapshot(null));
+        }
+        FxThread.run(() -> parent.getChildren().add(view));
+        assertTrue(isOrange(nodeColour(0)));
     }
 
     private static long usedMemory() {

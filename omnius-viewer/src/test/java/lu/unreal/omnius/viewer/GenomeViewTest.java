@@ -191,6 +191,21 @@ class GenomeViewTest {
     }
 
     @Test
+    void anotherResolutionMeasuresTheLabelsAgain() {
+        double[] scales = {1, 1.25, 1.5, 2, 1};
+        for (int i = 0; i < scales.length; i++) {
+            var fresh = new GenomeViewTest();
+            for (GenomeView each : List.of(view, fresh.view)) {
+                each.showGenome(Networks.of(2, 1, 0));
+                each.setInputLabels(List.of("food left", "food right"));
+                each.setOutputLabels(List.of("move"));
+            }
+            assertArrayEquals(fresh.draw(WIDTH, HEIGHT, scales[i]), draw(WIDTH, HEIGHT, scales[i]),
+                    "scale " + scales[i]);
+        }
+    }
+
+    @Test
     void hugeViewsNeedLittleMemory() {
         view.showGenome(single(5, true));
         var threads = (com.sun.management.ThreadMXBean) ManagementFactory.getThreadMXBean();

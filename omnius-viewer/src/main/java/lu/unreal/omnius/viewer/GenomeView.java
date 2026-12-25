@@ -52,7 +52,6 @@ public final class GenomeView extends JComponent {
      * take too much memory: then this is {@code null}, and they are drawn every time.
      */
     private BufferedImage backdrop;
-    private double backdropScale;
 
     /** Creates a view that is empty until it is given a genome. */
     public GenomeView() {
@@ -206,12 +205,11 @@ public final class GenomeView extends JComponent {
     /** Updates the layout and the backdrop, each only if something it depends on has changed. */
     private void prepare(Content shown, Graphics2D g, GraphicsSurface surface) {
         double scale = Math.max(0.1, Math.sqrt(Math.abs(g.getTransform().getDeterminant())));
-        var style = new GenomePainter.Style(getWidth(), getHeight(), getFont(), getBackground().getRGB(),
-                getForeground().getRGB());
-        if (!painter.prepare(shown, style, surface) && scale == backdropScale) {
+        var style = new GenomePainter.Style(getWidth(), getHeight(), scale, getFont(),
+                getBackground().getRGB(), getForeground().getRGB());
+        if (!painter.prepare(shown, style, surface)) {
             return;
         }
-        backdropScale = scale;
         backdrop = null;
         double width = Math.ceil(getWidth() * scale);
         double height = Math.ceil(getHeight() * scale);

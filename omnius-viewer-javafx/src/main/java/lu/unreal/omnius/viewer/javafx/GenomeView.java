@@ -43,7 +43,10 @@ public final class GenomeView extends Region {
     private static final Color FOREGROUND = opaque(GenomePainter.FOREGROUND);
 
     private final ContentHolder content = new ContentHolder();
-    /** Whether the JavaFX thread has been told about a change, but hasn't noticed it yet. */
+    /**
+     * Whether the JavaFX thread has been told about a change that it hasn't drawn yet. Until then it needn't hear about
+     * others, or a fast simulation would keep it busy between the frames.
+     */
     private final AtomicBoolean notified = new AtomicBoolean();
     private final Picture picture = new Picture();
     private final ObjectProperty<Font> font = property("font", FONT);
@@ -226,10 +229,7 @@ public final class GenomeView extends Region {
             picture.requestLayout();
         } else if (notified.compareAndSet(false, true)) {
             try {
-                Platform.runLater(() -> {
-                    notified.set(false);
-                    picture.requestLayout();
-                });
+                Platform.runLater(picture::requestLayout);
             } catch (IllegalStateException e) {
                 // JavaFX hasn't started. The first frame will show the latest content anyway.
                 notified.set(false);
@@ -287,6 +287,8 @@ public final class GenomeView extends Region {
 
         @Override
         protected void layoutChildren() {
+            // Before looking at the content, so that no later change is missed.
+            notified.set(false);
             double width = getWidth();
             double height = getHeight();
             for (Canvas canvas : List.of(lower, upper)) {
@@ -304,7 +306,8 @@ public final class GenomeView extends Region {
                 empty = true;
                 return;
             }
-            var style = new GenomePainter.Style(width, height, chosenFont, argb(background), argb(foreground));
+            var style = new GenomePainter.Style(width, height, 1, chosenFont, argb(background),
+                    argb(foreground));
             var surface = new CanvasSurface(top, chosenFont);
             if (painter.prepare(shown, style, surface) || empty) {
                 fill(background);
