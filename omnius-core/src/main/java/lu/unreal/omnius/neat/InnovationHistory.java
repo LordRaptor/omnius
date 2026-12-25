@@ -13,6 +13,9 @@ import lu.unreal.omnius.internal.SavedObject;
 /**
  * Remembers the number of every structural change of one run, so that genomes which make the same change share it.
  * The two maps and the two counters are all of its state. A number is never given twice.
+ *
+ * <p>{@link #isConnection} and {@link #isNode} only read, so that several threads can compare genomes at the same time.
+ * The maps must therefore stay in insertion order: one in access order changes when it is read.
  */
 final class InnovationHistory {
     private record Ends(int source, int target) {

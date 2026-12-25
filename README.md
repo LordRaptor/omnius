@@ -208,7 +208,9 @@ With memory, a signal needs several ticks to pass through hidden nodes. If that 
 steps in every tick. Call `brain.reset()` before a new game, so that nothing is left of the last one.
 
 Different brains can tick on different threads, but only one thread at a time may use the same brain. A `Neat` and everything that
-uses it, such as a `Speciation`, also belong to one thread at a time. So brains can think in parallel, but breeding can't.
+uses it, such as a `Speciation`, also belong to one thread at a time. So brains can think in parallel, but breeding can't. The one
+exception is comparing: `neat.distance(a, b)` and `neat.compatible(a, b)` may run on many threads at once, as long as nothing else
+uses the `Neat` meanwhile.
 
 `tick(inputs, outputs)` with two arrays allocates no memory. 10,000 brains of about 20 nodes and 50 connections tick in about 6 ms on
 one core of an older desktop computer; see the [measurements](docs/benchmarks/brains.md).
