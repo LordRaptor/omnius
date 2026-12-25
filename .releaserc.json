@@ -13,8 +13,8 @@
         { "path": "omnius-viewer/build/libs/*.jar" },
         { "path": "omnius-viewer-javafx/build/libs/*.jar" }
       ],
-      "successComment": false,
-      "failComment": false,
+      "successCommentCondition": false,
+      "failCommentCondition": false,
       "releasedLabels": false
     }]
   ]
