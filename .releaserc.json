@@ -4,7 +4,8 @@
     "@semantic-release/commit-analyzer",
     "@semantic-release/release-notes-generator",
     ["@semantic-release/exec", {
-      "prepareCmd": "./gradlew assemble -PappVersion=${nextRelease.version}"
+      "prepareCmd": "./gradlew assemble -PappVersion=${nextRelease.version}",
+      "publishCmd": "./gradlew publish -PappVersion=${nextRelease.version}"
     }],
     ["@semantic-release/github", {
       "assets": [
