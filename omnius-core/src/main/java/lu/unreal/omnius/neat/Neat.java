@@ -1,0 +1,332 @@
+package lu.unreal.omnius.neat;
+
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashSet;
+import java.util.List;
+import lu.unreal.omnius.genome.Activation;
+import lu.unreal.omnius.genome.ConnectionGene;
+import lu.unreal.omnius.genome.Genome;
+import lu.unreal.omnius.genome.NodeGene;
+import lu.unreal.omnius.genome.NodeType;
+import lu.unreal.omnius.genome.SplitOrigin;
+import lu.unreal.omnius.internal.SaveWriter;
+import lu.unreal.omnius.internal.SavedObject;
+import lu.unreal.omnius.save.SaveFormatException;
+
+/**
+ * Creates the genomes of one run of NEAT. It numbers every new connection and hidden node, so that genomes which
+ * made the same structural change share the number. Use one instance for all genomes that are to be compared or
+ * bred with each other.
+ *
+ * <p>Any genome can run on its own, but mutating, breeding and comparing need genomes that match this instance:
+ * the same numbers of inputs and outputs and brain kind as the settings, and for every connection and hidden node
+ * the number that this instance gave that change. Other genomes are rejected, instead of silently mixing
+ * unrelated genes. No genome is ever changed; new ones are created.
+ *
+ * <p>The same settings, seed and calls always give the same genomes.
+ *
+ * <p>New weights are spread evenly between -2 and 2, or within the
+ * {@linkplain Settings#weightLimit() weight limit} if that is smaller.
+ *
+ * <p>Not thread-safe: only one thread may use an instance at a time.
+ */
+public final class Neat {
+    private static final String FORMAT = "omnius-neat";
+    private static final int FORMAT_VERSION = 1;
+
+    private final Settings settings;
+    private final long seed;
+    private final SeededRandom random;
+    private final InnovationHistory history;
+    private final Mutation mutation;
+    private final Crossover crossover;
+
+    private Neat(Settings settings, long seed, SeededRandom random, InnovationHistory history) {
+        this.settings = settings;
+        this.seed = seed;
+        this.random = random;
+        this.history = history;
+        mutation = new Mutation(settings, history, random);
+        crossover = new Crossover(settings, random);
+    }
+
+    /**
+     * Starts a new run.
+     *
+     * @param settings the shape of the genomes and how they mutate
+     * @param seed decides all random choices
+     * @return the new instance
+     * @throws IllegalArgumentException if the settings are {@code null}
+     */
+    public static Neat create(Settings settings, long seed) {
+        if (settings == null) {
+            throw new IllegalArgumentException("settings must not be null");
+        }
+        return new Neat(settings, seed, new SeededRandom(seed), new InnovationHistory(firstHiddenId(settings)));
+    }
+
+    private static int firstHiddenId(Settings settings) {
+        return settings.inputs() + 1 + settings.outputs();
+    }
+
+    /**
+     * Loads an instance that {@link #toJson} saved. It continues exactly where the saved one was.
+     *
+     * @param json the JSON text
+     * @return the instance
+     * @throws IllegalArgumentException if the text is {@code null}
+     * @throws SaveFormatException if the text is not a valid document of a Neat
+     */
+    public static Neat fromJson(String json) {
+        return SavedObject.read(json, FORMAT, FORMAT_VERSION, saved -> {
+            Settings settings = Settings.read(saved.object("settings"));
+            return new Neat(settings, saved.longText("seed"), SeededRandom.fromState(saved.longTexts("randomState")),
+                    InnovationHistory.read(saved.object("history"), settings.inputs(), firstHiddenId(settings)));
+        });
+    }
+
+    /**
+     * Saves the settings, the seed, the state of the random generator and the numbers given so far as a JSON object,
+     * which can be part of a larger JSON document. The genomes are not included, as they belong to whoever holds
+     * them: save them at the same moment with {@link Genome#toJson}.
+     *
+     * @return the JSON text, for {@link #fromJson}
+     */
+    public String toJson() {
+        return SaveWriter.document(FORMAT, FORMAT_VERSION, out -> {
+            out.object("settings", settings::write);
+            out.longText("seed", seed);
+            out.longTexts("randomState", random.state());
+            out.object("history", history::write);
+        });
+    }
+
+    /** {@return the settings of this run} */
+    public Settings settings() {
+        return settings;
+    }
+
+    /** {@return the seed this run started with} */
+    public long seed() {
+        return seed;
+    }
+
+    /**
+     * The generator this instance draws from. A simulation may use it for its own random choices, so that one seed
+     * and one saved state cover everything. Drawing from it changes which genomes follow.
+     *
+     * @return the generator
+     */
+    public SeededRandom random() {
+        return random;
+    }
+
+    /**
+     * Creates a genome without hidden nodes, with the initial connections of the settings.
+     *
+     * @return the genome
+     */
+    public Genome newGenome() {
+        int bias = settings.inputs();
+        int firstOutput = bias + 1;
+        int size = firstOutput + settings.outputs();
+        var nodes = new ArrayList<NodeGene>(size);
+        for (int id = 0; id < size; id++) {
+            NodeType type = id < bias ? NodeType.INPUT : id == bias ? NodeType.BIAS : NodeType.OUTPUT;
+            Activation activation = type == NodeType.OUTPUT ? settings.outputActivation() : Activation.IDENTITY;
+            nodes.add(new NodeGene(id, type, activation, null));
+        }
+        List<ConnectionGene> connections = new ArrayList<>();
+        if (settings.initialConnections() == InitialConnections.ALL) {
+            for (int source = 0; source <= bias; source++) {
+                for (int target = firstOutput; target < size; target++) {
+                    connections.add(new ConnectionGene(history.connection(source, target), source, target,
+                            mutation.newWeight(), true));
+                }
+            }
+        }
+        return Genome.of(settings.brainKind(), nodes, connections);
+    }
+
+    /**
+     * Creates a changed copy of a genome. Each kind of mutation happens with its probability in the settings,
+     * independently of the others, in this order:
+     *
+     * <ol>
+     * <li>Weights: every weight is replaced by a new one or nudged.
+     * <li>Removing a connection: any one. Hidden nodes that then lead to no other node go too, with the connections
+     * into them, until there are none; this makes no difference to the outputs.
+     * <li>Enabling a connection: one of the disabled ones.
+     * <li>Adding a connection: one of the missing ones that the brain kind allows.
+     * <li>Adding a node: an enabled connection is disabled, and two new ones lead over the new node, the first
+     * with weight 1 (or the weight limit, if smaller) and the second with the old weight.
+     * <li>Changing an activation: a hidden node gets one of the
+     * {@linkplain Settings#hiddenActivations() hidden activations}, possibly the one it has.
+     * </ol>
+     *
+     * <p>A mutation that finds nothing to work on does nothing.
+     *
+     * @param parent a genome that matches this instance's numbers; it does not change
+     * @return the new genome, which may equal the parent
+     * @throws IllegalArgumentException if the parent is {@code null}, has another number of inputs or outputs or
+     *         another brain kind than the settings, or has numbers that this instance did not give
+     * @throws IllegalStateException if a new connection or hidden node is needed and there are no numbers left
+     */
+    public Genome mutate(Genome parent) {
+        check(parent, "parent");
+        return mutation.mutate(parent);
+    }
+
+    /**
+     * Combines two genomes without mutating the result.
+     *
+     * <p>Connections match if they have the same number. A matching one comes from either parent at random, the
+     * others come from the {@code dominance} parent, or each with probability 0.5 if neither dominates. A
+     * connection that is disabled in either parent is disabled in the child with the
+     * {@linkplain Settings#keepDisabledProbability() keep disabled probability}. The child has the hidden nodes
+     * that its connections use. A node of both parents takes its activation from the dominant one, or from either.
+     * Without memory, a connection that would close a loop is left out; matching ones never are.
+     *
+     * @param first one parent, a genome that matches this instance's numbers
+     * @param second the other parent; may be the same
+     * @param dominance which parent passes on the genes that only one of them has
+     * @return the child
+     * @throws IllegalArgumentException if the dominance is {@code null}, or a parent would be rejected by
+     *         {@link #mutate}
+     */
+    public Genome crossover(Genome first, Genome second, Dominance dominance) {
+        check(first, "first");
+        check(second, "second");
+        if (dominance == null) {
+            throw new IllegalArgumentException("dominance must not be null");
+        }
+        return crossover.cross(first, second, dominance);
+    }
+
+    /**
+     * Creates a child of two genomes, of which neither dominates: {@link #crossover} followed by {@link #mutate}.
+     *
+     * @param first one parent, a genome that matches this instance's numbers
+     * @param second the other parent; may be the same
+     * @return the child
+     * @throws IllegalArgumentException if a parent would be rejected by {@link #mutate}
+     * @throws IllegalStateException if a new connection or hidden node is needed and there are no numbers left
+     */
+    public Genome breed(Genome first, Genome second) {
+        return breed(first, second, Dominance.NEITHER);
+    }
+
+    /**
+     * Creates a child of two genomes: {@link #crossover} followed by {@link #mutate}.
+     *
+     * @param first one parent, a genome that matches this instance's numbers
+     * @param second the other parent; may be the same
+     * @param dominance which parent passes on the genes that only one of them has
+     * @return the child
+     * @throws IllegalArgumentException if the dominance is {@code null}, or a parent would be rejected by
+     *         {@link #mutate}
+     * @throws IllegalStateException if a new connection or hidden node is needed and there are no numbers left
+     */
+    public Genome breed(Genome first, Genome second, Dominance dominance) {
+        return mutation.mutate(crossover(first, second, dominance));
+    }
+
+    /**
+     * Measures how different two genomes are, with the formula of the NEAT paper:
+     * {@code c1 * E / N + c2 * D / N + c3 * W}. The coefficients {@code c1}, {@code c2} and {@code c3} are the
+     * excess, disjoint and weight coefficient of the settings. Connections match if they have the same number.
+     * {@code E} counts the unmatched ones with a number above the highest of the other genome (all of them, if
+     * that has no connections), {@code D} counts the other unmatched ones, and {@code W} is the average weight
+     * difference of the matching ones, disabled ones included, or 0 if none match. {@code N} is the larger number
+     * of connections, or 1 if both are below the {@linkplain Settings#smallGenomeSize() small genome size}.
+     *
+     * @param a a genome that matches this instance's numbers
+     * @param b another one
+     * @return the distance, 0 or more; the same for {@code b} and {@code a}
+     * @throws IllegalArgumentException if a genome would be rejected by {@link #mutate}
+     */
+    public double distance(Genome a, Genome b) {
+        check(a, "a");
+        check(b, "b");
+        return Distance.between(settings, a, b);
+    }
+
+    /**
+     * Says whether two genomes are close enough to belong together.
+     *
+     * @param a a genome that matches this instance's numbers
+     * @param b another one
+     * @return whether their {@link #distance} is below the
+     *         {@linkplain Settings#compatibilityThreshold() compatibility threshold}
+     * @throws IllegalArgumentException if a genome would be rejected by {@link #mutate}
+     */
+    public boolean compatible(Genome a, Genome b) {
+        return distance(a, b) < settings.compatibilityThreshold();
+    }
+
+    /**
+     * Forgets the numbers of all changes that none of the living genomes has, so that very long runs don't keep
+     * growing. Also remembered is how the hidden nodes of the living genomes came about. Forgotten numbers are
+     * never given again; a change that happens again gets a new one.
+     *
+     * <p>Genomes that are not listed, saved champions included, can no longer be bred, only run: {@link #mutate},
+     * {@link #crossover}, {@link #breed} and {@link #distance} reject a genome with a forgotten number. So list
+     * every genome you may still want to breed or compare. If you use a {@code Speciation}, also list the
+     * representative of each of its species.
+     *
+     * @param living the genomes to keep on working with, each matching this instance's numbers
+     * @throws IllegalArgumentException if the collection or a genome in it is {@code null}, or a genome would be
+     *         rejected by {@link #mutate}; nothing is forgotten then
+     */
+    public void forgetExcept(Collection<Genome> living) {
+        if (living == null) {
+            throw new IllegalArgumentException("living must not be null");
+        }
+        var connections = new HashSet<Integer>();
+        var nodes = new HashSet<SplitOrigin>();
+        int position = 0;
+        for (Genome genome : living) {
+            check(genome, "living genome " + position++);
+            for (ConnectionGene connection : genome.connections()) {
+                connections.add(connection.innovation());
+            }
+            for (NodeGene node : genome.nodes()) {
+                if (node.type() == NodeType.HIDDEN) {
+                    nodes.add(node.origin());
+                }
+            }
+        }
+        history.forgetExcept(connections, nodes);
+    }
+
+    /** Rejects genomes whose numbers would clash with the ones of this run. */
+    private void check(Genome genome, String name) {
+        if (genome == null) {
+            throw new IllegalArgumentException(name + " must not be null");
+        }
+        if (genome.inputs() != settings.inputs()) {
+            throw new IllegalArgumentException(name + " has " + genome.inputs() + " inputs, not " + settings.inputs());
+        }
+        if (genome.outputs() != settings.outputs()) {
+            throw new IllegalArgumentException(name + " has " + genome.outputs() + " outputs, not "
+                    + settings.outputs());
+        }
+        if (!genome.brainKind().equals(settings.brainKind())) {
+            throw new IllegalArgumentException(name + " has the brain kind " + genome.brainKind() + ", not "
+                    + settings.brainKind());
+        }
+        for (ConnectionGene connection : genome.connections()) {
+            if (!history.isConnection(connection.innovation(), connection.source(), connection.target())) {
+                throw new IllegalArgumentException(name + " has a number that this Neat did not give or has forgotten: "
+                        + connection);
+            }
+        }
+        for (NodeGene node : genome.nodes()) {
+            if (node.type() == NodeType.HIDDEN && !history.isNode(node.id(), node.origin())) {
+                throw new IllegalArgumentException(name + " has a number that this Neat did not give or has forgotten: "
+                        + node);
+            }
+        }
+    }
+}

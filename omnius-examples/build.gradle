@@ -1,0 +1,40 @@
+dependencies {
+    implementation project(':omnius-core')
+    implementation project(':omnius-viewer')
+    // For the save file of the world.
+    implementation 'com.google.code.gson:gson:2.15.0'
+}
+
+tasks.named('test') {
+    // The same on every computer, whether it has a screen or not.
+    systemProperty 'java.awt.headless', 'true'
+    // ReadmeTest compiles and runs its examples.
+    inputs.file(rootProject.file('README.md')).withPathSensitivity(PathSensitivity.RELATIVE)
+}
+
+// Pass options like this: gradlew :omnius-examples:runXor --args="--seed 3 --headless"
+tasks.register('runXor', JavaExec) {
+    description = 'Trains a network to compute XOR and shows it.'
+    group = 'examples'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'lu.unreal.omnius.examples.xor.Xor'
+}
+
+// For example: gradlew :omnius-examples:runSurvival --args="--seed 3 --save world.json"
+tasks.register('runSurvival', JavaExec) {
+    description = 'Runs a world of creatures that evolve.'
+    group = 'examples'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'lu.unreal.omnius.examples.survival.SurvivalMain'
+    // So that file names in the options start from where gradlew is.
+    workingDir = rootProject.projectDir
+}
+
+tasks.register('screenshots', JavaExec) {
+    description = 'Draws the picture of the survival world in docs/images again.'
+    group = 'documentation'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'lu.unreal.omnius.examples.survival.Screenshot'
+    args rootProject.file('docs/images/survival.png')
+    systemProperty 'java.awt.headless', 'true'
+}

@@ -1,0 +1,9 @@
+* text=auto
+gradlew text eol=lf
+*.bat text eol=crlf
+*.jar binary
+*.ico binary
+*.png binary
+
+# Saved files, which must stay exactly as they were written.
+omnius-core/src/test/resources/lu/unreal/omnius/saved/** -text

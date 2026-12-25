@@ -1,0 +1,370 @@
+# Omnius
+
+A Java library that evolves neural networks, to put AI players and creatures into games and simulations.
+
+It uses NEAT (NeuroEvolution of Augmenting Topologies): networks start small, and evolution adds nodes and connections where they help.
+There are two ways to use it:
+
+- **Artificial life:** creatures eat, breed and die whenever your simulation says so. There are no scores and no generations.
+- **Training:** a population of networks plays your game, each gets a score, and the next generation is bred from the best.
+
+![A small world with creatures, and the network of one of them](docs/images/survival.png)
+
+This is the survival world, one of the [examples](#examples).
+
+## Three words to know
+
+- A **genome** describes a network: its nodes and connections. It never changes; breeding and mutating create new ones.
+- A **brain** is a running network, built from a genome. You give it inputs, it gives you outputs.
+- A **`Neat`** creates and breeds all genomes of one run. It holds the settings and the random generator, and numbers every new
+  node and connection, so that genomes can be compared.
+
+## Example: artificial life
+
+In every tick, food is on the left or on the right of each creature. Those that go there live and have children.
+
+```java
+// Life.java
+import java.util.ArrayList;
+import java.util.List;
+import lu.unreal.omnius.brain.Brain;
+import lu.unreal.omnius.genome.*;
+import lu.unreal.omnius.neat.*;
+
+static class Creature {
+    final Brain brain;
+    double energy;
+
+    Creature(Genome genome, double energy) {
+        brain = Brain.of(genome);
+        this.energy = energy;
+    }
+
+    Genome genome() {
+        return brain.genome();
+    }
+}
+
+void main() {
+    Settings settings = Settings.builder(1, 1, BrainKind.withoutMemory()) // 1 input, 1 output
+            .outputActivation(Activation.TANH) // outputs between -1 and 1
+            .removeConnectionProbability(0.04) // brains can shrink, too
+            .build();
+    Neat neat = Neat.create(settings, 42); // the seed
+    List<Creature> creatures = new ArrayList<>();
+    for (int i = 0; i < 100; i++) {
+        creatures.add(new Creature(neat.newGenome(), 10));
+    }
+
+    double[] senses = new double[1];
+    double[] actions = new double[1];
+    for (int tick = 1; tick <= 500; tick++) {
+        double portion = 200.0 / creatures.size(); // the more creatures, the less for each
+        int fed = 0;
+        List<Creature> children = new ArrayList<>();
+        for (Creature creature : creatures) {
+            senses[0] = neat.random().nextBoolean() ? 1 : -1; // where the food is
+            creature.brain.tick(senses, actions);
+            if (senses[0] * actions[0] > 0) {
+                creature.energy += portion;
+                fed++;
+            }
+            creature.energy -= 1 + 0.01 * creature.genome().connections().size(); // large brains cost more
+            if (creature.energy > 20) {
+                creature.energy /= 2;
+                Creature mate = creatures.get(neat.random().nextInt(creatures.size()));
+                Genome child = neat.compatible(creature.genome(), mate.genome())
+                        ? neat.breed(creature.genome(), mate.genome())
+                        : neat.mutate(creature.genome());
+                children.add(new Creature(child, creature.energy));
+            }
+        }
+        if (tick == 1 || tick % 100 == 0) {
+            IO.println("tick " + tick + ": " + fed + " of " + creatures.size() + " found food");
+        }
+        creatures.removeIf(creature -> creature.energy <= 0);
+        creatures.addAll(children);
+    }
+}
+```
+
+## Example: training
+
+A player learns to move to a target and to stop there.
+
+```java
+// Training.java
+import java.nio.file.Files;
+import java.nio.file.Path;
+import lu.unreal.omnius.brain.Brain;
+import lu.unreal.omnius.genome.*;
+import lu.unreal.omnius.neat.*;
+import lu.unreal.omnius.training.*;
+
+void main() throws Exception {
+    Settings settings = Settings.builder(2, 1, BrainKind.withoutMemory()) // 2 inputs, 1 output
+            .outputActivation(Activation.TANH) // outputs between -1 and 1
+            .build();
+    Trainer trainer = Trainer.create(Neat.create(settings, 42), TrainerSettings.builder().build());
+    for (int i = 0; i < 50; i++) {
+        GenerationReport report = trainer.evolve((genome, random) -> play(genome));
+        if (i % 10 == 0) {
+            IO.println("generation " + i + ": best score " + report.bestScore());
+        }
+    }
+    IO.println("best score of all: " + trainer.bestScore());
+    Files.writeString(Path.of("best.json"), trainer.best().toJson());
+}
+
+double play(Genome genome) {
+    Brain brain = Brain.of(genome);
+    double score = 0;
+    for (double target : new double[] {-9, -4, 2, 7}) {
+        double position = 0;
+        double speed = 0;
+        for (int step = 0; step < 50; step++) {
+            double push = brain.tick(target - position, speed)[0];
+            speed += push;
+            position += speed;
+            score -= Math.abs(target - position); // higher is better, and negative is fine
+        }
+    }
+    return score;
+}
+```
+
+Your game loads the best network with `Brain.of(Genome.fromJson(...))`.
+
+## Use it in your project
+
+You need JDK 25. Omnius is not in a package registry. There are two ways to get it.
+
+**From source**, with Gradle. Clone this repository next to your project and add one line to your `settings.gradle`:
+
+```groovy
+includeBuild '../omnius'
+```
+
+Then add what you need to your `build.gradle`, without a version. Gradle builds Omnius together with your project:
+
+```groovy
+dependencies {
+    implementation 'lu.unreal:omnius-core'
+    implementation 'lu.unreal:omnius-viewer' // only if you want to show networks
+}
+```
+
+Your project also needs `repositories { mavenCentral() }`, because Gson comes from there.
+
+**As jars** from the releases on GitHub: `omnius-core`, and `omnius-viewer` if you want it. Then you must also add
+[Gson](https://github.com/google/gson) 2.15.0 yourself. Without it, saving and loading fail.
+
+## With or without memory
+
+You choose the kind of brain in the settings. All genomes of a run have the same kind.
+
+| | `BrainKind.withoutMemory()` | `BrainKind.withMemory()` |
+|---|---|---|
+| Outputs depend on | the current inputs only | also what happened before |
+| Loops | none | allowed, also from a node to itself |
+| One tick | carries the inputs all the way to the outputs | moves every signal by one connection |
+| Good for | reacting to what is there now | creatures that should remember something |
+
+With memory, a signal needs several ticks to pass through hidden nodes. If that is too slow, `BrainKind.withMemory(3)` makes three
+steps in every tick. Call `brain.reset()` before a new game, so that nothing is left of the last one.
+
+Different brains can tick on different threads, but only one thread at a time may use the same brain. A `Neat` and everything that
+uses it, such as a `Speciation`, also belong to one thread at a time. So brains can think in parallel, but breeding can't.
+
+`tick(inputs, outputs)` with two arrays allocates no memory. 10,000 brains of about 20 nodes and 50 connections tick in about 6 ms on
+one core of an older desktop computer; see the [measurements](docs/benchmarks/brains.md).
+
+## Settings
+
+Everything but the inputs, the outputs and the kind of brain has a default. The Javadoc of `Settings` and `TrainerSettings` explains
+all of them. You may want to change these first:
+
+- `outputActivation`: outputs are between 0 and 1 by default. `TANH` gives -1 to 1.
+- `initialConnections`: new genomes connect every input to every output. With many inputs, start with `InitialConnections.NONE`.
+- `compatibilityThreshold`: how different two genomes can be and still count as similar.
+
+The library adds one input of its own to every network, the bias, which is always 1.
+
+## Artificial life
+
+Your simulation holds the creatures and decides who breeds and when. `Neat` has the tools:
+
+| Call | Gives |
+|---|---|
+| `neat.newGenome()` | A genome with random weights |
+| `neat.breed(mother, father)` | A child of two genomes, with mutations |
+| `neat.mutate(parent)` | A child of one genome |
+| `neat.compatible(a, b)` | Whether two genomes are similar enough to mate |
+
+- **Keep brains small.** By default, genomes only grow. Set `removeConnectionProbability`, and let large brains cost something, such
+  as energy per connection. You need both.
+- **Tidy up in long runs.** `Neat` remembers every new node and connection. Call `forgetExcept` from time to time, such as every
+  1000 ticks. Genomes that you don't list can still run, but if they have a forgotten number, they can no longer breed.
+- **Species** are optional. A `Speciation` sorts your creatures into groups of similar ones when you call `assign`. If you use one,
+  list its representatives too when you tidy up:
+
+```java
+List<Genome> keep = new ArrayList<>(living); // the genomes of all living creatures
+speciation.species().forEach(species -> keep.add(species.representative()));
+neat.forgetExcept(keep);
+```
+
+## Training
+
+- `evolve` calls your code once for each genome, by default several at the same time on different threads. So it must not change
+  anything shared. `parallel(false)` in the `TrainerSettings` turns this off. If your game needs chance, use the `random` that it
+  is given.
+- `evolveTogether` gives you the whole generation at once, for games in which the players share a world.
+- `Selections` has other ways to choose parents, and you can write your own.
+- Don't call `forgetExcept` on the `Neat` of a trainer.
+
+## Genomes from elsewhere
+
+Any genome can run anywhere. But a `Neat` only breeds, mutates and compares genomes whose numbers it gave itself. In another `Neat`,
+the same number can mean another connection, so genomes that don't match are rejected with an `IllegalArgumentException`. To continue
+breeding later, save the `Neat` along with the genomes.
+
+## Saving
+
+`Genome`, `Neat`, `Speciation` and `Trainer` have `toJson` and `fromJson`. The document of a trainer includes its `Neat` and the
+population:
+
+```java
+Files.writeString(Path.of("trainer.json"), trainer.toJson());
+Trainer resumed = Trainer.fromJson(Files.readString(Path.of("trainer.json")));
+```
+
+Only a way to choose parents that you wrote yourself is not in it, because that is code. Pass it again when you load the trainer:
+`Trainer.fromJson(json, selection)`.
+
+A simulation puts these documents into its own save file. This example uses Gson, which your project must then list as a dependency
+of its own:
+
+```java
+JsonObject world = new JsonObject();
+world.add("neat", JsonParser.parseString(neat.toJson()));
+JsonArray creatures = new JsonArray();
+for (Brain brain : brains) {
+    JsonObject creature = new JsonObject(); // also add what else a creature has, such as its energy
+    creature.add("genome", JsonParser.parseString(brain.genome().toJson()));
+    creature.add("brain", JsonParser.parseString(brain.stateToJson()));
+    creatures.add(creature);
+}
+world.add("creatures", creatures);
+Files.writeString(Path.of("world.json"), world.toString());
+
+JsonObject saved = JsonParser.parseString(Files.readString(Path.of("world.json"))).getAsJsonObject();
+Neat loadedNeat = Neat.fromJson(saved.get("neat").toString());
+List<Brain> loadedBrains = new ArrayList<>();
+for (JsonElement element : saved.getAsJsonArray("creatures")) {
+    JsonObject creature = element.getAsJsonObject();
+    Genome genome = Genome.fromJson(creature.get("genome").toString());
+    loadedBrains.add(Brain.fromJson(genome, creature.get("brain").toString()));
+}
+```
+
+- Keep the state of a brain together with its genome. It only holds the values of the nodes and doesn't say which genome it belongs
+  to.
+- Save everything at the same moment, between two ticks or generations.
+- Later versions of Omnius read the files of earlier ones, from 1.0.0 on.
+
+The [save format](docs/save-format.md) describes the documents and what else a simulation has to save.
+
+## Repeatable runs
+
+The same seed gives the same run, with one thread or many, and also if you save, load and continue in between. This holds for:
+
+- the same version of Omnius, the same JDK and the same machine
+- code of yours that always does the same: take random numbers from `neat.random()`, from the `random` that a scorer is given, or
+  from a `SeededRandom` of your own, and don't let the time, the order of threads or the order of a `HashMap` decide anything
+
+If you save a run that has a `SeededRandom` of its own, save that too: `state()` gives its state, and `SeededRandom.fromState(...)`
+continues from there. The generator of a `Neat` is saved with it.
+
+## Viewer
+
+`omnius-viewer` draws networks with Swing. `GenomeView` is a component for your own window, and `GenomeWindow` is a window that has
+one. This shows a brain with two inputs and one output:
+
+```java
+GenomeWindow window = GenomeWindow.open("My creature");
+window.view().showBrain(brain); // call it again after a tick to update the values
+window.view().setInputLabels(List.of("food left", "food right")); // one for each input, without the bias
+window.view().setOutputLabels(List.of("move"));
+```
+
+Call `showBrain` from the thread that ticks the brain. To show a network that isn't running, use `showGenome`.
+
+![A network with memory](docs/images/viewer-memory.png)
+
+| You see | It means |
+|---|---|
+| Nodes on the left, on the right, in between | Inputs and the bias, outputs, hidden nodes |
+| Blue or orange line | Positive or negative weight |
+| Thick or thin line | Strong or weak weight |
+| Dashed line | Disabled connection: part of the genome, but without effect |
+| Arrowhead | The direction of the connection; in crowded pictures, some have none |
+| Fill of a node | Its current value: white is 0, blue positive, orange negative, and stronger colours are further from 0. Grey: only a genome is shown, without values |
+
+Point at a node with the mouse to see its exact value.
+
+## Examples
+
+The programs are in [`omnius-examples`](omnius-examples/src/main/java/lu/unreal/omnius/examples).
+
+| Command | Does |
+|---|---|
+| `./gradlew :omnius-examples:runXor` | Trains a network to compute XOR, the usual first test for NEAT, and shows it |
+| `./gradlew :omnius-examples:runSurvival` | Opens a world of creatures that search for food, breed and die. Click one to see its brain |
+
+Add options with `--args`:
+
+| Option | Does | For |
+|---|---|---|
+| `--seed` | Starts another run | both |
+| `--headless` | Opens no window | both |
+| `--ticks` | Runs this many ticks, before the window opens if there is one | survival world |
+| `--save`, `--load` | Saves the world at the end, or continues a saved one | survival world |
+
+```
+./gradlew :omnius-examples:runSurvival --args="--seed 3 --save world.json"
+```
+
+## Building
+
+You need JDK 25. The wrapper downloads Gradle. The commands work as written in PowerShell; in cmd, use `gradlew.bat`.
+
+| Command | Does |
+|---|---|
+| `./gradlew build` | Compiles everything and runs the tests, which include the Java examples on this page |
+| `./gradlew assemble` | Makes the jars, in the `build/libs` folder of each module |
+| `./gradlew :omnius-core:jmh` | Measures how long 10,000 brains take, in about a minute and a half |
+
+There are three modules:
+
+- `omnius-core`: the library. Its only dependency is Gson.
+- `omnius-viewer`: shows networks; depends on core.
+- `omnius-examples`: programs that use the two. Not part of a release.
+
+The [design](docs/superpowers/specs/2026-12-24-omnius-redesign-design.md) explains why things are the way they are.
+
+## Releases
+
+Every change on `master` that passes all checks can become a release: [semantic-release](https://semantic-release.gitbook.io) reads
+the commit messages since the last one, chooses the version, writes the notes and attaches the jars of core and viewer.
+
+| Commit message | New version |
+|---|---|
+| starts with `fix:` or `perf:` | 1.0.0 → 1.0.1 |
+| starts with `feat:` | 1.0.0 → 1.1.0 |
+| starts with `docs:`, `test:`, `refactor:`, `build:`, `ci:` or `chore:` | none |
+| of any type, with a line `BREAKING CHANGE: ...` at the end | 1.0.0 → 2.0.0 |
+
+## License
+
+[Apache License 2.0](LICENSE)

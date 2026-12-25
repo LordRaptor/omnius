@@ -1,0 +1,550 @@
+package lu.unreal.omnius.neat;
+
+import java.util.ArrayList;
+import java.util.List;
+import lu.unreal.omnius.genome.Activation;
+import lu.unreal.omnius.genome.BrainKind;
+import lu.unreal.omnius.internal.SaveWriter;
+import lu.unreal.omnius.internal.SavedObject;
+
+/**
+ * Everything that shapes the genomes of one run: their inputs and outputs, how they mutate and how they are
+ * compared. Settings never change. Create them with {@link #builder}.
+ */
+public final class Settings {
+    private final int inputs;
+    private final int outputs;
+    private final BrainKind brainKind;
+    private final InitialConnections initialConnections;
+    private final List<Activation> hiddenActivations;
+    private final Activation outputActivation;
+    private final double mutateWeightsProbability;
+    private final double replaceWeightProbability;
+    private final double addNodeProbability;
+    private final double addConnectionProbability;
+    private final double removeConnectionProbability;
+    private final double changeActivationProbability;
+    private final double enableConnectionProbability;
+    private final double weightNudge;
+    private final double weightLimit;
+    private final double keepDisabledProbability;
+    private final double excessCoefficient;
+    private final double disjointCoefficient;
+    private final double weightCoefficient;
+    private final int smallGenomeSize;
+    private final double compatibilityThreshold;
+
+    private Settings(Builder builder) {
+        inputs = builder.inputs;
+        outputs = builder.outputs;
+        brainKind = builder.brainKind;
+        initialConnections = builder.initialConnections;
+        hiddenActivations = List.copyOf(builder.hiddenActivations);
+        outputActivation = builder.outputActivation;
+        mutateWeightsProbability = builder.mutateWeightsProbability;
+        replaceWeightProbability = builder.replaceWeightProbability;
+        addNodeProbability = builder.addNodeProbability;
+        addConnectionProbability = builder.addConnectionProbability;
+        removeConnectionProbability = builder.removeConnectionProbability;
+        changeActivationProbability = builder.changeActivationProbability;
+        enableConnectionProbability = builder.enableConnectionProbability;
+        weightNudge = builder.weightNudge;
+        weightLimit = builder.weightLimit;
+        keepDisabledProbability = builder.keepDisabledProbability;
+        excessCoefficient = builder.excessCoefficient;
+        disjointCoefficient = builder.disjointCoefficient;
+        weightCoefficient = builder.weightCoefficient;
+        smallGenomeSize = builder.smallGenomeSize;
+        compatibilityThreshold = builder.compatibilityThreshold;
+    }
+
+    /**
+     * Starts settings with their default values.
+     *
+     * @param inputs the number of inputs of every network, at least 1
+     * @param outputs the number of outputs of every network, at least 1
+     * @param kind how the networks run
+     * @return a new builder; {@link Builder#build()} checks the values
+     */
+    public static Builder builder(int inputs, int outputs, BrainKind kind) {
+        return new Builder(inputs, outputs, kind);
+    }
+
+    /** {@return a new builder that starts with the values of these settings} */
+    public Builder toBuilder() {
+        var builder = new Builder(inputs, outputs, brainKind);
+        builder.initialConnections = initialConnections;
+        builder.hiddenActivations = hiddenActivations;
+        builder.outputActivation = outputActivation;
+        builder.mutateWeightsProbability = mutateWeightsProbability;
+        builder.replaceWeightProbability = replaceWeightProbability;
+        builder.addNodeProbability = addNodeProbability;
+        builder.addConnectionProbability = addConnectionProbability;
+        builder.removeConnectionProbability = removeConnectionProbability;
+        builder.changeActivationProbability = changeActivationProbability;
+        builder.enableConnectionProbability = enableConnectionProbability;
+        builder.weightNudge = weightNudge;
+        builder.weightLimit = weightLimit;
+        builder.keepDisabledProbability = keepDisabledProbability;
+        builder.excessCoefficient = excessCoefficient;
+        builder.disjointCoefficient = disjointCoefficient;
+        builder.weightCoefficient = weightCoefficient;
+        builder.smallGenomeSize = smallGenomeSize;
+        builder.compatibilityThreshold = compatibilityThreshold;
+        return builder;
+    }
+
+    /** Reads what {@link #write} wrote. */
+    static Settings read(SavedObject saved) {
+        SavedObject kind = saved.object("brainKind");
+        return builder(saved.integer("inputs"), saved.integer("outputs"),
+                new BrainKind(kind.flag("memory"), kind.integer("stepsPerTick")))
+                .initialConnections(saved.constant("initialConnections", InitialConnections.class))
+                .hiddenActivations(saved.constants("hiddenActivations", Activation.class))
+                .outputActivation(saved.constant("outputActivation", Activation.class))
+                .mutateWeightsProbability(saved.number("mutateWeightsProbability"))
+                .replaceWeightProbability(saved.number("replaceWeightProbability"))
+                .addNodeProbability(saved.number("addNodeProbability"))
+                .addConnectionProbability(saved.number("addConnectionProbability"))
+                .removeConnectionProbability(saved.number("removeConnectionProbability"))
+                .changeActivationProbability(saved.number("changeActivationProbability"))
+                .enableConnectionProbability(saved.number("enableConnectionProbability"))
+                .weightNudge(saved.number("weightNudge"))
+                .weightLimit(saved.number("weightLimit"))
+                .keepDisabledProbability(saved.number("keepDisabledProbability"))
+                .excessCoefficient(saved.number("excessCoefficient"))
+                .disjointCoefficient(saved.number("disjointCoefficient"))
+                .weightCoefficient(saved.number("weightCoefficient"))
+                .smallGenomeSize(saved.integer("smallGenomeSize"))
+                .compatibilityThreshold(saved.number("compatibilityThreshold"))
+                .build();
+    }
+
+    void write(SaveWriter out) {
+        out.integer("inputs", inputs);
+        out.integer("outputs", outputs);
+        out.object("brainKind", kind -> {
+            kind.flag("memory", brainKind.memory());
+            kind.integer("stepsPerTick", brainKind.stepsPerTick());
+        });
+        out.constant("initialConnections", initialConnections);
+        out.constants("hiddenActivations", hiddenActivations);
+        out.constant("outputActivation", outputActivation);
+        out.number("mutateWeightsProbability", mutateWeightsProbability);
+        out.number("replaceWeightProbability", replaceWeightProbability);
+        out.number("addNodeProbability", addNodeProbability);
+        out.number("addConnectionProbability", addConnectionProbability);
+        out.number("removeConnectionProbability", removeConnectionProbability);
+        out.number("changeActivationProbability", changeActivationProbability);
+        out.number("enableConnectionProbability", enableConnectionProbability);
+        out.number("weightNudge", weightNudge);
+        out.number("weightLimit", weightLimit);
+        out.number("keepDisabledProbability", keepDisabledProbability);
+        out.number("excessCoefficient", excessCoefficient);
+        out.number("disjointCoefficient", disjointCoefficient);
+        out.number("weightCoefficient", weightCoefficient);
+        out.integer("smallGenomeSize", smallGenomeSize);
+        out.number("compatibilityThreshold", compatibilityThreshold);
+    }
+
+    /** {@return the number of inputs} */
+    public int inputs() {
+        return inputs;
+    }
+
+    /** {@return the number of outputs} */
+    public int outputs() {
+        return outputs;
+    }
+
+    /** {@return how the networks run} */
+    public BrainKind brainKind() {
+        return brainKind;
+    }
+
+    /** {@return which connections a new genome starts with} */
+    public InitialConnections initialConnections() {
+        return initialConnections;
+    }
+
+    /** {@return the functions of new hidden nodes, at least one} */
+    public List<Activation> hiddenActivations() {
+        return hiddenActivations;
+    }
+
+    /** {@return the function of the output nodes} */
+    public Activation outputActivation() {
+        return outputActivation;
+    }
+
+    /** {@return the probability that a mutation changes the weights} */
+    public double mutateWeightsProbability() {
+        return mutateWeightsProbability;
+    }
+
+    /** {@return the probability, for each weight, of a new value instead of a nudge} */
+    public double replaceWeightProbability() {
+        return replaceWeightProbability;
+    }
+
+    /** {@return the probability of a new hidden node} */
+    public double addNodeProbability() {
+        return addNodeProbability;
+    }
+
+    /** {@return the probability of a new connection} */
+    public double addConnectionProbability() {
+        return addConnectionProbability;
+    }
+
+    /** {@return the probability of removing a connection} */
+    public double removeConnectionProbability() {
+        return removeConnectionProbability;
+    }
+
+    /** {@return the probability of changing the function of a hidden node} */
+    public double changeActivationProbability() {
+        return changeActivationProbability;
+    }
+
+    /** {@return the probability of enabling a disabled connection} */
+    public double enableConnectionProbability() {
+        return enableConnectionProbability;
+    }
+
+    /** {@return the standard deviation of a nudge, not negative} */
+    public double weightNudge() {
+        return weightNudge;
+    }
+
+    /** {@return the largest distance of a weight from 0, more than 0} */
+    public double weightLimit() {
+        return weightLimit;
+    }
+
+    /** {@return the weight of excess genes in the distance} */
+    public double excessCoefficient() {
+        return excessCoefficient;
+    }
+
+    /** {@return the weight of disjoint genes in the distance} */
+    public double disjointCoefficient() {
+        return disjointCoefficient;
+    }
+
+    /** {@return the weight of weight differences in the distance} */
+    public double weightCoefficient() {
+        return weightCoefficient;
+    }
+
+    /** {@return the number of connections below which a genome counts as small} */
+    public int smallGenomeSize() {
+        return smallGenomeSize;
+    }
+
+    /** {@return the distance below which two genomes are compatible} */
+    public double compatibilityThreshold() {
+        return compatibilityThreshold;
+    }
+
+    /** {@return the probability that a gene disabled in a parent stays disabled in the child} */
+    public double keepDisabledProbability() {
+        return keepDisabledProbability;
+    }
+
+    /** Collects the values of new {@link Settings}. Every setting has a default. */
+    public static final class Builder {
+        private final int inputs;
+        private final int outputs;
+        private final BrainKind brainKind;
+
+        // The default values.
+        private InitialConnections initialConnections = InitialConnections.ALL;
+        private List<Activation> hiddenActivations = List.of(Activation.STEEP_SIGMOID);
+        private Activation outputActivation = Activation.STEEP_SIGMOID;
+        private double mutateWeightsProbability = 0.8;
+        private double replaceWeightProbability = 0.1;
+        private double addNodeProbability = 0.03;
+        private double addConnectionProbability = 0.05;
+        private double removeConnectionProbability = 0;
+        private double changeActivationProbability = 0;
+        private double enableConnectionProbability = 0.01;
+        private double weightNudge = 1.5;
+        private double weightLimit = 5;
+        private double keepDisabledProbability = 0.75;
+        private double excessCoefficient = 1;
+        private double disjointCoefficient = 1;
+        private double weightCoefficient = 0.4;
+        private int smallGenomeSize = 20;
+        private double compatibilityThreshold = 3.0;
+
+        private Builder(int inputs, int outputs, BrainKind brainKind) {
+            this.inputs = inputs;
+            this.outputs = outputs;
+            this.brainKind = brainKind;
+        }
+
+        /**
+         * Which connections a new genome starts with. The default is {@code ALL}.
+         *
+         * @param value the new value
+         * @return this builder
+         */
+        public Builder initialConnections(InitialConnections value) {
+            initialConnections = value;
+            return this;
+        }
+
+        /**
+         * The functions of new hidden nodes, of which each picks one at random; one listed twice is picked twice as
+         * often. The default is {@code STEEP_SIGMOID} only.
+         *
+         * @param value the new value
+         * @return this builder
+         */
+        public Builder hiddenActivations(List<Activation> value) {
+            hiddenActivations = value == null ? null : new ArrayList<>(value);
+            return this;
+        }
+
+        /**
+         * The function of the output nodes. The default is {@code STEEP_SIGMOID}.
+         *
+         * @param value the new value
+         * @return this builder
+         */
+        public Builder outputActivation(Activation value) {
+            outputActivation = value;
+            return this;
+        }
+
+        /**
+         * The probability that a mutation changes the weights. The default is 0.8.
+         *
+         * @param value the new value
+         * @return this builder
+         */
+        public Builder mutateWeightsProbability(double value) {
+            mutateWeightsProbability = value;
+            return this;
+        }
+
+        /**
+         * When the weights change, the probability that a weight gets a new random value; otherwise it is nudged.
+         * The default is 0.1.
+         *
+         * @param value the new value
+         * @return this builder
+         */
+        public Builder replaceWeightProbability(double value) {
+            replaceWeightProbability = value;
+            return this;
+        }
+
+        /**
+         * The probability that a mutation splits a connection with a new hidden node. The default is 0.03.
+         *
+         * @param value the new value
+         * @return this builder
+         */
+        public Builder addNodeProbability(double value) {
+            addNodeProbability = value;
+            return this;
+        }
+
+        /**
+         * The probability that a mutation adds a connection. The default is 0.05.
+         *
+         * @param value the new value
+         * @return this builder
+         */
+        public Builder addConnectionProbability(double value) {
+            addConnectionProbability = value;
+            return this;
+        }
+
+        /**
+         * The probability that a mutation removes a connection. The default is 0.
+         *
+         * <p>Without removals, genomes only grow. Set this in a simulation that makes large brains costly, as
+         * brains can't become smaller otherwise.
+         *
+         * @param value the new value
+         * @return this builder
+         */
+        public Builder removeConnectionProbability(double value) {
+            removeConnectionProbability = value;
+            return this;
+        }
+
+        /**
+         * The probability that a mutation gives a hidden node one of the {@link #hiddenActivations()}, possibly
+         * the one it has. The default is 0.
+         *
+         * @param value the new value
+         * @return this builder
+         */
+        public Builder changeActivationProbability(double value) {
+            changeActivationProbability = value;
+            return this;
+        }
+
+        /**
+         * The probability that a mutation enables a disabled connection. The default is 0.01.
+         *
+         * @param value the new value
+         * @return this builder
+         */
+        public Builder enableConnectionProbability(double value) {
+            enableConnectionProbability = value;
+            return this;
+        }
+
+        /**
+         * How far a nudge moves a weight: the standard deviation of the normally distributed change. The default is
+         * 1.5.
+         *
+         * @param value the new value
+         * @return this builder
+         */
+        public Builder weightNudge(double value) {
+            weightNudge = value;
+            return this;
+        }
+
+        /**
+         * The largest distance of a weight from 0. The default is 5.
+         *
+         * @param value the new value
+         * @return this builder
+         */
+        public Builder weightLimit(double value) {
+            weightLimit = value;
+            return this;
+        }
+
+        /**
+         * How much the genes beyond the other genome's highest number add to the
+         * {@linkplain Neat#distance distance}. The default is 1.
+         *
+         * @param value the new value
+         * @return this builder
+         */
+        public Builder excessCoefficient(double value) {
+            excessCoefficient = value;
+            return this;
+        }
+
+        /**
+         * How much the other genes that only one genome has add to the {@linkplain Neat#distance distance}. The
+         * default is 1.
+         *
+         * @param value the new value
+         * @return this builder
+         */
+        public Builder disjointCoefficient(double value) {
+            disjointCoefficient = value;
+            return this;
+        }
+
+        /**
+         * How much the average weight difference of matching genes adds to the
+         * {@linkplain Neat#distance distance}. The default is 0.4.
+         *
+         * @param value the new value
+         * @return this builder
+         */
+        public Builder weightCoefficient(double value) {
+            weightCoefficient = value;
+            return this;
+        }
+
+        /**
+         * If both genomes have fewer connections than this, the {@linkplain Neat#distance distance} counts excess
+         * and disjoint genes as they are instead of dividing by the size. The default is 20.
+         *
+         * @param value the new value
+         * @return this builder
+         */
+        public Builder smallGenomeSize(int value) {
+            smallGenomeSize = value;
+            return this;
+        }
+
+        /**
+         * Genomes whose {@linkplain Neat#distance distance} is below this are
+         * {@linkplain Neat#compatible compatible}. The default is 3.0.
+         *
+         * @param value the new value
+         * @return this builder
+         */
+        public Builder compatibilityThreshold(double value) {
+            compatibilityThreshold = value;
+            return this;
+        }
+
+        /**
+         * The probability that a child has a connection disabled if it is disabled in either parent; otherwise it is
+         * enabled. The default is 0.75.
+         *
+         * @param value the new value
+         * @return this builder
+         */
+        public Builder keepDisabledProbability(double value) {
+            keepDisabledProbability = value;
+            return this;
+        }
+
+        /**
+         * Creates the settings. Later changes to this builder don't affect them.
+         *
+         * @return the settings
+         * @throws IllegalArgumentException if a value is not allowed
+         */
+        public Settings build() {
+            check(inputs >= 1, "inputs must be at least 1", inputs);
+            check(outputs >= 1, "outputs must be at least 1", outputs);
+            // The node ids of the inputs, the bias and the outputs must fit into an int.
+            check((long) inputs + outputs < Integer.MAX_VALUE, "inputs plus outputs is too large",
+                    (long) inputs + outputs);
+            check(brainKind != null, "brain kind must not be null", null);
+            check(initialConnections != null, "initialConnections must not be null", null);
+            check(hiddenActivations != null && !hiddenActivations.isEmpty()
+                    && hiddenActivations.stream().allMatch(activation -> activation != null),
+                    "hiddenActivations must list at least one function and no null", hiddenActivations);
+            check(outputActivation != null, "outputActivation must not be null", null);
+            checkProbability(mutateWeightsProbability, "mutateWeightsProbability");
+            checkProbability(replaceWeightProbability, "replaceWeightProbability");
+            checkProbability(addNodeProbability, "addNodeProbability");
+            checkProbability(addConnectionProbability, "addConnectionProbability");
+            checkProbability(removeConnectionProbability, "removeConnectionProbability");
+            checkProbability(changeActivationProbability, "changeActivationProbability");
+            checkProbability(enableConnectionProbability, "enableConnectionProbability");
+            checkNotNegative(weightNudge, "weightNudge");
+            check(weightLimit > 0 && Double.isFinite(weightLimit), "weightLimit must be more than 0 and finite",
+                    weightLimit);
+            checkNotNegative(excessCoefficient, "excessCoefficient");
+            checkNotNegative(disjointCoefficient, "disjointCoefficient");
+            checkNotNegative(weightCoefficient, "weightCoefficient");
+            check(smallGenomeSize >= 0, "smallGenomeSize must be at least 0", smallGenomeSize);
+            check(compatibilityThreshold > 0 && Double.isFinite(compatibilityThreshold),
+                    "compatibilityThreshold must be more than 0 and finite", compatibilityThreshold);
+            checkProbability(keepDisabledProbability, "keepDisabledProbability");
+            return new Settings(this);
+        }
+
+        private static void checkNotNegative(double value, String name) {
+            check(value >= 0 && Double.isFinite(value), name + " must be at least 0 and finite", value);
+        }
+
+        private static void checkProbability(double value, String name) {
+            check(value >= 0 && value <= 1, name + " must be within 0 to 1", value);
+        }
+
+        private static void check(boolean valid, String rule, Object value) {
+            if (!valid) {
+                throw new IllegalArgumentException(rule + ": " + value);
+            }
+        }
+    }
+}

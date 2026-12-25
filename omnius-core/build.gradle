@@ -1,0 +1,50 @@
+plugins {
+    id 'java-library'
+    id 'me.champeau.jmh' version '0.7.4'
+}
+
+java {
+    withSourcesJar()
+    withJavadocJar()
+}
+
+jmh {
+    jmhVersion = '1.37'
+    // For example: gradlew :omnius-core:jmh -PjmhInclude=BrainBenchmark
+    includes = [providers.gradleProperty('jmhInclude').getOrElse('.*')]
+    // Three separate runs, because the compiler and the places in memory can turn out differently in each.
+    fork = 3
+    warmupIterations = 5
+    warmup = '1s'
+    iterations = 5
+    timeOnIteration = '1s'
+    // Also measures how much memory is allocated.
+    profilers = ['gc']
+}
+
+tasks.named('jmh') {
+    // Measures again every time, even if the code is the same.
+    outputs.upToDateWhen { false }
+}
+
+dependencies {
+    // Only for saving and loading, so it is not part of the public API.
+    implementation 'com.google.code.gson:gson:2.15.0'
+}
+
+// Gson only uses these annotations when it is compiled, so neither this module nor projects using it need them to run.
+['runtimeClasspath', 'runtimeElements'].each { name ->
+    configurations.named(name) {
+        exclude group: 'com.google.errorprone', module: 'error_prone_annotations'
+    }
+}
+
+tasks.named('javadoc') {
+    // Public only because several packages use it, but not part of the API.
+    exclude 'lu/unreal/omnius/internal/**'
+}
+
+tasks.named('check') {
+    // Compiles the benchmark, so that it can't stop compiling unnoticed. It does not run it.
+    dependsOn tasks.named('jmhClasses')
+}
