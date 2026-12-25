@@ -49,7 +49,7 @@ The new module depends on `omnius-viewer`. Swing is part of the JDK, so this add
 
 **JavaFX itself** is `compileOnly` **(call)**: the app brings its own version, 25 or later, as a JavaFX app does anyway. The module is compiled against 25, the oldest version supported.
 
-**Release:** the jars join the GitHub release, and the README explains the module. The change is a `feat:`, so it makes version 1.1.0.
+**Release:** the module is published to GitHub Packages like the other two, and its jars join the GitHub release. As JavaFX is `compileOnly`, the published module doesn't list it as a dependency; the README says that the app must add `javafx-graphics` itself, for all three ways to get Omnius. The change is a `feat:`, so the next release is a minor version.
 
 ## How we know it works
 
