@@ -1,6 +1,6 @@
 # JavaFX viewer
 
-Status: waiting for the owner's approval.
+Status: approved by the owner on 2026-12-25.
 
 Items marked **(call)** were settled by Claude, not by the owner.
 
