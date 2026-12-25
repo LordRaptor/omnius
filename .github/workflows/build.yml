@@ -33,6 +33,7 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: write
+      packages: write # for GitHub Packages
     steps:
       - uses: actions/checkout@v7
         with:

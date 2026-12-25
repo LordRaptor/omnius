@@ -156,6 +156,37 @@ dependencies {
 
 Your project also needs `repositories { mavenCentral() }`, because Gson comes from there.
 
+**From GitHub Packages**, with Gradle. This also works in the CI of other private repositories. You need a personal access token
+(classic) with the scope `read:packages`; the `GITHUB_TOKEN` of another repository is not enough. Add this to your `build.gradle`:
+
+```groovy
+repositories {
+    mavenCentral() // Gson comes from here
+    maven {
+        url = 'https://maven.pkg.github.com/LordRaptor/omnius'
+        credentials {
+            username = 'LordRaptor' // the owner of the token
+            password = System.getenv('PACKAGES_TOKEN') ?: findProperty('packagesToken')
+        }
+        content { includeGroup 'lu.unreal' }
+    }
+}
+
+dependencies {
+    implementation 'lu.unreal:omnius-core:VERSION'
+    implementation 'lu.unreal:omnius-viewer:VERSION' // only if you want to show networks
+}
+```
+
+Replace `VERSION` with a release after 1.0.0, which is not in GitHub Packages. On your computer, put `packagesToken=...` into
+`~/.gradle/gradle.properties`. In GitHub Actions, save the token as a secret and pass it to the step that runs Gradle:
+
+```yaml
+- run: ./gradlew build
+  env:
+    PACKAGES_TOKEN: ${{ secrets.PACKAGES_TOKEN }}
+```
+
 **As jars** from the releases on GitHub: `omnius-core`, and `omnius-viewer` if you want it. Then you must also add
 [Gson](https://github.com/google/gson) 2.15.0 yourself. Without it, saving and loading fail.
 
@@ -356,7 +387,8 @@ The [design](docs/superpowers/specs/2026-12-24-omnius-redesign-design.md) explai
 ## Releases
 
 Every change on `master` that passes all checks can become a release: [semantic-release](https://semantic-release.gitbook.io) reads
-the commit messages since the last one, chooses the version, writes the notes and attaches the jars of core and viewer.
+the commit messages since the last one, chooses the version, writes the notes, attaches the jars of core and viewer,
+and publishes both to GitHub Packages.
 
 | Commit message | New version |
 |---|---|
