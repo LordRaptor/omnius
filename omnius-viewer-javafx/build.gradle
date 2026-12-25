@@ -1,0 +1,33 @@
+plugins {
+    id 'java-library'
+    id 'maven-publish'
+}
+
+java {
+    withSourcesJar()
+    withJavadocJar()
+}
+
+dependencies {
+    api project(':omnius-viewer')
+    // The oldest version that works. The program that uses this module brings its own.
+    compileOnly rootProject.ext.javafx('25')
+    // The first version that can draw without a screen.
+    testImplementation rootProject.ext.javafx('26')
+}
+
+// The same on every computer, whether it has a screen or not.
+def headless = ['-Dglass.platform=headless', '-Dprism.order=sw', '--enable-native-access=ALL-UNNAMED']
+
+tasks.named('test') {
+    jvmArgs headless
+}
+
+tasks.register('screenshots', JavaExec) {
+    description = 'Draws the picture of the JavaFX viewer in docs/images again.'
+    group = 'documentation'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'lu.unreal.omnius.viewer.javafx.Screenshot'
+    args rootProject.file('docs/images/viewer-javafx.png')
+    jvmArgs headless
+}

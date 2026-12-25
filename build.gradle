@@ -1,3 +1,12 @@
+// The jars of JavaFX for this computer, as each system has its own. Their own dependencies are left out, because the
+// published ones only work with Maven.
+ext.javafx = { String version ->
+    def os = System.getProperty('os.name').toLowerCase(Locale.ROOT)
+    def system = os.contains('win') ? 'win' : os.contains('mac') ? 'mac' : 'linux'
+    def arm = System.getProperty('os.arch') == 'aarch64' && system != 'win' ? '-aarch64' : ''
+    ['base', 'graphics'].collect { "org.openjfx:javafx-$it:$version:$system$arm@jar" }
+}
+
 subprojects {
     apply plugin: 'java'
 
