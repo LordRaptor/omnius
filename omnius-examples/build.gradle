@@ -3,6 +3,9 @@ dependencies {
     implementation project(':omnius-viewer')
     // For the save file of the world.
     implementation 'com.google.code.gson:gson:2.15.0'
+    // For the example in the README.
+    testImplementation project(':omnius-viewer-javafx')
+    testImplementation rootProject.ext.javafx('26')
 }
 
 tasks.named('test') {

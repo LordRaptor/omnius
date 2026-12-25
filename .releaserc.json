@@ -10,7 +10,8 @@
     ["@semantic-release/github", {
       "assets": [
         { "path": "omnius-core/build/libs/*.jar" },
-        { "path": "omnius-viewer/build/libs/*.jar" }
+        { "path": "omnius-viewer/build/libs/*.jar" },
+        { "path": "omnius-viewer-javafx/build/libs/*.jar" }
       ],
       "successComment": false,
       "failComment": false,
