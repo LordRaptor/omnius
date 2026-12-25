@@ -13,11 +13,11 @@ import lu.unreal.omnius.neat.Neat;
 import lu.unreal.omnius.neat.Settings;
 
 /** Genomes for the tests. */
-final class Networks {
+public final class Networks {
     private Networks() { }
 
     /** A genome with memory, hidden nodes numbered after the outputs, and a connection for each pair of node ids. */
-    static Genome of(int inputs, int outputs, int hidden, int[]... connections) {
+    public static Genome of(int inputs, int outputs, int hidden, int[]... connections) {
         var nodes = new ArrayList<NodeGene>();
         for (int id = 0; id < inputs + 1 + outputs + hidden; id++) {
             if (id <= inputs) {
@@ -36,7 +36,7 @@ final class Networks {
     }
 
     /** Mutates a new genome until it has the given number of hidden nodes. */
-    static Genome evolved(BrainKind kind, int inputs, int outputs, int hidden, long seed) {
+    public static Genome evolved(BrainKind kind, int inputs, int outputs, int hidden, long seed) {
         Settings settings = Settings.builder(inputs, outputs, kind)
                 .addNodeProbability(0.3).addConnectionProbability(0.4).build();
         Neat neat = Neat.create(settings, seed);

@@ -25,6 +25,8 @@ import lu.unreal.omnius.brain.Brain;
 import lu.unreal.omnius.genome.BrainKind;
 import lu.unreal.omnius.genome.ConnectionGene;
 import lu.unreal.omnius.genome.Genome;
+import lu.unreal.omnius.viewer.internal.GenomeLayout;
+import lu.unreal.omnius.viewer.internal.GenomeLayoutTest;
 import org.junit.jupiter.api.Test;
 
 class GenomeViewTest {

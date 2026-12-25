@@ -1,4 +1,4 @@
-package lu.unreal.omnius.viewer;
+package lu.unreal.omnius.viewer.internal;
 
 import java.awt.geom.Path2D;
 import java.util.ArrayList;
@@ -6,9 +6,9 @@ import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
-import lu.unreal.omnius.viewer.GenomeLayout.Edge;
-import lu.unreal.omnius.viewer.GenomeLayout.Line;
-import lu.unreal.omnius.viewer.GenomeLayout.Placement;
+import lu.unreal.omnius.viewer.internal.GenomeLayout.Edge;
+import lu.unreal.omnius.viewer.internal.GenomeLayout.Line;
+import lu.unreal.omnius.viewer.internal.GenomeLayout.Placement;
 
 /** Fits a layout into an area: gives the nodes their size and place, and leads the lines around them. */
 final class Placer {
