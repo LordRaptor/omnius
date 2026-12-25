@@ -185,8 +185,8 @@ public final class Trainer {
      * {@link #fromJson(String, Selection)} again.
      *
      * @return the JSON text, for {@link #fromJson(String)}
-     * @throws IllegalStateException if the trainer can't be used any more, because a selection failed or
-     *         {@link Neat#forgetExcept} was called on its Neat
+     * @throws IllegalStateException if a selection failed, or if {@link Neat#forgetExcept} was called on the Neat of this
+     *         trainer and numbers it needs are gone
      */
     public String toJson() {
         checkBetweenGenerations();
@@ -320,8 +320,8 @@ public final class Trainer {
      * The Neat that creates and breeds the genomes.
      *
      * <p>Don't call {@link Neat#forgetExcept} on it. The trainer still needs the numbers of the species
-     * representatives, which you can't list, so {@link #evolve} and {@link #evolveTogether} would throw an
-     * {@link IllegalStateException}.
+     * representatives, which you can't list, and of the {@link #best} genome. Without them {@link #evolve},
+     * {@link #evolveTogether} or {@link #toJson} would throw an {@link IllegalStateException}.
      *
      * @return the Neat this trainer was created with
      */
