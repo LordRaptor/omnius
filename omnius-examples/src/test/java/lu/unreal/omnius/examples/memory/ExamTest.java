@@ -71,7 +71,7 @@ class ExamTest {
     @Test
     void rejectsAnEmptyListOfCases() {
         var problem = assertThrows(IllegalArgumentException.class, () -> new Exam(List.of()));
-        assertTrue(problem.getMessage().contains("cases"), problem::getMessage);
+        assertEquals("there must be at least one case", problem.getMessage());
     }
 
     @Test
