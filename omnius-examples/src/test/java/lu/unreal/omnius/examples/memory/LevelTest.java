@@ -37,8 +37,8 @@ class LevelTest {
     void theSignalsHaveTheRightNumberAndMajority(Level level) {
         int expected = switch (level) {
             case SHORT_RECALL, LONG_RECALL -> 1;
-            case SHORT_COUNTING -> 5;
-            case LONG_COUNTING -> 15;
+            case SHORT_COUNTING -> 3;
+            case LONG_COUNTING -> 7;
         };
         for (Case test : cases(level)) {
             int left = 0;
@@ -97,12 +97,12 @@ class LevelTest {
         // All of them are in the range, and both of its ends occur.
         int least = switch (level) {
             case SHORT_RECALL -> 5;
-            case LONG_RECALL -> 30;
+            case LONG_RECALL -> 100;
             case SHORT_COUNTING, LONG_COUNTING -> 0;
         };
         int most = switch (level) {
             case SHORT_RECALL -> 10;
-            case LONG_RECALL -> 60;
+            case LONG_RECALL -> 200;
             case SHORT_COUNTING, LONG_COUNTING -> 3;
         };
         assertEquals(least, waits.first());
@@ -116,9 +116,9 @@ class LevelTest {
             int ticks = test.inputs().length;
             switch (level) {
                 case SHORT_RECALL -> assertBetween(9, 14, ticks);
-                case LONG_RECALL -> assertBetween(34, 64, ticks);
-                case SHORT_COUNTING -> assertBetween(8, 20, ticks);
-                case LONG_COUNTING -> assertBetween(18, 60, ticks);
+                case LONG_RECALL -> assertBetween(104, 204, ticks);
+                case SHORT_COUNTING -> assertBetween(6, 12, ticks);
+                case LONG_COUNTING -> assertBetween(10, 28, ticks);
             }
         }
     }

@@ -13,9 +13,9 @@ import java.util.random.RandomGenerator;
  */
 enum Level {
     SHORT_RECALL("recall, short", 1, 5, 10),
-    LONG_RECALL("recall, long", 1, 30, 60),
-    SHORT_COUNTING("counting, short", 5, 0, 3),
-    LONG_COUNTING("counting, long", 15, 0, 3);
+    LONG_RECALL("recall, long", 1, 100, 200),
+    SHORT_COUNTING("counting, short", 3, 0, 3),
+    LONG_COUNTING("counting, long", 7, 0, 3);
 
     private static final double NOISE = 0.1;
     private static final int QUESTION_TICKS = 3;

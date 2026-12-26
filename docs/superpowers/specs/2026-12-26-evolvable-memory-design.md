@@ -63,9 +63,9 @@ The network has three inputs (left signal, right signal, "answer now") and two o
 output of the right side is larger, by at least 0.1, in the tick of "answer now" plus two ticks, during which that input
 stays on. Only the last of these ticks counts, so that a hidden node has time to act.
 
-- **Recall:** one signal for one tick, then a wait, then the question. Two levels: waits of 5 to 10 ticks, and of 30 to 60.
+- **Recall:** one signal for one tick, then a wait, then the question. Two levels: waits of 5 to 10 ticks, and of 100 to 200.
 - **Counting:** an odd number of signals, each left or right at random and each one tick long, with 0 to 3 empty ticks between
-  them. The question is which side came more often. Two levels: 5 signals, and 15.
+  them. The question is which side came more often. Two levels: 3 signals, and 7.
 
 In every tick without a signal, both signal inputs get small random noise (evenly spread within ±0.1), so that a brain can't rely
 on perfect silence. That includes the waits, the empty ticks between signals and the ticks of the question. In the counting task
