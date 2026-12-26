@@ -9,8 +9,8 @@ import lu.unreal.omnius.training.TrainerSettings;
 /**
  * One training run on a task, and how it ended.
  *
- * <p>A run is solved as soon as the best genome of a generation gets at least 95% of the test cases right. The test
- * cases are the same in all generations and never count for the score.
+ * <p>A run is solved as soon as the best genome of a generation gets at least 95% of its training cases and at least
+ * 95% of the test cases right. The test cases are the same in all generations and never count for the score.
  *
  * @param level the task
  * @param variant the kind of brain

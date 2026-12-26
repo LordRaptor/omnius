@@ -1,6 +1,7 @@
 # Memory benchmark and evolvable forgetting speed: design
 
-Status: waiting for approval. Parts marked *(call)* were decided by the author of this document, not by the project owner.
+Status: approved on 2026-12-26. Updated on 2026-12-27 for release 1.3.0, which came in between and took version 2 of the Neat
+format. Parts marked *(call)* were decided by the author of this document, not by the project owner.
 
 ## What and why
 
@@ -20,14 +21,14 @@ The benchmark decides whether the second part is worth releasing.
 
 - Measure memory with repeatable numbers: no memory, today's memory, and memory with `keep`.
 - Let evolution find slow and fast nodes, so that a creature can hold on to something over many ticks.
-- With `keep` turned off, which is the default, the same seed gives exactly the results of 1.2.0.
-- Every file saved by 1.0.0 to 1.2.0 loads and continues exactly the same.
+- With `keep` turned off, which is the default, the same seed gives exactly the results of 1.3.0.
+- Every file saved by 1.0.0 to 1.3.0 loads and continues exactly the same.
 
 ## Not part of this
 
 - Gated or LSTM nodes, switches (latches), learning during a lifetime, and scent markers in the survival example.
 - Any change to the settings or behaviour of the XOR and survival examples.
-- Loading files that use `keep` in 1.2.0. It must reject them with its usual message about an unknown version.
+- Loading files that use `keep` in 1.3.0 or earlier. They must reject them with their usual message about an unknown version.
 
 It would be a failure if `keep` were released without a measured benefit, or if a file were loaded and then silently
 behaved differently.
@@ -48,7 +49,7 @@ behaved differently.
 
 The owner picked B because cleaner is better, and decided that a break in compatibility means a new major version. It does
 break source compatibility, so the release is **2.0.0**. That is no licence for other breaking changes *(call)*: apart from the
-two effects above, code for 1.2.0 keeps compiling and running, and saved files and seeds keep the promises under Goals.
+two effects above, code for 1.3.0 keeps compiling and running, and saved files and seeds keep the promises under Goals.
 
 ## Part 1: the benchmark
 
@@ -137,7 +138,7 @@ Two new settings:
 - Changing an activation, and all other copies of a node, preserve `keep`.
 - **Crossover:** a node is still inherited whole, `keep` included. Where the choice between equal parents is random today
   only if the activations differ, it is now random if the activation or `keep` differs. If every `keep` is 0, the same random
-  numbers are drawn as in 1.2.0.
+  numbers are drawn as in 1.3.0.
 - The distance between genomes ignores `keep`, as it ignores activations.
 - Genomes with `keep` also work in a `Neat` whose `changeKeepProbability` is 0. They pass it on but don't change it. A `keep` above
   the limit is accepted and is only limited when that node mutates.
@@ -145,11 +146,11 @@ Two new settings:
 ### Saving
 
 - **Genome:** version 2 adds an optional field `keep` to a node, written only if it isn't 0. A genome in which every `keep` is 0 is
-  written as version 1, byte for byte as in 1.2.0.
-- **Neat:** version 2 adds `changeKeepProbability` and `keepLimit`, both required. If both have their default, version 1 is written,
-  byte for byte as in 1.2.0. `keepLimit` alone also counts, so that no setting is lost.
+  written as version 1, byte for byte as in 1.3.0.
+- **Neat:** version 3 adds `changeKeepProbability` and `keepLimit`, both required, to what version 2 has. If both have their default,
+  version 1 or 2 is written, byte for byte as in 1.3.0. `keepLimit` alone also counts, so that no setting is lost.
 - **Brain, speciation and trainer** stay at version 1. The documents inside them have their own version.
-- Reading accepts versions 1 and 2 of these two formats. `keep` and the new settings are ignored in a version 1 document, as every
+- Reading accepts every version so far. `keep` and the new settings are ignored in documents of an older version, as every
   unknown field is.
 - `docs/save-format.md` describes this, including that the version written depends on the content.
 
@@ -161,14 +162,14 @@ Two new settings:
 
 ### Tests that must exist
 
-- **Against the real 1.2.0:** record results with the released 1.2.0 jar, not with the code on `master`: evolution over several
+- **Against the real 1.3.0:** record results with the released 1.3.0 jar, not with the code on `master`: evolution over several
   generations, with and without memory, equal parents included. The new code must reproduce them exactly. Record them so that they
   hold on Windows and on Linux in CI, as the existing tests for saved files do.
 - Every file in `saved/v1` that this project's code can write is loaded and saved again without a changed byte. New v2 files are
   added, and continue with exact values.
-- 1.2.0 rejects a genome and a `Neat` of version 2. This is checked once by hand with the released jar and reported in the pull
+- 1.3.0 rejects a genome of version 2 and a `Neat` of version 3. This is checked once by hand with the released jar and reported in the pull
   request.
-- A program compiled against 1.2.0 that creates and reads nodes runs with the new jar. Also checked once by hand.
+- A program compiled against 1.3.0 that creates and reads nodes runs with the new jar. Also checked once by hand.
 - The formula with several steps, the memory limit after rounding, no allocation in ticks, the mutation's range and its way back to
   0, inheritance, and every check of a bad value.
 

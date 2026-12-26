@@ -17,7 +17,7 @@ The question: can evolved brains learn tasks in which they have to remember what
 - With memory, every recall run was solved. The long waits took about as many generations as the short ones.
 - Counting is the hard part. 19 of 50 runs solved short counting, after 49 to 297 generations, and none solved long counting.
 
-The median is over all runs, and a run that isn't solved counts as 300 generations.
+Each row is 50 runs with the seeds 101 to 150. The median is over all of them, and a run that isn't solved counts as 300 generations. Other seeds would give somewhat different numbers: 19 of 50 means that the real share is probably between a quarter and a half.
 
 ## The tasks
 
@@ -68,7 +68,7 @@ Both recall tasks were still at the ceiling: waits of 100 to 200 ticks did not m
 
 ## Where
 
-Measured on 2026-12-26 and 2026-12-27 (over midnight), in 20 minutes:
+Measured on 2026-12-26 and 2026-12-27 (over midnight), in 20 minutes, with commit `9eba572`. Its library code is that of release 1.2.0.
 
 - Intel Core i7-7700, 3.6 GHz, 4 cores (8 threads, one run per thread), 32 GB memory
 - Windows 10, Oracle JDK 25.0.2 with its default settings
@@ -81,4 +81,4 @@ Another Gradle process was busy when the measurement started, so it may take les
 ./gradlew :omnius-examples:runMemory --args="--seed 101 --runs 50"
 ```
 
-The same code and options give the same table. The command takes about 20 minutes on the computer above. The table of the first settings comes from `--variant memory --seed 1 --runs 10` at commit `d062546`, that of the kept settings from the same options at commit `ad4cdbb`.
+The code of commit `9eba572` with these options gives the same table. The command takes about 20 minutes on the computer above. The table of the first settings comes from `--variant memory --seed 1 --runs 10` at commit `d062546`, that of the kept settings from the same options at commit `ad4cdbb`.
