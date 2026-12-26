@@ -158,8 +158,7 @@ If your program uses JavaFX, take `omnius-viewer-javafx` instead of `omnius-view
 
 Your project also needs `repositories { mavenCentral() }`, because Gson comes from there.
 
-**From GitHub Packages**, with Gradle. This also works in the CI of other private repositories. You need a personal access token
-(classic) with the scope `read:packages`; the `GITHUB_TOKEN` of another repository is not enough. Add this to your `build.gradle`:
+**From GitHub Packages**, with Gradle. GitHub asks for a token even though the packages are public. Add this to your `build.gradle`:
 
 ```groovy
 repositories {
@@ -167,8 +166,8 @@ repositories {
     maven {
         url = 'https://maven.pkg.github.com/LordRaptor/omnius'
         credentials {
-            username = 'LordRaptor' // the owner of the token
-            password = System.getenv('PACKAGES_TOKEN') ?: findProperty('packagesToken')
+            username = System.getenv('GITHUB_ACTOR') ?: findProperty('packagesUser')
+            password = System.getenv('GITHUB_TOKEN') ?: findProperty('packagesToken')
         }
         content { includeGroup 'lu.unreal' }
     }
@@ -180,13 +179,22 @@ dependencies {
 }
 ```
 
-Replace `VERSION` with a release after 1.0.0, which is not in GitHub Packages. On your computer, put `packagesToken=...` into
-`~/.gradle/gradle.properties`. In GitHub Actions, save the token as a secret and pass it to the step that runs Gradle:
+Replace `VERSION` with a [release](https://github.com/LordRaptor/omnius/releases) after 1.0.0, which is not in GitHub Packages.
+
+In GitHub Actions, the token that every workflow has is enough. Pass it to the step that runs Gradle:
 
 ```yaml
 - run: ./gradlew build
   env:
-    PACKAGES_TOKEN: ${{ secrets.PACKAGES_TOKEN }}
+    GITHUB_TOKEN: ${{ github.token }}
+```
+
+On your computer, create a personal access token (classic) with the scope `read:packages`. Put it into
+`~/.gradle/gradle.properties`, together with your GitHub name:
+
+```properties
+packagesUser=...
+packagesToken=...
 ```
 
 **As jars** from the releases on GitHub: `omnius-core`, and `omnius-viewer` if you want it. For JavaFX you need
