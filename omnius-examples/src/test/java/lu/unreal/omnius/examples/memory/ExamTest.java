@@ -1,6 +1,7 @@
 package lu.unreal.omnius.examples.memory;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
@@ -18,6 +19,7 @@ class ExamTest {
     // The ids of the nodes: the inputs, the bias, then the outputs.
     private static final int LEFT = 0;
     private static final int RIGHT = 1;
+    private static final int BIAS = 3;
     private static final int LEFT_OUT = 4;
     private static final int RIGHT_OUT = 5;
 
@@ -55,6 +57,24 @@ class ExamTest {
     }
 
     @Test
+    void aLeadBelowTheLeastOneIsWrong() {
+        // The bias alone puts the right output about 0.05 ahead, so only the cases with the answer "right" are asked.
+        Genome genome = genome(BrainKind.withMemory(), connection(0, BIAS, RIGHT_OUT, 0.05));
+        List<Case> cases = shortRecall().stream().filter(Case::right).toList();
+
+        Exam.Result result = new Exam(cases).take(genome);
+
+        assertEquals(0.0, result.correctShare());
+        assertTrue(result.score() > 0.125, () -> "score: " + result.score());
+    }
+
+    @Test
+    void rejectsAnEmptyListOfCases() {
+        var problem = assertThrows(IllegalArgumentException.class, () -> new Exam(List.of()));
+        assertTrue(problem.getMessage().contains("cases"), problem::getMessage);
+    }
+
+    @Test
     void casesDoNotAffectEachOther() {
         // Two cases of one side and one of the other: a brain that isn't reset keeps the answer of the first case,
         // which is right more often in one order than in the other.
@@ -77,7 +97,7 @@ class ExamTest {
                 node(0, NodeType.INPUT, Activation.IDENTITY),
                 node(1, NodeType.INPUT, Activation.IDENTITY),
                 node(2, NodeType.INPUT, Activation.IDENTITY),
-                node(3, NodeType.BIAS, Activation.IDENTITY),
+                node(BIAS, NodeType.BIAS, Activation.IDENTITY),
                 node(LEFT_OUT, NodeType.OUTPUT, Activation.TANH),
                 node(RIGHT_OUT, NodeType.OUTPUT, Activation.TANH));
         return Genome.of(kind, nodes, List.of(connections));

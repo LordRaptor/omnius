@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.TreeSet;
 import lu.unreal.omnius.neat.SeededRandom;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -58,16 +59,19 @@ class LevelTest {
     @ParameterizedTest
     @EnumSource(Level.class)
     void theOtherTicksHaveSmallNoise(Level level) {
-        double largest = 0;
+        double largestLeft = 0;
+        double largestRight = 0;
         for (Case test : cases(level)) {
             for (double[] tick : test.inputs()) {
                 if (!isSignal(tick)) {
                     assertTrue(Math.abs(tick[0]) <= 0.1 && Math.abs(tick[1]) <= 0.1);
-                    largest = Math.max(largest, Math.abs(tick[0]));
+                    largestLeft = Math.max(largestLeft, Math.abs(tick[0]));
+                    largestRight = Math.max(largestRight, Math.abs(tick[1]));
                 }
             }
         }
-        assertTrue(largest > 0);
+        assertTrue(largestLeft > 0);
+        assertTrue(largestRight > 0);
     }
 
     @ParameterizedTest
@@ -75,21 +79,34 @@ class LevelTest {
     void theWaitsBetweenTheSignalsHaveTheRightLengths(Level level) {
         // A recall case has one wait, between the signal and the question. A counting case has its waits between
         // the signals, and the question follows directly after the last one.
+        var waits = new TreeSet<Integer>();
         for (Case test : cases(level)) {
             List<Integer> signals = signalTicks(test);
             int question = test.inputs().length - 3;
             assertEquals(0, signals.getFirst());
             switch (level) {
-                case SHORT_RECALL -> assertBetween(5, 10, question - 1);
-                case LONG_RECALL -> assertBetween(30, 60, question - 1);
+                case SHORT_RECALL, LONG_RECALL -> waits.add(question - 1);
                 case SHORT_COUNTING, LONG_COUNTING -> {
                     assertEquals(question - 1, signals.getLast());
                     for (int i = 1; i < signals.size(); i++) {
-                        assertBetween(0, 3, signals.get(i) - signals.get(i - 1) - 1);
+                        waits.add(signals.get(i) - signals.get(i - 1) - 1);
                     }
                 }
             }
         }
+        // All of them are in the range, and both of its ends occur.
+        int least = switch (level) {
+            case SHORT_RECALL -> 5;
+            case LONG_RECALL -> 30;
+            case SHORT_COUNTING, LONG_COUNTING -> 0;
+        };
+        int most = switch (level) {
+            case SHORT_RECALL -> 10;
+            case LONG_RECALL -> 60;
+            case SHORT_COUNTING, LONG_COUNTING -> 3;
+        };
+        assertEquals(least, waits.first());
+        assertEquals(most, waits.last());
     }
 
     @ParameterizedTest

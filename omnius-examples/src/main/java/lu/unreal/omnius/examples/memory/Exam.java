@@ -17,6 +17,9 @@ final class Exam {
     private final List<Case> cases;
 
     Exam(List<Case> cases) {
+        if (cases.isEmpty()) {
+            throw new IllegalArgumentException("there must be cases: " + cases);
+        }
         this.cases = List.copyOf(cases);
     }
 

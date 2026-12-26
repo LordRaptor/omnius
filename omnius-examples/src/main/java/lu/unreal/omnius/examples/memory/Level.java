@@ -37,6 +37,11 @@ enum Level {
         return label;
     }
 
+    /** Whether there is just one signal to remember, not several to count. */
+    private boolean isRecall() {
+        return signals == 1;
+    }
+
     /** Draws new cases, half of them with each answer. */
     List<Case> cases(int count, RandomGenerator random) {
         if (count % 2 != 0) {
@@ -55,7 +60,7 @@ enum Level {
         for (int i = 0; i < sides.length; i++) {
             ticks.add(sides[i] ? new double[] {0, 1, 0} : new double[] {1, 0, 0});
             // The last signal of a counting task has no wait: the question follows directly.
-            if (signals == 1 || i < sides.length - 1) {
+            if (isRecall() || i < sides.length - 1) {
                 for (int wait = random.nextInt(leastWait, mostWait + 1); wait > 0; wait--) {
                     ticks.add(silence(0, random));
                 }
