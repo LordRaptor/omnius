@@ -6,7 +6,6 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
@@ -42,12 +41,35 @@ class MemoryBenchmarkTest {
     }
 
     @Test
-    void countsTheSolvedRunsAndTakesTheMedian() {
-        // The seed decides how a run ends, so that the table is known.
-        MemoryBenchmark.Training training = (level, variant, seed, mostGenerations) ->
-                new MemoryRun(level, variant, seed, seed < 7, seed < 7 ? (int) seed : mostGenerations, 0);
+    void everyRowHasTheRunsOfItsTaskAndBrain() {
+        // Each task and brain has its own number of solved runs and of generations.
+        MemoryBenchmark.Training training = (level, variant, seed, mostGenerations) -> {
+            int row = level.ordinal() * Variant.values().length + variant.ordinal();
+            return new MemoryRun(level, variant, seed, seed <= row, 10 * (row + 1), 0);
+        };
 
-        assertEquals("| recall, long | memory | 2 of 3 | 6.0 |",
+        assertEquals(List.of(
+                "| Task | Brain | Solved | Median generations |",
+                "|---|---|---|---|",
+                "| recall, short | without memory | 0 of 8 | 10.0 |",
+                "| recall, short | memory | 1 of 8 | 20.0 |",
+                "| recall, long | without memory | 2 of 8 | 30.0 |",
+                "| recall, long | memory | 3 of 8 | 40.0 |",
+                "| counting, short | without memory | 4 of 8 | 50.0 |",
+                "| counting, short | memory | 5 of 8 | 60.0 |",
+                "| counting, long | without memory | 6 of 8 | 70.0 |",
+                "| counting, long | memory | 7 of 8 | 80.0 |"),
+                lines(training, "--runs", "8"));
+    }
+
+    @Test
+    void countsTheSolvedRunsAndTakesTheMedian() {
+        // The seed decides how a run ends, so that the table is known. A later seed takes fewer generations, so that
+        // the runs finish out of the order of their generations.
+        MemoryBenchmark.Training training = (level, variant, seed, mostGenerations) ->
+                new MemoryRun(level, variant, seed, seed < 7, seed < 7 ? 10 - (int) seed : mostGenerations, 0);
+
+        assertEquals("| recall, long | memory | 2 of 3 | 5.0 |",
                 lastRow(training, "--level", "long-recall", "--variant", "memory", "--seed", "5", "--runs", "3"));
         // The mean of the middle two of 4, 5, 6 and 300.
         assertEquals("| recall, long | memory | 3 of 4 | 5.5 |",
@@ -85,7 +107,7 @@ class MemoryBenchmarkTest {
         };
 
         var problem = assertThrows(IllegalArgumentException.class,
-                () -> MemoryBenchmark.run(stream(text), training, options.split(" ")));
+                () -> MemoryBenchmark.run(stream(text), training, 1, options.split(" ")));
 
         assertTrue(problem.getMessage().contains(named), problem::getMessage);
         assertEquals(0, text.size());
@@ -93,8 +115,6 @@ class MemoryBenchmarkTest {
 
     @Test
     void aFailingRunFailsTheProgram() throws InterruptedException {
-        // With one thread, the failing run would wait for the one that never ends.
-        assumeTrue(Runtime.getRuntime().availableProcessors() > 1);
         var text = new ByteArrayOutputStream();
         var failure = new IllegalStateException("broken");
         var started = new CountDownLatch(1);
@@ -115,7 +135,8 @@ class MemoryBenchmarkTest {
 
         var problem = assertTimeoutPreemptively(Duration.ofSeconds(10),
                 () -> assertThrows(IllegalStateException.class, () -> MemoryBenchmark.run(stream(text), training,
-                        "--level", "short-recall", "--variant", "memory", "--runs", "2")));
+                        // With one thread, the failing run would wait for the one that never ends.
+                        2, "--level", "short-recall", "--variant", "memory", "--runs", "2")));
 
         assertAll(
                 () -> assertSame(failure, problem.getCause()),
@@ -131,9 +152,14 @@ class MemoryBenchmarkTest {
     }
 
     private static String lastRow(MemoryBenchmark.Training training, String... options) {
+        return lines(training, options).getLast();
+    }
+
+    /** The table of the runs of a stub, which finish in the order of their seeds on one thread. */
+    private static List<String> lines(MemoryBenchmark.Training training, String... options) {
         var text = new ByteArrayOutputStream();
-        MemoryBenchmark.run(stream(text), training, options);
-        return text.toString(StandardCharsets.UTF_8).lines().toList().getLast();
+        MemoryBenchmark.run(stream(text), training, 1, options);
+        return text.toString(StandardCharsets.UTF_8).lines().toList();
     }
 
     private static PrintStream stream(ByteArrayOutputStream text) {

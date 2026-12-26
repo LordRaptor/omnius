@@ -34,7 +34,7 @@ public final class MemoryBenchmark {
     }
 
     static void run(PrintStream out, String... args) {
-        run(out, MemoryRun::train, args);
+        run(out, MemoryRun::train, Runtime.getRuntime().availableProcessors(), args);
     }
 
     /** Does one run. */
@@ -42,9 +42,10 @@ public final class MemoryBenchmark {
         MemoryRun train(Level level, Variant variant, long seed, int mostGenerations);
     }
 
-    static void run(PrintStream out, Training training, String... args) {
+    /** Trains on the given number of threads and prints the table. */
+    static void run(PrintStream out, Training training, int threads, String... args) {
         Options options = Options.parse(args);
-        List<MemoryRun> runs = trainAll(options, training);
+        List<MemoryRun> runs = trainAll(options, training, threads);
 
         out.println("| Task | Brain | Solved | Median generations |");
         out.println("|---|---|---|---|");
@@ -60,9 +61,9 @@ public final class MemoryBenchmark {
     }
 
     /** Trains one run per thread. If a run fails, the others are given up. */
-    private static List<MemoryRun> trainAll(Options options, Training training) {
+    private static List<MemoryRun> trainAll(Options options, Training training, int threads) {
         // Daemon threads, so that the runs that are still training don't keep a failed program alive.
-        ExecutorService pool = Executors.newFixedThreadPool(Runtime.getRuntime().availableProcessors(),
+        ExecutorService pool = Executors.newFixedThreadPool(threads,
                 Thread.ofPlatform().daemon().factory());
         try {
             var finished = new ExecutorCompletionService<MemoryRun>(pool);
