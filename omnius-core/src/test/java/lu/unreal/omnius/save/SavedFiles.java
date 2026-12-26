@@ -4,13 +4,20 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 
-/** The files that version 1 of the format wrote. They must never change, as they stand for the files of users. */
+/**
+ * The files that earlier versions of the library or of a format wrote. Those in {@code v1} are of version 1 of every
+ * format, those in {@code v2} contain a Neat of version 2. They must never change, as they stand for the files of users.
+ */
 final class SavedFiles {
     private SavedFiles() {
     }
 
     static String read(String name) {
-        try (var file = SavedFiles.class.getResourceAsStream("/lu/unreal/omnius/saved/v1/" + name + ".json")) {
+        return read("v1", name);
+    }
+
+    static String read(String folder, String name) {
+        try (var file = SavedFiles.class.getResourceAsStream("/lu/unreal/omnius/saved/" + folder + "/" + name + ".json")) {
             return new String(file.readAllBytes(), StandardCharsets.UTF_8);
         } catch (IOException e) {
             throw new UncheckedIOException(e);

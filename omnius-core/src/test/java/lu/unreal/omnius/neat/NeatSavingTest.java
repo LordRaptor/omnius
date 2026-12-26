@@ -2,6 +2,7 @@ package lu.unreal.omnius.neat;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -77,6 +78,7 @@ class NeatSavingTest {
         // All values differ, so that no two can be mixed up.
         var settings = Settings.builder(4, 3, BrainKind.withMemory(5))
                 .initialConnections(InitialConnections.NONE)
+                .randomInitialConnections(6)
                 .hiddenActivations(List.of(Activation.SINE, Activation.RELU, Activation.SINE))
                 .outputActivation(Activation.GAUSSIAN)
                 .mutateWeightsProbability(0.11)
@@ -102,6 +104,7 @@ class NeatSavingTest {
         assertEquals(3, actual.outputs());
         assertEquals(BrainKind.withMemory(5), actual.brainKind());
         assertEquals(InitialConnections.NONE, actual.initialConnections());
+        assertEquals(6, actual.randomInitialConnections());
         assertEquals(List.of(Activation.SINE, Activation.RELU, Activation.SINE), actual.hiddenActivations());
         assertEquals(Activation.GAUSSIAN, actual.outputActivation());
         assertEquals(0.11, actual.mutateWeightsProbability());
@@ -119,6 +122,11 @@ class NeatSavingTest {
         assertEquals(0.24, actual.weightCoefficient());
         assertEquals(25, actual.smallGenomeSize());
         assertEquals(0.26, actual.compatibilityThreshold());
+    }
+
+    @Test
+    void withoutRandomConnectionsSavesAreAsBefore() {
+        assertFalse(Neat.create(LIVELY, 3).toJson().contains("randomInitialConnections"));
     }
 
     @Test

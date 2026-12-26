@@ -4,6 +4,9 @@ package lu.unreal.omnius.neat;
 public enum InitialConnections {
     /** A connection with a random weight from every input and the bias to every output. */
     ALL,
-    /** No connections; evolution has to find the ones that are useful. */
+    /**
+     * No connections but the {@linkplain Settings#randomInitialConnections() random ones}, if any; evolution has to
+     * find the ones that are useful.
+     */
     NONE
 }

@@ -16,6 +16,7 @@ public final class Settings {
     private final int outputs;
     private final BrainKind brainKind;
     private final InitialConnections initialConnections;
+    private final int randomInitialConnections;
     private final List<Activation> hiddenActivations;
     private final Activation outputActivation;
     private final double mutateWeightsProbability;
@@ -39,6 +40,7 @@ public final class Settings {
         outputs = builder.outputs;
         brainKind = builder.brainKind;
         initialConnections = builder.initialConnections;
+        randomInitialConnections = builder.randomInitialConnections;
         hiddenActivations = List.copyOf(builder.hiddenActivations);
         outputActivation = builder.outputActivation;
         mutateWeightsProbability = builder.mutateWeightsProbability;
@@ -74,6 +76,7 @@ public final class Settings {
     public Builder toBuilder() {
         var builder = new Builder(inputs, outputs, brainKind);
         builder.initialConnections = initialConnections;
+        builder.randomInitialConnections = randomInitialConnections;
         builder.hiddenActivations = hiddenActivations;
         builder.outputActivation = outputActivation;
         builder.mutateWeightsProbability = mutateWeightsProbability;
@@ -100,6 +103,9 @@ public final class Settings {
         return builder(saved.integer("inputs"), saved.integer("outputs"),
                 new BrainKind(kind.flag("memory"), kind.integer("stepsPerTick")))
                 .initialConnections(saved.constant("initialConnections", InitialConnections.class))
+                // Version 1 knew no such setting.
+                .randomInitialConnections(saved.version() >= 2
+                        ? saved.integer("randomInitialConnections") : 0)
                 .hiddenActivations(saved.constants("hiddenActivations", Activation.class))
                 .outputActivation(saved.constant("outputActivation", Activation.class))
                 .mutateWeightsProbability(saved.number("mutateWeightsProbability"))
@@ -120,6 +126,12 @@ public final class Settings {
                 .build();
     }
 
+    /** {@return the oldest version of the Neat format that has all the settings in use} */
+    int formatVersion() {
+        return randomInitialConnections == 0 ? 1 : 2;
+    }
+
+    /** Writes the settings as in {@link #formatVersion()}. */
     void write(SaveWriter out) {
         out.integer("inputs", inputs);
         out.integer("outputs", outputs);
@@ -128,6 +140,9 @@ public final class Settings {
             kind.integer("stepsPerTick", brainKind.stepsPerTick());
         });
         out.constant("initialConnections", initialConnections);
+        if (formatVersion() >= 2) {
+            out.integer("randomInitialConnections", randomInitialConnections);
+        }
         out.constants("hiddenActivations", hiddenActivations);
         out.constant("outputActivation", outputActivation);
         out.number("mutateWeightsProbability", mutateWeightsProbability);
@@ -165,6 +180,11 @@ public final class Settings {
     /** {@return which connections a new genome starts with} */
     public InitialConnections initialConnections() {
         return initialConnections;
+    }
+
+    /** {@return how many random connections a new genome starts with} */
+    public int randomInitialConnections() {
+        return randomInitialConnections;
     }
 
     /** {@return the functions of new hidden nodes, at least one} */
@@ -260,6 +280,7 @@ public final class Settings {
 
         // The default values.
         private InitialConnections initialConnections = InitialConnections.ALL;
+        private int randomInitialConnections = 0;
         private List<Activation> hiddenActivations = List.of(Activation.STEEP_SIGMOID);
         private Activation outputActivation = Activation.STEEP_SIGMOID;
         private double mutateWeightsProbability = 0.8;
@@ -292,6 +313,20 @@ public final class Settings {
          */
         public Builder initialConnections(InitialConnections value) {
             initialConnections = value;
+            return this;
+        }
+
+        /**
+         * How many random connections a new genome starts with. Each genome gets its own, each between another pair of
+         * an input or the bias and an output, with a random weight. This needs {@link InitialConnections#NONE}.
+         * There can be at most as many as {@link InitialConnections#ALL} gives. The
+         * default is 0.
+         *
+         * @param value the new value
+         * @return this builder
+         */
+        public Builder randomInitialConnections(int value) {
+            randomInitialConnections = value;
             return this;
         }
 
@@ -509,6 +544,14 @@ public final class Settings {
                     (long) inputs + outputs);
             check(brainKind != null, "brain kind must not be null", null);
             check(initialConnections != null, "initialConnections must not be null", null);
+            check(randomInitialConnections >= 0, "randomInitialConnections must be at least 0",
+                    randomInitialConnections);
+            check(randomInitialConnections == 0 || initialConnections == InitialConnections.NONE,
+                    "randomInitialConnections needs initialConnections NONE, because ALL leaves none to add",
+                    randomInitialConnections);
+            long possible = (inputs + 1L) * outputs;
+            check(randomInitialConnections <= possible, "randomInitialConnections must be at most " + possible
+                    + ", the connections from the inputs and the bias to the outputs", randomInitialConnections);
             check(hiddenActivations != null && !hiddenActivations.isEmpty()
                     && hiddenActivations.stream().allMatch(activation -> activation != null),
                     "hiddenActivations must list at least one function and no null", hiddenActivations);
