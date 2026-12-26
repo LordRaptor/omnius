@@ -67,8 +67,9 @@ stays on. Only the last of these ticks counts, so that a hidden node has time to
 - **Counting:** an odd number of signals, each left or right at random and each one tick long, with 0 to 3 empty ticks between
   them. The question is which side came more often. Two levels: 5 signals, and 15.
 
-During the wait, every signal input also gets small random noise (evenly spread within ±0.1), so that a brain can't rely on
-perfect silence.
+In every tick without a signal, both signal inputs get small random noise (evenly spread within ±0.1), so that a brain can't rely
+on perfect silence. That includes the waits, the empty ticks between signals and the ticks of the question. In the counting task
+the question follows directly after the last signal.
 
 - **Training cases:** 40 per generation, half with each answer, new in every generation but the same for all genomes of one.
 - **Fitness:** the share of correct cases, plus a smaller part that rewards the right output for being ahead, so that there is a
@@ -83,8 +84,9 @@ perfect silence.
 3. Memory with `keep`. Added in part 2.
 
 All variants share the same settings: population 150, at most 300 generations, `TANH` hidden nodes, and otherwise the defaults of
-the library *(call)*. If today's memory solves everything or nothing at every level, change the difficulty of the tasks **before**
-part 2 starts, and record that in the results. After that, tasks and shared settings are fixed.
+the library *(call)*. Before part 2 starts, check the difficulty with today's memory on seeds 1 to 10 only. If every level is at an
+extreme, solved by all runs or by none, in any mixture, change the difficulty until at least one level lies in between, and record
+that in the results. After that, tasks and shared settings are fixed, and only then is the published table made.
 
 ### Results
 
@@ -178,8 +180,9 @@ Fixed before the results are known. `keep` counts as a clear benefit if, in the 
   quarter fewer generations in the median, **and**
 - on no level it solves more than 5 runs fewer.
 
-For the benchmark, `changeKeepProbability` is 0.1. Other values from 0.03 to 0.3 may be tried with seeds 1 to 10 only. If the result
-is not a clear benefit, the owner gets the numbers and a recommendation not to release, and decides.
+`changeKeepProbability` for the table is chosen with seeds 1 to 10 only, from 0.03, 0.1 and 0.3: the value that solves the most runs
+over all levels, or 0.1 if they are equal. It is fixed and committed before any of the seeds 101 to 150 run with `keep`, and the results
+show all three. That table is made once and decides. If the result is not a clear benefit, the owner gets the numbers and a recommendation not to release, and decides.
 
 ## Delivery
 
