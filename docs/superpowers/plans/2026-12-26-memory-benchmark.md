@@ -50,7 +50,7 @@ Exactly half of the cases have each answer (`count` must be even, else `IllegalA
 
 `lead` is the correct output minus the other one, in the last tick. A case is correct if `lead >= 0.1`. `score = correctShare + 0.25 × mean of (clamp(lead, −1, 1) + 1) / 2`.
 
-- [ ] **Step 1: Write the failing tests.** `LevelTest`, for every level with 200 cases: half have each answer; the number of ticks lies in 9..14, 34..64, 8..20 and 18..74; `answerNow` is 1 in exactly the last three ticks; the number of signals is 1, 1, 5 and 15, and their majority matches `right`; every other signal input is within ±0.1 and not all are 0; the same random state gives the same cases; an odd count is rejected. `ExamTest`, with hand-made genomes (see step 3):
+- [ ] **Step 1: Write the failing tests.** `LevelTest`, for every level with 200 cases: half have each answer; the number of ticks lies in 9..14, 34..64, 8..20 and 18..60; `answerNow` is 1 in exactly the last three ticks; the number of signals is 1, 1, 5 and 15, and their majority matches `right`; every other signal input is within ±0.1 and not all are 0; the same random state gives the same cases; an odd count is rejected. `ExamTest`, with hand-made genomes (see step 3):
   - `aLoopSolvesShortRecall`: `correctShare == 1.0` on 200 cases.
   - `withoutMemoryHalfAtMostIsRight`: a memoryless genome gets at most 0.55 on short recall.
   - `equalOutputsAreWrong`: a genome without connections gives `correctShare == 0.0` and `score == 0.125`.
