@@ -222,6 +222,7 @@ uses the `Neat` meanwhile.
 
 `tick(inputs, outputs)` with two arrays allocates no memory. 10,000 brains of about 20 nodes and 50 connections tick in about 6 ms on
 one core of an older desktop computer; see the [measurements](docs/benchmarks/brains.md).
+There are also [measurements of how well they remember](docs/benchmarks/memory.md).
 
 ## Settings
 
