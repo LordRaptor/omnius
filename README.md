@@ -229,7 +229,7 @@ Everything but the inputs, the outputs and the kind of brain has a default. The 
 all of them. You may want to change these first:
 
 - `outputActivation`: outputs are between 0 and 1 by default. `TANH` gives -1 to 1.
-- `initialConnections`: new genomes connect every input to every output. With many inputs, start with `InitialConnections.NONE`.
+- `initialConnections`: new genomes connect every input to every output. With many inputs, start with `InitialConnections.NONE`, and with a few random ones of `randomInitialConnections` if you like.
 - `compatibilityThreshold`: how different two genomes can be and still count as similar.
 
 The library adds one input of its own to every network, the bias, which is always 1.

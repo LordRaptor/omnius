@@ -69,7 +69,7 @@ class DamagedFilesTest {
     @ParameterizedTest
     @ValueSource(strings = {"genome", "neat", "brain", "speciation", "trainer"})
     void noticesAnUnknownVersion(String name) {
-        for (String version : List.of("0", "2", "-1", "1.5", "\"1\"")) {
+        for (String version : List.of("0", "99", "-1", "1.5", "\"1\"")) {
             String json = SavedFiles.read(name).replaceFirst("\"version\":1", "\"version\":" + version);
             assertRejected(name, loader(name), json, "version " + version);
         }

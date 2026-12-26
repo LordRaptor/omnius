@@ -34,13 +34,14 @@ about an eighth.
 ## Rules for all documents
 
 - A document is a JSON object that starts with `format`, the kind of document, and `version`, the version of that format. Each of the
-  five formats has its own version number; all are 1 now. A document can be a field of any other JSON document. The order of the fields doesn't matter when loading.
+  five formats has its own version number. All are 1 now, except that a Neat can also be 2, see below. A document can be a field of any other JSON document. The order of the fields doesn't matter when loading.
 - Where a document contains another one, that is complete too, with its own `format` and `version`.
 - All fields described below must be there, unless it says otherwise. Fields that are not described here are ignored.
 - Numbers are written so that they are read back exactly. 64-bit whole numbers are strings, such as `"seed":"42"`.
 - Constants are saved by name, such as `"RELU"`.
 - Text that breaks these rules, or whose values don't fit together, gives a `SaveFormatException` that names the document and the
   problem. So does an unknown version.
+- A document is written in the oldest version that can hold its values, so that older versions of the library can read it if possible.
 
 **What later versions promise:** every version of this library from 1.0.0 on reads the documents that earlier ones wrote. If that
 ever has to end for an old format version, it is a breaking change, with a new major version of the library.
@@ -85,9 +86,13 @@ an older version would otherwise load the document, ignore the field and evolve 
 
 ## Neat: `omnius-neat`
 
+Version 2, since 1.3.0, has the setting `randomInitialConnections`. It is only written if that isn't 0; otherwise the document is of
+version 1, exactly as before. Older versions of the library reject version 2, because they would ignore the setting. In a document of
+version 1, the field means nothing.
+
 | Field | Meaning |
 |---|---|
-| `settings` | All values of `Settings`, by the names of its methods. `initialConnections` is `ALL` or `NONE` |
+| `settings` | All values of `Settings`, by the names of its methods. `initialConnections` is `ALL` or `NONE`. `randomInitialConnections` is only there in version 2 |
 | `seed` | The seed of the run, a string |
 | `randomState` | The four numbers of the random generator's state, strings |
 | `history.nextInnovation` | The number of the next new connection, above all numbers ever given |

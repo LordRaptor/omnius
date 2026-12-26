@@ -38,14 +38,15 @@ public final class SavedObject {
      * @param <T> the type of the result
      * @param json the text
      * @param format the kind of document it must be
-     * @param version the version of that format it must have
+     * @param newestVersion the newest version of that format this library writes; it reads all versions from 1 to this
+     *        one, and the reader can ask for the {@link #version()} of the document
      * @param reader makes the result from the document; an {@link IllegalArgumentException} it throws means that the
      *        document is invalid
      * @return what the reader returned
      * @throws IllegalArgumentException if the text is {@code null}
      * @throws SaveFormatException if the document is invalid
      */
-    public static <T> T read(String json, String format, int version, Function<SavedObject, T> reader) {
+    public static <T> T read(String json, String format, int newestVersion, Function<SavedObject, T> reader) {
         if (json == null) {
             throw new IllegalArgumentException("json must not be null");
         }
@@ -58,15 +59,26 @@ public final class SavedObject {
             if (!actual.equals(format)) {
                 throw document.invalid("its format is " + actual);
             }
-            int actualVersion = document.integer("version");
-            if (actualVersion != version) {
-                throw document.invalid("version " + actualVersion + " is unknown; this library reads version " + version
+            int version = document.version();
+            if (version < 1 || version > newestVersion) {
+                throw document.invalid("version " + version + " is unknown; this library reads "
+                        + (newestVersion == 1 ? "version 1" : "versions 1 to " + newestVersion)
                         + ", so the document may come from a newer one");
             }
             return reader.apply(document);
         } catch (IllegalArgumentException e) {
             throw new SaveFormatException(message(format, e.getMessage()), e);
         }
+    }
+
+    /**
+     * The version of the format of the whole document, also for an object within it. Fields that an earlier version did
+     * not have must not be read from its documents, even if they are there, because that version ignored them.
+     *
+     * @return the version
+     */
+    public int version() {
+        return parent == null ? integer("version") : parent.version();
     }
 
     /**

@@ -3,7 +3,9 @@ package lu.unreal.omnius.neat;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import lu.unreal.omnius.genome.Activation;
 import lu.unreal.omnius.genome.ConnectionGene;
 import lu.unreal.omnius.genome.Genome;
@@ -36,7 +38,8 @@ import lu.unreal.omnius.save.SaveFormatException;
  */
 public final class Neat {
     private static final String FORMAT = "omnius-neat";
-    private static final int FORMAT_VERSION = 1;
+    /** The newest version. Settings that an older one can hold are saved in that, so that older libraries read them. */
+    private static final int FORMAT_VERSION = 2;
 
     private final Settings settings;
     private final long seed;
@@ -97,7 +100,7 @@ public final class Neat {
      * @return the JSON text, for {@link #fromJson}
      */
     public String toJson() {
-        return SaveWriter.document(FORMAT, FORMAT_VERSION, out -> {
+        return SaveWriter.document(FORMAT, settings.formatVersion(), out -> {
             out.object("settings", settings::write);
             out.longText("seed", seed);
             out.longTexts("randomState", random.state());
@@ -148,8 +151,26 @@ public final class Neat {
                             mutation.newWeight(), true));
                 }
             }
+        } else {
+            for (long pair : randomPairs((bias + 1L) * settings.outputs(), settings.randomInitialConnections())) {
+                int source = (int) (pair / settings.outputs());
+                int target = firstOutput + (int) (pair % settings.outputs());
+                connections.add(new ConnectionGene(history.connection(source, target), source, target,
+                        mutation.newWeight(), true));
+            }
         }
         return Genome.of(settings.brainKind(), nodes, connections);
+    }
+
+    /** {@return different numbers from 0 to below the total, with every set of them equally likely} */
+    private Set<Long> randomPairs(long total, int count) {
+        var chosen = new LinkedHashSet<Long>();
+        for (long last = total - count; last < total; last++) {
+            if (!chosen.add(random.nextLong(last + 1))) {
+                chosen.add(last);
+            }
+        }
+        return chosen;
     }
 
     /**

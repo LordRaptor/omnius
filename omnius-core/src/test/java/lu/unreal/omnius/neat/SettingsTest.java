@@ -34,6 +34,7 @@ class SettingsTest {
         assertEquals(2, settings.outputs());
         assertEquals(BrainKind.withoutMemory(), settings.brainKind());
         assertEquals(InitialConnections.ALL, settings.initialConnections());
+        assertEquals(0, settings.randomInitialConnections());
         assertEquals(List.of(Activation.STEEP_SIGMOID), settings.hiddenActivations());
         assertEquals(Activation.STEEP_SIGMOID, settings.outputActivation());
         assertEquals(0.8, settings.mutateWeightsProbability());
@@ -56,6 +57,7 @@ class SettingsTest {
     private static Settings.Builder changed() {
         return Settings.builder(4, 5, BrainKind.withMemory(2))
                 .initialConnections(InitialConnections.NONE)
+                .randomInitialConnections(9)
                 .hiddenActivations(List.of(Activation.RELU, Activation.SINE))
                 .outputActivation(Activation.TANH)
                 .mutateWeightsProbability(0.11)
@@ -76,7 +78,7 @@ class SettingsTest {
     }
 
     private static List<Object> values(Settings s) {
-        return List.of(s.inputs(), s.outputs(), s.brainKind(), s.initialConnections(), s.hiddenActivations(),
+        return List.of(s.inputs(), s.outputs(), s.brainKind(), s.initialConnections(), s.randomInitialConnections(), s.hiddenActivations(),
                 s.outputActivation(), s.mutateWeightsProbability(), s.replaceWeightProbability(),
                 s.addNodeProbability(), s.addConnectionProbability(), s.removeConnectionProbability(),
                 s.changeActivationProbability(), s.enableConnectionProbability(), s.weightNudge(), s.weightLimit(),
@@ -86,7 +88,7 @@ class SettingsTest {
 
     @Test
     void keepsEverySettingThroughToBuilder() {
-        List<Object> expected = List.of(4, 5, BrainKind.withMemory(2), InitialConnections.NONE,
+        List<Object> expected = List.of(4, 5, BrainKind.withMemory(2), InitialConnections.NONE, 9,
                 List.of(Activation.RELU, Activation.SINE), Activation.TANH,
                 0.11, 0.12, 0.13, 0.14, 0.15, 0.16, 1.0, 0.0, 3.0, 0.17, 0.18, 0.19, 7, 0.21, 0.22);
         var settings = changed().build();
@@ -144,6 +146,12 @@ class SettingsTest {
         assertRejected("compatibilityThreshold", builder -> builder.compatibilityThreshold(0));
         assertRejected("smallGenomeSize", builder -> builder.smallGenomeSize(-1));
         assertRejected("initialConnections", builder -> builder.initialConnections(null));
+        assertRejected("randomInitialConnections needs initialConnections NONE",
+                builder -> builder.randomInitialConnections(1));
+        for (int value : new int[] {-1, 9}) {
+            assertRejected("randomInitialConnections", builder -> builder
+                    .initialConnections(InitialConnections.NONE).randomInitialConnections(value));
+        }
         assertRejected("outputActivation", builder -> builder.outputActivation(null));
         assertRejected("hiddenActivations", builder -> builder.hiddenActivations(null));
         assertRejected("hiddenActivations", builder -> builder.hiddenActivations(List.of()));
