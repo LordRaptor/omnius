@@ -23,6 +23,14 @@ tasks.register('runXor', JavaExec) {
     mainClass = 'lu.unreal.omnius.examples.xor.Xor'
 }
 
+// For example: gradlew :omnius-examples:runMemory --args="--level short-recall --runs 3"
+tasks.register('runMemory', JavaExec) {
+    description = 'Measures how well evolved brains remember, and prints a table.'
+    group = 'examples'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'lu.unreal.omnius.examples.memory.MemoryBenchmark'
+}
+
 // For example: gradlew :omnius-examples:runSurvival --args="--seed 3 --save world.json"
 tasks.register('runSurvival', JavaExec) {
     description = 'Runs a world of creatures that evolve.'

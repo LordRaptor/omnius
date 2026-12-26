@@ -423,6 +423,7 @@ The programs are in [`omnius-examples`](omnius-examples/src/main/java/lu/unreal/
 |---|---|
 | `./gradlew :omnius-examples:runXor` | Trains a network to compute XOR, the usual first test for NEAT, and shows it |
 | `./gradlew :omnius-examples:runSurvival` | Opens a world of creatures that search for food, breed and die. Click one to see its brain |
+| `./gradlew :omnius-examples:runMemory` | Measures how well evolved brains remember, and prints a table. It takes a while |
 
 Add options with `--args`:
 
