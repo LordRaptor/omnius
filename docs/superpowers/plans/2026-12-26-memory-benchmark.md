@@ -33,6 +33,9 @@
 
 ### Task 1: The tasks and how they are marked
 
+> Calibration in task 4 replaced some numbers below: long recall now waits 100 to 200 ticks, and counting has 3 (short) or 7 (long)
+> signals. The spec has the current ones.
+
 **Files:**
 - Create: `omnius-examples/src/main/java/lu/unreal/omnius/examples/memory/Level.java`, `Case.java`, `Exam.java`
 - Test: `omnius-examples/src/test/java/lu/unreal/omnius/examples/memory/LevelTest.java`, `ExamTest.java`
