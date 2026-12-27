@@ -222,6 +222,7 @@ uses the `Neat` meanwhile.
 
 `tick(inputs, outputs)` with two arrays allocates no memory. 10,000 brains of about 20 nodes and 50 connections tick in about 6 ms on
 one core of an older desktop computer; see the [measurements](docs/benchmarks/brains.md).
+There are also [measurements of how well they remember](docs/benchmarks/memory.md).
 
 ## Settings
 
@@ -423,15 +424,20 @@ The programs are in [`omnius-examples`](omnius-examples/src/main/java/lu/unreal/
 |---|---|
 | `./gradlew :omnius-examples:runXor` | Trains a network to compute XOR, the usual first test for NEAT, and shows it |
 | `./gradlew :omnius-examples:runSurvival` | Opens a world of creatures that search for food, breed and die. Click one to see its brain |
+| `./gradlew :omnius-examples:runMemory` | Measures how well evolved brains remember, and prints a table. It takes a while |
 
 Add options with `--args`:
 
 | Option | Does | For |
 |---|---|---|
-| `--seed` | Starts another run | both |
-| `--headless` | Opens no window | both |
+| `--seed` | Starts another run. In the memory benchmark, the seed of the first run, 1 if not given | all three |
+| `--headless` | Opens no window | XOR, survival world |
 | `--ticks` | Runs this many ticks, before the window opens if there is one | survival world |
 | `--save`, `--load` | Saves the world at the end, or continues a saved one | survival world |
+| `--level` | Only this task: `short-recall`, `long-recall`, `short-counting` or `long-counting` | memory benchmark |
+| `--variant` | Only this kind of brain: `without-memory` or `memory` | memory benchmark |
+| `--runs` | Trains this many runs of each task and brain, 10 if not given | memory benchmark |
+| `--generations` | The most generations that a run trains, 300 if not given | memory benchmark |
 
 ```
 ./gradlew :omnius-examples:runSurvival --args="--seed 3 --save world.json"
