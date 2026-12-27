@@ -250,8 +250,7 @@ final class Mutation {
             return;
         }
         NodeGene node = pick(hidden);
-        nodes.set(nodes.indexOf(node),
-                new NodeGene(node.id(), node.type(), pick(settings.hiddenActivations()), node.origin()));
+        nodes.set(nodes.indexOf(node), node.withActivation(pick(settings.hiddenActivations())));
     }
 
     private static ConnectionGene withEnabled(ConnectionGene connection, boolean enabled) {

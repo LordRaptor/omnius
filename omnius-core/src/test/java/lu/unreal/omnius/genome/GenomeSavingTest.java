@@ -26,6 +26,10 @@ class GenomeSavingTest {
             + "\"connections\":[{\"innovation\":0,\"source\":0,\"target\":2,\"weight\":0.1,\"enabled\":false},"
             + "{\"innovation\":4,\"source\":0,\"target\":7,\"weight\":-2.5,\"enabled\":true}]}";
 
+    /** The same with a hidden node that forgets slowly. */
+    private static final String WITH_KEEP = JSON.replace("\"version\":1", "\"version\":2")
+            .replace("\"RELU\"", "\"RELU\",\"keep\":0.75");
+
     private static void assertRejected(String json, String... messageParts) {
         var failure = assertThrows(SaveFormatException.class, () -> Genome.fromJson(json), json);
         for (String part : messageParts) {
@@ -43,6 +47,31 @@ class GenomeSavingTest {
     void writesTheDocumentedFormat() {
         assertEquals(JSON, GENOME.toJson());
         assertEquals(GENOME, Genome.fromJson(JSON));
+    }
+
+    @Test
+    void writesKeepInVersion2OnlyWhereItIsUsed() {
+        var nodes = GENOME.nodes().stream().map(node -> node.id() == 7 ? node.withKeep(0.75) : node).toList();
+        var genome = Genome.of(GENOME.brainKind(), nodes, GENOME.connections());
+        assertEquals(WITH_KEEP, genome.toJson());
+        assertEquals(genome, Genome.fromJson(WITH_KEEP));
+    }
+
+    @Test
+    void ignoresKeepInVersion1() {
+        for (String value : List.of("0.75", "1.0", "\"x\"", "null")) {
+            assertEquals(GENOME, Genome.fromJson(with("\"RELU\"", "\"RELU\",\"keep\":" + value)), value);
+        }
+    }
+
+    @Test
+    void checksKeepInVersion2() {
+        assertRejected(WITH_KEEP.replace("0.75", "1.0"), "node 7", "1.0");
+        assertRejected(WITH_KEEP.replace("0.75", "\"x\""), "nodes[3].keep", "x");
+        assertRejected(WITH_KEEP.replace("0.75", "null"), "nodes[3].keep", "null");
+        assertRejected(WITH_KEEP.replace("\"memory\":true,\"stepsPerTick\":2", "\"memory\":false,\"stepsPerTick\":1"),
+                "node 7", "0.75");
+        assertEquals(GENOME, Genome.fromJson(WITH_KEEP.replace(",\"keep\":0.75", "")));
     }
 
     @Test
@@ -77,7 +106,7 @@ class GenomeSavingTest {
     @Test
     void rejectsOtherDocumentsAndVersions() {
         assertRejected(with("omnius-genome", "omnius-neat"), "omnius-neat");
-        assertRejected(with("\"version\":1", "\"version\":2"), "version 2");
+        assertRejected(with("\"version\":1", "\"version\":3"), "version 3");
         assertRejected("{}", "format");
         assertRejected("[]");
         assertRejected("null");

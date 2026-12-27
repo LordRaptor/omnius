@@ -54,6 +54,20 @@ class SavedFilesTest {
     }
 
     @Test
+    void loadsAndContinuesAGenomeWithKeep() {
+        String json = SavedFiles.read("v2", "genome");
+        var genome = Genome.fromJson(json);
+        assertEquals(List.of(0.0, 0.0, 0.0, 0.75, 0.0, 0.0, 0.9),
+                genome.nodes().stream().map(NodeGene::keep).toList());
+        assertEquals(json, genome.toJson());
+        // Apart from that, it is the genome of version 1, so the state of that brain fits.
+        var brain = Brain.fromJson(genome, SavedFiles.read("brain"));
+        brain.tick(0.5, -1);
+        assertArrayEquals(new double[] {0.5, -1.0, 1.0, -0.5239711110758769,
+                -0.9908647307667295, -1.3348448523634668, -1.2817535236098843}, brain.nodeValues());
+    }
+
+    @Test
     void loadsAndContinuesABrain() {
         var brain = Brain.fromJson(Genome.fromJson(SavedFiles.read("genome")), SavedFiles.read("brain"));
         assertArrayEquals(new double[] {1, -1.5, 1, -0.2470047490469649, -0.575353574711266, -1.0947229401091843,

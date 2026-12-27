@@ -504,6 +504,19 @@ class MutationTest {
     }
 
     @Test
+    void changingAnActivationPreservesKeep() {
+        var hidden = new NodeGene(3, NodeType.HIDDEN, Activation.TANH, new SplitOrigin(0, 0), 0.5);
+        var parent = Genome.of(MEMORY, List.of(new NodeGene(0, NodeType.INPUT, Activation.IDENTITY, null),
+                new NodeGene(1, NodeType.BIAS, Activation.IDENTITY, null),
+                new NodeGene(2, NodeType.OUTPUT, Activation.TANH, null, 0.75), hidden), List.of());
+        var mutation = new Mutation(still(1, 1, MEMORY).changeActivationProbability(1)
+                .hiddenActivations(List.of(Activation.SINE)).build(), new InnovationHistory(3), new SeededRandom(1));
+        var nodes = new ArrayList<>(parent.nodes());
+        nodes.set(3, hidden.withActivation(Activation.SINE));
+        assertEquals(nodes, mutation.mutate(parent).nodes());
+    }
+
+    @Test
     void sameSeedGivesTheSameGenomes() {
         var settings = busy(MEMORY).build();
         assertEquals(lineage(Neat.create(settings, 16), 300), lineage(Neat.create(settings, 16), 300));
