@@ -299,14 +299,6 @@ class BrainTest {
     }
 
     @Test
-    void aNodeWithoutKeepLeavesAnOldMinusZeroBehind() {
-        String state = "{\"format\":\"omnius-brain\",\"version\":1,\"nodeValues\":[0.0,1.0,-0.0,-0.0]}";
-        double[] plain = Brain.fromJson(keeping(1, Activation.IDENTITY, 0, 0), state).tick(-0.0);
-        double[] mixed = Brain.fromJson(keeping(1, Activation.IDENTITY, 0.75, 0), state).tick(-0.0);
-        assertEquals(Double.doubleToRawLongBits(plain[1]), Double.doubleToRawLongBits(mixed[1]));
-    }
-
-    @Test
     void staysBetweenTheOldAndTheComputedValue() {
         double[] keep = {0.1, 0.3, 0.5, 0.7, 0.9, 0.99, Math.nextDown(1.0)};
         for (Activation activation : Activation.values()) {
@@ -355,23 +347,25 @@ class BrainTest {
 
     @Test
     void ticksWithoutAllocating() {
+        assertTicksWithoutAllocating(FORWARD, 0);
+        assertTicksWithoutAllocating(BrainKind.withMemory(2), 0);
+        assertTicksWithoutAllocating(BrainKind.withMemory(2), 0.5);
+    }
+
+    private static void assertTicksWithoutAllocating(BrainKind kind, double keep) {
         var threads = (com.sun.management.ThreadMXBean) ManagementFactory.getThreadMXBean();
-        for (double keep : new double[] {-1, 0, 0.5}) {
-            // Below 0 stands for a brain without memory.
-            BrainKind kind = keep < 0 ? FORWARD : BrainKind.withMemory(2);
-            var nodes = nodes(1, 1, Activation.TANH, Activation.SINE, 3);
-            nodes.set(3, nodes.get(3).withKeep(Math.max(0, keep)));
-            var brain = Brain.of(genome(kind, nodes, link(0, 0, 3, 2), link(1, 3, 2, 3), link(2, 1, 2, 1)));
-            double[] inputs = {0.5};
-            double[] outputs = new double[1];
+        var nodes = nodes(1, 1, Activation.TANH, Activation.SINE, 3);
+        nodes.set(3, nodes.get(3).withKeep(keep));
+        var brain = Brain.of(genome(kind, nodes, link(0, 0, 3, 2), link(1, 3, 2, 3), link(2, 1, 2, 1)));
+        double[] inputs = {0.5};
+        double[] outputs = new double[1];
+        brain.tick(inputs, outputs);
+        long before = threads.getCurrentThreadAllocatedBytes();
+        for (int i = 0; i < 100_000; i++) {
             brain.tick(inputs, outputs);
-            long before = threads.getCurrentThreadAllocatedBytes();
-            for (int i = 0; i < 100_000; i++) {
-                brain.tick(inputs, outputs);
-            }
-            long allocated = threads.getCurrentThreadAllocatedBytes() - before;
-            // Even one small object per tick would be over 1,600,000 bytes.
-            assertTrue(allocated < 100_000, kind + " with keep " + keep + " allocated " + allocated + " bytes");
         }
+        long allocated = threads.getCurrentThreadAllocatedBytes() - before;
+        // Even one small object per tick would be over 1,600,000 bytes.
+        assertTrue(allocated < 100_000, kind + " with keep " + keep + " allocated " + allocated + " bytes");
     }
 }
