@@ -63,7 +63,7 @@ class MemoryRunTest {
         assertEquals(List.of(Activation.TANH), settings.hiddenActivations());
         BrainKind kind = variant == Variant.WITHOUT_MEMORY ? BrainKind.withoutMemory() : BrainKind.withMemory(1);
         assertEquals(kind, settings.brainKind());
-        assertEquals(variant == Variant.KEEP ? 0.1 : 0, settings.changeKeepProbability());
+        assertEquals(variant == Variant.KEEP ? 0.3 : 0, settings.changeKeepProbability());
     }
 
     @Test

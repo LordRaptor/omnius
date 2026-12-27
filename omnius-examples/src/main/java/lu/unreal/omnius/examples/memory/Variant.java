@@ -12,7 +12,8 @@ enum Variant {
     /** Like {@link #MEMORY}, and evolution also changes how slowly the nodes forget. */
     KEEP("memory with keep", BrainKind.withMemory());
 
-    private static final double CHANGE_KEEP_PROBABILITY = 0.1;
+    // Chosen from 0.03, 0.1 and 0.3 on the seeds 1 to 10, as the one that solves the most runs.
+    private static final double CHANGE_KEEP_PROBABILITY = 0.3;
 
     private final String label;
     private final BrainKind kind;
