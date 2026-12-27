@@ -32,10 +32,10 @@ import lu.unreal.omnius.viewer.internal.GenomePainter;
  * still be told apart. Without a brain the nodes are grey. Pointing at a node with the mouse shows its id, type,
  * activation function and current value.
  *
- * <p>Unlike most of JavaFX, {@link #showGenome}, {@link #showBrain}, {@link #clear}, {@link #setInputLabels},
- * {@link #setOutputLabels}, {@link #setShowDisabled} and {@link #setShowUnusedInputs} can be called from any thread,
- * also before JavaFX has started. They only hand over what to show and never wait for the drawing. The font, the colours and everything inherited
- * belong to the JavaFX thread as usual.
+ * <p>Unlike most of JavaFX, {@link #showGenome}, {@link #showBrain}, {@link #clear}, {@link #setInputLabels}, {@link
+ * #setOutputLabels}, {@link #setShowDisabled} and {@link #setShowUnusedInputs} can be called from any thread, also
+ * before JavaFX has started. They only hand over what to show and never wait for the drawing. The font, the colours and
+ * everything inherited belong to the JavaFX thread as usual.
  */
 public final class GenomeView extends Region {
     private static final Font FONT = Font.font(12);
