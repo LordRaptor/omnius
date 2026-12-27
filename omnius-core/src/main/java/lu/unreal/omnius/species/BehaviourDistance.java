@@ -7,8 +7,9 @@ package lu.unreal.omnius.species;
  * their own even if their genomes are alike.
  *
  * <p>Choose the weight along with the {@linkplain lu.unreal.omnius.neat.Settings#compatibilityThreshold() threshold}. If
- * all numbers in the signatures are between 0 and 1, the behaviour adds at most the weight, so with a weight below the
- * threshold it never separates two genomes on its own. A threshold that follows a {@linkplain
+ * all numbers in the signatures are between 0 and 1, the behaviour adds at most the weight. If they are between -1 and 1,
+ * like the outputs of {@link lu.unreal.omnius.genome.Activation#TANH}, it adds at most twice the weight. If that is below
+ * the threshold, the behaviour never separates two genomes on its own. A threshold that follows a {@linkplain
  * SpeciationSettings#targetSpecies() wanted number of species} can rise above any weight. It then still decides which
  * genomes are separated first, but not that they are.
  *
@@ -31,7 +32,9 @@ public final class BehaviourDistance {
      *
      * @param behaviour gives the signature of a genome
      * @param weight how much a mean difference of 1 adds to the distance, 0 or more. With 0, the behaviour doesn't count,
-     *        as with {@link #none()}, and the function is never called
+     *        as with {@link #none()}, and the function is never called. With a {@linkplain SpeciationSettings#targetSpecies()
+     *        wanted number of species}, the threshold can rise above what the behaviour adds, and genomes that behave
+     *        differently share a species again; a higher weight makes that less likely
      * @return the distance
      * @throws IllegalArgumentException if the behaviour is {@code null}, or the weight is negative or not finite
      */

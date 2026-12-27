@@ -322,12 +322,13 @@ Trainer resumed = Trainer.fromJson(trainer.toJson(), null, behaviour); // null k
 ```
 
 - **It doesn't promise that both survive.** We [measured](docs/benchmarks/behaviour.md) a small game with two equally good
-  strategies. With the default limits, one was still lost in nearly every run, only later. Without `populationStagnationLimit` and with the default fixed threshold, both lasted all
-  200 generations in most runs. Whether that gives better scores in the end was not measured.
+  strategies. With the default limits, one was still lost in nearly every run, only later. Without `populationStagnationLimit` and with the
+  default fixed threshold, both lasted all 200 generations in most runs. Whether that gives better scores in the end was not measured.
 - **Turn off `populationStagnationLimit`**, or raise it. When the best score hasn't improved for that long, only the two best species breed,
   and these may well play the same strategy.
 - **Watch the threshold** if you use a wanted number of species. It rises while there are too many, and above the weight's effect the
-  strategies share a species again. With outputs between 0 and 1, the behaviour adds at most the weight.
+  strategies share a species again. With outputs between 0 and 1, the behaviour adds at most the weight; with `TANH` outputs, which
+  are between -1 and 1, at most twice the weight.
 - The function must work for any genome at any time, because the trainer also compares with genomes of the generation before. It runs at
   most once per genome in every generation, after scoring, on one thread. The Javadoc of `Behaviour` has the other rules.
 - The situations may change between generations, for example to inputs recorded in the newest games. Save those yourself.
@@ -384,7 +385,7 @@ for (JsonElement element : saved.getAsJsonArray("creatures")) {
   to.
 - Save everything at the same moment, between two ticks or generations.
 - Later versions of Omnius read the files of earlier ones, from 1.0.0 on. The other way round, it depends on what is in the file: for
-  example, versions before 2.0.0 reject genomes with a `keep` and a `Neat` that changes it, and versions before 2.1.0 reject species that
+  example, versions before 2.0.0 reject genomes with a `keep` and a `Neat` that changes it, and versions before 2.2.0 reject species that
   were assigned with a `BehaviourDistance`.
 
 The [save format](docs/save-format.md) describes the documents and what else a simulation has to save.

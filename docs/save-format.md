@@ -122,7 +122,7 @@ another number of nodes, so keep the two together in your save file.
 
 ## Speciation: `omnius-speciation`
 
-Version 2, since 2.1.0, has the field `behaviourWeight`. It is only written if there is a `BehaviourDistance` with a weight above 0;
+Version 2, since 2.2.0, has the field `behaviourWeight`. It is only written if there is a `BehaviourDistance` with a weight above 0;
 otherwise the document is of version 1, exactly as before. Older versions of the library reject version 2, because they would ignore
 the field. In a document of version 1, the field means nothing.
 
