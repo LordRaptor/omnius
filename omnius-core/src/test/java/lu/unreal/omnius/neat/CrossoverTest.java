@@ -106,6 +106,41 @@ class CrossoverTest {
         assertEquals(8, activations.size());
     }
 
+    @Test
+    void inheritsKeepTogetherWithTheActivation() {
+        var neat = Neat.create(busy(MEMORY).addNodeProbability(1).addConnectionProbability(0)
+                .removeConnectionProbability(0).changeActivationProbability(0).build(), 2);
+        var base = neat.mutate(neat.newGenome());
+        var sameActivation = List.of(withNodes(base, Activation.TANH, 0.25), withNodes(base, Activation.TANH, 0.75));
+        var bothDiffer = List.of(withNodes(base, Activation.TANH, 0.25), withNodes(base, Activation.SINE, 0.75));
+        for (var parents : List.of(sameActivation, bothDiffer)) {
+            var a = parents.get(0);
+            var b = parents.get(1);
+            var inherited = new HashSet<List<NodeGene>>();
+            for (int i = 0; i < 100; i++) {
+                assertEquals(a.nodes(), neat.crossover(a, b, Dominance.FIRST).nodes());
+                assertEquals(b.nodes(), neat.crossover(a, b, Dominance.SECOND).nodes());
+                var nodes = neat.crossover(a, b, Dominance.NEITHER).nodes();
+                for (int position = 0; position < nodes.size(); position++) {
+                    NodeGene node = nodes.get(position);
+                    assertTrue(node.equals(a.nodes().get(position)) || node.equals(b.nodes().get(position)),
+                            node.toString());
+                }
+                inherited.add(nodes);
+            }
+            // Three nodes, each whole from either parent.
+            assertEquals(8, inherited.size());
+        }
+    }
+
+    /** {@return the genome with this activation and keep for its output and hidden nodes} */
+    private static Genome withNodes(Genome genome, Activation activation, double keep) {
+        return Genome.of(genome.brainKind(), genome.nodes().stream()
+                .map(n -> n.type() == NodeType.HIDDEN || n.type() == NodeType.OUTPUT
+                        ? n.withActivation(activation).withKeep(keep) : n)
+                .toList(), genome.connections());
+    }
+
     private static double[] filled(Genome genome, double weight) {
         return genome.connections().stream().mapToDouble(c -> weight).toArray();
     }

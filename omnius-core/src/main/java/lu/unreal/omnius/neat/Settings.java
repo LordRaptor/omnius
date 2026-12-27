@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import lu.unreal.omnius.genome.Activation;
 import lu.unreal.omnius.genome.BrainKind;
+import lu.unreal.omnius.genome.NodeGene;
 import lu.unreal.omnius.internal.SaveWriter;
 import lu.unreal.omnius.internal.SavedObject;
 
@@ -12,6 +13,8 @@ import lu.unreal.omnius.internal.SavedObject;
  * compared. Settings never change. Create them with {@link #builder}.
  */
 public final class Settings {
+    private static final double DEFAULT_KEEP_LIMIT = 0.99;
+
     private final int inputs;
     private final int outputs;
     private final BrainKind brainKind;
@@ -25,6 +28,8 @@ public final class Settings {
     private final double addConnectionProbability;
     private final double removeConnectionProbability;
     private final double changeActivationProbability;
+    private final double changeKeepProbability;
+    private final double keepLimit;
     private final double enableConnectionProbability;
     private final double weightNudge;
     private final double weightLimit;
@@ -49,6 +54,8 @@ public final class Settings {
         addConnectionProbability = builder.addConnectionProbability;
         removeConnectionProbability = builder.removeConnectionProbability;
         changeActivationProbability = builder.changeActivationProbability;
+        changeKeepProbability = builder.changeKeepProbability;
+        keepLimit = builder.keepLimit;
         enableConnectionProbability = builder.enableConnectionProbability;
         weightNudge = builder.weightNudge;
         weightLimit = builder.weightLimit;
@@ -85,6 +92,8 @@ public final class Settings {
         builder.addConnectionProbability = addConnectionProbability;
         builder.removeConnectionProbability = removeConnectionProbability;
         builder.changeActivationProbability = changeActivationProbability;
+        builder.changeKeepProbability = changeKeepProbability;
+        builder.keepLimit = keepLimit;
         builder.enableConnectionProbability = enableConnectionProbability;
         builder.weightNudge = weightNudge;
         builder.weightLimit = weightLimit;
@@ -114,6 +123,9 @@ public final class Settings {
                 .addConnectionProbability(saved.number("addConnectionProbability"))
                 .removeConnectionProbability(saved.number("removeConnectionProbability"))
                 .changeActivationProbability(saved.number("changeActivationProbability"))
+                // Versions 1 and 2 knew no such settings.
+                .changeKeepProbability(saved.version() >= 3 ? saved.number("changeKeepProbability") : 0)
+                .keepLimit(saved.version() >= 3 ? saved.number("keepLimit") : DEFAULT_KEEP_LIMIT)
                 .enableConnectionProbability(saved.number("enableConnectionProbability"))
                 .weightNudge(saved.number("weightNudge"))
                 .weightLimit(saved.number("weightLimit"))
@@ -128,6 +140,9 @@ public final class Settings {
 
     /** {@return the oldest version of the Neat format that has all the settings in use} */
     int formatVersion() {
+        if (changeKeepProbability != 0 || keepLimit != DEFAULT_KEEP_LIMIT) {
+            return 3;
+        }
         return randomInitialConnections == 0 ? 1 : 2;
     }
 
@@ -151,6 +166,10 @@ public final class Settings {
         out.number("addConnectionProbability", addConnectionProbability);
         out.number("removeConnectionProbability", removeConnectionProbability);
         out.number("changeActivationProbability", changeActivationProbability);
+        if (formatVersion() >= 3) {
+            out.number("changeKeepProbability", changeKeepProbability);
+            out.number("keepLimit", keepLimit);
+        }
         out.number("enableConnectionProbability", enableConnectionProbability);
         out.number("weightNudge", weightNudge);
         out.number("weightLimit", weightLimit);
@@ -227,6 +246,16 @@ public final class Settings {
         return changeActivationProbability;
     }
 
+    /** {@return the probability of changing how slowly a node forgets} */
+    public double changeKeepProbability() {
+        return changeKeepProbability;
+    }
+
+    /** {@return the highest {@code keep} that a mutation gives, at least 0 and less than 1} */
+    public double keepLimit() {
+        return keepLimit;
+    }
+
     /** {@return the probability of enabling a disabled connection} */
     public double enableConnectionProbability() {
         return enableConnectionProbability;
@@ -289,6 +318,8 @@ public final class Settings {
         private double addConnectionProbability = 0.05;
         private double removeConnectionProbability = 0;
         private double changeActivationProbability = 0;
+        private double changeKeepProbability = 0;
+        private double keepLimit = DEFAULT_KEEP_LIMIT;
         private double enableConnectionProbability = 0.01;
         private double weightNudge = 1.5;
         private double weightLimit = 5;
@@ -425,6 +456,34 @@ public final class Settings {
         }
 
         /**
+         * The probability that a mutation changes the {@linkplain NodeGene#keep() keep} of a hidden or output node, which
+         * says how slowly the node forgets. More than 0 needs a brain kind with memory. The default is 0.
+         *
+         * <p>New genomes and new nodes forget at once. Set this if your networks have to count or add up what they
+         * notice at different moments. Of the values 0.03, 0.1 and 0.3, 0.3 worked best in such tasks.
+         *
+         * @param value the new value
+         * @return this builder
+         */
+        public Builder changeKeepProbability(double value) {
+            changeKeepProbability = value;
+            return this;
+        }
+
+        /**
+         * The highest {@linkplain NodeGene#keep() keep} that a mutation gives a node, at least 0 and less than 1. A
+         * genome may come with a higher one, which stays until a mutation changes it. The default is 0.99, with which a
+         * value has halved after about 69 steps.
+         *
+         * @param value the new value
+         * @return this builder
+         */
+        public Builder keepLimit(double value) {
+            keepLimit = value;
+            return this;
+        }
+
+        /**
          * The probability that a mutation enables a disabled connection. The default is 0.01.
          *
          * @param value the new value
@@ -520,7 +579,7 @@ public final class Settings {
 
         /**
          * The probability that a child has a connection disabled if it is disabled in either parent; otherwise it is
-         * enabled. The default is 0.75.
+         * enabled. The default is 0.75. This has nothing to do with the {@linkplain NodeGene#keep() keep} of nodes.
          *
          * @param value the new value
          * @return this builder
@@ -562,6 +621,10 @@ public final class Settings {
             checkProbability(addConnectionProbability, "addConnectionProbability");
             checkProbability(removeConnectionProbability, "removeConnectionProbability");
             checkProbability(changeActivationProbability, "changeActivationProbability");
+            checkProbability(changeKeepProbability, "changeKeepProbability");
+            check(changeKeepProbability == 0 || brainKind.memory(),
+                    "changeKeepProbability needs a brain kind with memory", changeKeepProbability);
+            check(keepLimit >= 0 && keepLimit < 1, "keepLimit must be at least 0 and less than 1", keepLimit);
             checkProbability(enableConnectionProbability, "enableConnectionProbability");
             checkNotNegative(weightNudge, "weightNudge");
             check(weightLimit > 0 && Double.isFinite(weightLimit), "weightLimit must be more than 0 and finite",

@@ -2,12 +2,15 @@ package lu.unreal.omnius.brain;
 
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.List;
 import java.util.concurrent.TimeUnit;
 import java.util.function.ToLongFunction;
 import java.util.random.RandomGenerator;
 import lu.unreal.omnius.genome.BrainKind;
 import lu.unreal.omnius.genome.ConnectionGene;
 import lu.unreal.omnius.genome.Genome;
+import lu.unreal.omnius.genome.NodeGene;
+import lu.unreal.omnius.genome.NodeType;
 import lu.unreal.omnius.neat.Neat;
 import lu.unreal.omnius.neat.SeededRandom;
 import lu.unreal.omnius.neat.Settings;
@@ -35,7 +38,7 @@ public class BrainBenchmark {
     /** Every brain gets other inputs, taken from different places in one array. */
     private static final int DIFFERENT_INPUTS = 1021;
 
-    @Param({"without memory", "with memory"})
+    @Param({"without memory", "with memory", "with memory and keep"})
     String kind;
 
     private Brain[] brains;
@@ -46,7 +49,7 @@ public class BrainBenchmark {
 
     @Setup
     public void setUp() {
-        BrainKind brainKind = kind.equals("with memory") ? BrainKind.withMemory() : BrainKind.withoutMemory();
+        BrainKind brainKind = kind.equals("without memory") ? BrainKind.withoutMemory() : BrainKind.withMemory();
         // Ten times the usual rates give networks of the same shape in a tenth of the mutations.
         Settings settings = Settings.builder(INPUTS, OUTPUTS, brainKind)
                 .addNodeProbability(0.3)
@@ -54,8 +57,10 @@ public class BrainBenchmark {
                 .build();
         Neat neat = Neat.create(settings, 1);
         brains = new Brain[BRAINS];
+        RandomGenerator keeps = new SeededRandom(3);
         for (int i = 0; i < BRAINS; i++) {
-            brains[i] = Brain.of(grow(neat));
+            Genome genome = grow(neat);
+            brains[i] = Brain.of(kind.equals("with memory and keep") ? withKeep(genome, keeps) : genome);
         }
         System.out.printf("average: %.1f nodes, %.1f connections, %.1f of them enabled%n",
                 average(genome -> genome.nodes().size()), average(genome -> genome.connections().size()),
@@ -73,6 +78,15 @@ public class BrainBenchmark {
             genome = neat.mutate(genome);
         }
         return genome;
+    }
+
+    /** The same genome, but all hidden and output nodes forget slowly. No genome has more to compute for keep. */
+    private static Genome withKeep(Genome genome, RandomGenerator random) {
+        List<NodeGene> nodes = genome.nodes().stream()
+                .map(node -> node.type() == NodeType.HIDDEN || node.type() == NodeType.OUTPUT
+                        ? node.withKeep(random.nextDouble(0.01, 0.99)) : node)
+                .toList();
+        return Genome.of(genome.brainKind(), nodes, genome.connections());
     }
 
     private static long enabledConnections(Genome genome) {

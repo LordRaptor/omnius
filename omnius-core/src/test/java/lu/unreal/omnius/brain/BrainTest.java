@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.lang.management.ManagementFactory;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Random;
 import lu.unreal.omnius.genome.Activation;
 import lu.unreal.omnius.genome.BrainKind;
 import lu.unreal.omnius.genome.ConnectionGene;
@@ -246,22 +247,125 @@ class BrainTest {
         assertArrayEquals(new double[] {2}, Brain.of(genome).tick(2));
     }
 
+    /** A genome with memory whose only input leads to each output with weight 1, one output per {@code keep}. */
+    private static Genome keeping(int steps, Activation activation, double... keep) {
+        var nodes = nodes(1, keep.length, activation, activation);
+        var connections = new ConnectionGene[keep.length];
+        for (int i = 0; i < keep.length; i++) {
+            nodes.set(2 + i, nodes.get(2 + i).withKeep(keep[i]));
+            connections[i] = link(i, 0, 2 + i, 1);
+        }
+        return genome(BrainKind.withMemory(steps), nodes, connections);
+    }
+
+    @Test
+    void forgetsSlowlyWithKeep() {
+        var brain = Brain.of(keeping(1, Activation.IDENTITY, 0.75));
+        assertArrayEquals(new double[] {0.25}, brain.tick(1));
+        assertArrayEquals(new double[] {0.4375}, brain.tick(1));
+        assertArrayEquals(new double[] {0.578125}, brain.tick(1));
+        brain.reset();
+        assertArrayEquals(new double[] {0.25}, brain.tick(1));
+    }
+
+    @Test
+    void appliesKeepInEveryStep() {
+        assertArrayEquals(new double[] {0.578125}, Brain.of(keeping(3, Activation.IDENTITY, 0.75)).tick(1));
+    }
+
+    @Test
+    void passesOnTheValueOfTheStepBeforeAlsoWithKeep() {
+        var nodes = nodes(1, 1, Activation.IDENTITY, Activation.IDENTITY, 3);
+        nodes.set(3, nodes.get(3).withKeep(0.5));
+        var brain = Brain.of(genome(MEMORY, nodes, link(0, 0, 3, 1), link(1, 3, 2, 1)));
+        assertArrayEquals(new double[] {0}, brain.tick(1));
+        assertArrayEquals(new double[] {0.5}, brain.tick(1));
+        assertArrayEquals(new double[] {0.75}, brain.tick(1));
+    }
+
+    @Test
+    void nodesWithoutKeepIgnoreThatOfOthers() {
+        for (Activation activation : Activation.values()) {
+            var mixed = Brain.of(keeping(2, activation, 0.75, 0));
+            var plain = Brain.of(keeping(2, activation, 0, 0));
+            var random = new Random(5);
+            for (int i = 0; i < 1000; i++) {
+                double input = i % 10 == 0 ? -0.0 : random.nextGaussian();
+                // Compares the bits, so that 0.0 and -0.0 differ.
+                assertEquals(Double.doubleToRawLongBits(plain.tick(input)[1]),
+                        Double.doubleToRawLongBits(mixed.tick(input)[1]), activation + " of " + input);
+            }
+        }
+    }
+
+    @Test
+    void staysBetweenTheOldAndTheComputedValue() {
+        double[] keep = {0.1, 0.3, 0.5, 0.7, 0.9, 0.99, Math.nextDown(1.0)};
+        for (Activation activation : Activation.values()) {
+            var brain = Brain.of(keeping(1, activation, keep));
+            var plain = Brain.of(keeping(1, activation, 0));
+            var random = new Random(3);
+            double[] old = new double[keep.length];
+            double input = 0;
+            for (int i = 0; i < 1000; i++) {
+                // Holding an input for a while brings the values so close to it that rounding matters.
+                if (i % 50 == 0) {
+                    input = random.nextGaussian();
+                }
+                double computed = plain.tick(input)[0];
+                double[] values = brain.tick(input);
+                for (int node = 0; node < keep.length; node++) {
+                    double value = values[node];
+                    assertTrue(value >= Math.min(old[node], computed) && value <= Math.max(old[node], computed),
+                            activation + " with keep " + keep[node] + " went from " + old[node] + " to " + value
+                                    + ", past " + computed);
+                }
+                old = values;
+            }
+        }
+    }
+
+    @Test
+    void keepNeverPassesTheLimitOfValues() {
+        for (double limit : new double[] {1e6, -1e6}) {
+            var genome = keeping(1, Activation.IDENTITY, 0.99);
+            var brain = Brain.of(genome);
+            for (int i = 0; i < 10_000; i++) {
+                assertTrue(Math.abs(brain.tick(limit)[0]) <= 1e6);
+            }
+            assertEquals(limit, brain.nodeValues()[2], 1e-6);
+            assertArrayEquals(brain.nodeValues(), Brain.fromJson(genome, brain.stateToJson()).nodeValues());
+
+            var full = Brain.fromJson(genome,
+                    "{\"format\":\"omnius-brain\",\"version\":1,\"nodeValues\":[0,1," + limit + "]}");
+            for (int i = 0; i < 1000; i++) {
+                assertArrayEquals(new double[] {limit}, full.tick(limit));
+            }
+            Brain.fromJson(genome, full.stateToJson());
+        }
+    }
+
     @Test
     void ticksWithoutAllocating() {
+        assertTicksWithoutAllocating(FORWARD, 0);
+        assertTicksWithoutAllocating(BrainKind.withMemory(2), 0);
+        assertTicksWithoutAllocating(BrainKind.withMemory(2), 0.5);
+    }
+
+    private static void assertTicksWithoutAllocating(BrainKind kind, double keep) {
         var threads = (com.sun.management.ThreadMXBean) ManagementFactory.getThreadMXBean();
-        for (BrainKind kind : List.of(FORWARD, BrainKind.withMemory(2))) {
-            var brain = Brain.of(genome(kind, nodes(1, 1, Activation.TANH, Activation.SINE, 3),
-                    link(0, 0, 3, 2), link(1, 3, 2, 3), link(2, 1, 2, 1)));
-            double[] inputs = {0.5};
-            double[] outputs = new double[1];
+        var nodes = nodes(1, 1, Activation.TANH, Activation.SINE, 3);
+        nodes.set(3, nodes.get(3).withKeep(keep));
+        var brain = Brain.of(genome(kind, nodes, link(0, 0, 3, 2), link(1, 3, 2, 3), link(2, 1, 2, 1)));
+        double[] inputs = {0.5};
+        double[] outputs = new double[1];
+        brain.tick(inputs, outputs);
+        long before = threads.getCurrentThreadAllocatedBytes();
+        for (int i = 0; i < 100_000; i++) {
             brain.tick(inputs, outputs);
-            long before = threads.getCurrentThreadAllocatedBytes();
-            for (int i = 0; i < 100_000; i++) {
-                brain.tick(inputs, outputs);
-            }
-            long allocated = threads.getCurrentThreadAllocatedBytes() - before;
-            // Even one small object per tick would be over 1,600,000 bytes.
-            assertTrue(allocated < 100_000, kind + " allocated " + allocated + " bytes");
         }
+        long allocated = threads.getCurrentThreadAllocatedBytes() - before;
+        // Even one small object per tick would be over 1,600,000 bytes.
+        assertTrue(allocated < 100_000, kind + " with keep " + keep + " allocated " + allocated + " bytes");
     }
 }

@@ -24,12 +24,13 @@ class MemoryBenchmarkTest {
     void printsOneRowPerLevelAndVariant() {
         List<String> lines = table("--runs", "2", "--generations", "2").lines().toList();
 
-        assertEquals(2 + 8, lines.size());
+        assertEquals(2 + 12, lines.size());
         assertEquals("| Task | Brain | Solved | Median generations |", lines.get(0));
         assertEquals("|---|---|---|---|", lines.get(1));
         assertEquals("| recall, short | without memory | 0 of 2 | 2.0 |", lines.get(2));
         assertEquals("| recall, short | memory | 0 of 2 | 2.0 |", lines.get(3));
-        assertEquals("| counting, long | memory | 0 of 2 | 2.0 |", lines.get(9));
+        assertEquals("| recall, short | memory with keep | 0 of 2 | 2.0 |", lines.get(4));
+        assertEquals("| counting, long | memory with keep | 0 of 2 | 2.0 |", lines.get(13));
     }
 
     @Test
@@ -51,15 +52,19 @@ class MemoryBenchmarkTest {
         assertEquals(List.of(
                 "| Task | Brain | Solved | Median generations |",
                 "|---|---|---|---|",
-                "| recall, short | without memory | 0 of 8 | 10.0 |",
-                "| recall, short | memory | 1 of 8 | 20.0 |",
-                "| recall, long | without memory | 2 of 8 | 30.0 |",
-                "| recall, long | memory | 3 of 8 | 40.0 |",
-                "| counting, short | without memory | 4 of 8 | 50.0 |",
-                "| counting, short | memory | 5 of 8 | 60.0 |",
-                "| counting, long | without memory | 6 of 8 | 70.0 |",
-                "| counting, long | memory | 7 of 8 | 80.0 |"),
-                lines(training, "--runs", "8"));
+                "| recall, short | without memory | 0 of 12 | 10.0 |",
+                "| recall, short | memory | 1 of 12 | 20.0 |",
+                "| recall, short | memory with keep | 2 of 12 | 30.0 |",
+                "| recall, long | without memory | 3 of 12 | 40.0 |",
+                "| recall, long | memory | 4 of 12 | 50.0 |",
+                "| recall, long | memory with keep | 5 of 12 | 60.0 |",
+                "| counting, short | without memory | 6 of 12 | 70.0 |",
+                "| counting, short | memory | 7 of 12 | 80.0 |",
+                "| counting, short | memory with keep | 8 of 12 | 90.0 |",
+                "| counting, long | without memory | 9 of 12 | 100.0 |",
+                "| counting, long | memory | 10 of 12 | 110.0 |",
+                "| counting, long | memory with keep | 11 of 12 | 120.0 |"),
+                lines(training, "--runs", "12"));
     }
 
     @Test
@@ -96,7 +101,7 @@ class MemoryBenchmarkTest {
         "--generations 0, --generations",
         "--runs many, many",
         "--level nonsense, nonsense",
-        "--variant keep, keep",
+        "--variant forgetful, forgetful",
         "--seed x, x",
         "--seed, --seed",
     })

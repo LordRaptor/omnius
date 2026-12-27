@@ -17,7 +17,7 @@ import lu.unreal.omnius.neat.Neat;
 import lu.unreal.omnius.species.Speciation;
 import lu.unreal.omnius.training.Trainer;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.params.provider.CsvSource;
 
 /** Damages the saved files in many ways, each of which must be noticed when loading. */
 class DamagedFilesTest {
@@ -45,9 +45,10 @@ class DamagedFilesTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"genome", "neat", "brain", "speciation", "trainer"})
-    void noticesAMissingEnd(String name) {
-        String json = SavedFiles.read(name);
+    @CsvSource({"v1, genome", "v1, neat", "v1, brain", "v1, speciation", "v1, trainer", "v2, genome",
+            "v3, trainer"})
+    void noticesAMissingEnd(String folder, String name) {
+        String json = SavedFiles.read(folder, name);
         var loader = loader(name);
         for (int tenth = 0; tenth < 10; tenth++) {
             assertRejected(name, loader, json.substring(0, json.length() * tenth / 10), tenth + " tenths");
@@ -56,9 +57,10 @@ class DamagedFilesTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"genome", "neat", "brain", "speciation", "trainer"})
-    void noticesEveryMissingOrWrongValue(String name) {
-        var document = JsonParser.parseString(SavedFiles.read(name));
+    @CsvSource({"v1, genome", "v1, neat", "v1, brain", "v1, speciation", "v1, trainer", "v2, genome",
+            "v3, trainer"})
+    void noticesEveryMissingOrWrongValue(String folder, String name) {
+        var document = JsonParser.parseString(SavedFiles.read(folder, name));
         var loader = loader(name);
         loader.accept(document.toString());
         damage(document, name, damage -> assertRejected(name, loader, document.toString(), damage));
@@ -67,10 +69,11 @@ class DamagedFilesTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"genome", "neat", "brain", "speciation", "trainer"})
-    void noticesAnUnknownVersion(String name) {
+    @CsvSource({"v1, genome", "v1, neat", "v1, brain", "v1, speciation", "v1, trainer", "v2, genome",
+            "v3, trainer"})
+    void noticesAnUnknownVersion(String folder, String name) {
         for (String version : List.of("0", "99", "-1", "1.5", "\"1\"")) {
-            String json = SavedFiles.read(name).replaceFirst("\"version\":1", "\"version\":" + version);
+            String json = SavedFiles.read(folder, name).replaceFirst("\"version\":\\d", "\"version\":" + version);
             assertRejected(name, loader(name), json, "version " + version);
         }
     }
@@ -82,7 +85,10 @@ class DamagedFilesTest {
                 JsonElement value = object.get(field);
                 String place = path + "." + field;
                 object.remove(field);
-                check.accept(place + " removed");
+                // A node without this field is valid.
+                if (!field.equals("keep")) {
+                    check.accept(place + " removed");
+                }
                 for (JsonElement wrong : WRONG_VALUES) {
                     object.add(field, wrong);
                     check.accept(place + " replaced by " + wrong);

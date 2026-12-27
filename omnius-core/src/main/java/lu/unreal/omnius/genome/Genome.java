@@ -21,7 +21,8 @@ import lu.unreal.omnius.save.SaveFormatException;
  */
 public final class Genome {
     private static final String FORMAT = "omnius-genome";
-    private static final int FORMAT_VERSION = 1;
+    /** The newest version. A genome that an older one can hold is saved in that, so that older libraries read it. */
+    private static final int FORMAT_VERSION = 2;
 
     private final BrainKind brainKind;
     private final List<NodeGene> nodes;
@@ -44,7 +45,7 @@ public final class Genome {
      * @param kind how the network runs
      * @param nodes all nodes: at least one input, exactly one bias, at least one output, and any hidden nodes,
      *        with ids laid out as described above; inputs and bias use {@link Activation#IDENTITY}, and no two
-     *        hidden nodes have the same origin
+     *        hidden nodes have the same origin; without memory, every {@link NodeGene#keep} is 0
      * @param connections the connections, with unique innovation numbers; at most one per source and target,
      *        none into an input or the bias, and without memory none that closes a loop, disabled ones included
      * @return the genome
@@ -62,6 +63,7 @@ public final class Genome {
         int[] counts = checkNodes(sortedNodes, positions);
         checkConnections(sortedNodes, positions, sortedConnections);
         if (!kind.memory()) {
+            checkNoKeep(sortedNodes);
             checkNoLoop(positions, sortedConnections);
         }
         return new Genome(kind, sortedNodes, sortedConnections,
@@ -91,7 +93,9 @@ public final class Genome {
             origin = new SplitOrigin(split.integer("connection"), split.integer("occurrence"));
         }
         return new NodeGene(saved.integer("id"), saved.constant("type", NodeType.class),
-                saved.constant("activation", Activation.class), origin);
+                saved.constant("activation", Activation.class), origin,
+                // Version 1 knew no such field.
+                saved.version() >= 2 && saved.has("keep") ? saved.number("keep") : 0);
     }
 
     private static ConnectionGene readConnection(SavedObject saved) {
@@ -105,7 +109,9 @@ public final class Genome {
      * @return the JSON text, for {@link #fromJson}
      */
     public String toJson() {
-        return SaveWriter.document(FORMAT, FORMAT_VERSION, out -> {
+        // The field that version 2 added is only written where it isn't 0.
+        int version = nodes.stream().allMatch(node -> node.keep() == 0) ? 1 : FORMAT_VERSION;
+        return SaveWriter.document(FORMAT, version, out -> {
             out.object("brainKind", kind -> {
                 kind.flag("memory", brainKind.memory());
                 kind.integer("stepsPerTick", brainKind.stepsPerTick());
@@ -119,6 +125,9 @@ public final class Genome {
         out.integer("id", node.id());
         out.constant("type", node.type());
         out.constant("activation", node.activation());
+        if (node.keep() != 0) {
+            out.number("keep", node.keep());
+        }
         if (node.origin() != null) {
             out.object("origin", split -> {
                 split.integer("connection", node.origin().connection());
@@ -217,6 +226,15 @@ public final class Genome {
             if (!pairs.add((long) source * nodes.size() + target)) {
                 throw new IllegalArgumentException("more than one connection leads from node " + connection.source()
                         + " to node " + connection.target());
+            }
+        }
+    }
+
+    private static void checkNoKeep(List<NodeGene> nodes) {
+        for (NodeGene node : nodes) {
+            if (node.keep() != 0) {
+                throw new IllegalArgumentException("keep of node " + node.id() + " must be 0 without memory: "
+                        + node.keep());
             }
         }
     }

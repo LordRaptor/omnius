@@ -69,7 +69,10 @@ class GenomeTest {
         assertEquals(genome.hashCode(), same.hashCode());
         assertNotEquals(genome, feedForward(NODES, connection(0, 0, 3)));
         assertNotEquals(genome, feedForward(without(H5), connection(0, 0, 3), connection(1, 1, 3)));
-        assertNotEquals(genome, Genome.of(BrainKind.withMemory(), NODES, genome.connections()));
+        var withMemory = Genome.of(BrainKind.withMemory(), NODES, genome.connections());
+        assertNotEquals(genome, withMemory);
+        assertNotEquals(withMemory,
+                Genome.of(BrainKind.withMemory(), replacing(H4, H4.withKeep(0.5)), genome.connections()));
     }
 
     @Test
@@ -113,6 +116,15 @@ class GenomeTest {
     void rejectsInputsAndBiasWithAnotherActivation() {
         assertRejected("TANH", replacing(IN0, new NodeGene(0, NodeType.INPUT, Activation.TANH, null)));
         assertRejected("RELU", replacing(BIAS, new NodeGene(2, NodeType.BIAS, Activation.RELU, null)));
+    }
+
+    @Test
+    void acceptsKeepOnlyWithMemory() {
+        assertRejected("node 3", replacing(OUT, OUT.withKeep(0.5)));
+        assertRejected("0.5", replacing(OUT, OUT.withKeep(0.5)));
+        assertRejected("node 5", replacing(H5, H5.withKeep(0.25)));
+        var nodes = replacing(H5, H5.withKeep(0.25));
+        assertEquals(nodes, Genome.of(BrainKind.withMemory(), nodes, List.of()).nodes());
     }
 
     @Test

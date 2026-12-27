@@ -18,6 +18,10 @@ import lu.unreal.omnius.genome.SplitOrigin;
 final class Mutation {
     /** New weights are spread evenly between minus and plus this, or the weight limit if that is smaller. */
     private static final double NEW_WEIGHT_RANGE = 2;
+    /** The probability that a {@code keep} other than 0 is replaced by a new one instead of nudged. */
+    private static final double REPLACE_KEEP_PROBABILITY = 0.1;
+    /** The standard deviation of a nudge, on the logarithmic scale of how many steps a node remembers. */
+    private static final double KEEP_NUDGE = 0.5;
 
     private final Settings settings;
     private final InnovationHistory history;
@@ -31,8 +35,8 @@ final class Mutation {
 
     /**
      * Tries every kind of mutation once, each with its probability, in this order: weights, removing a
-     * connection, enabling one, adding one, adding a node, changing an activation. Each works on what the ones
-     * before it left.
+     * connection, enabling one, adding one, adding a node, changing an activation, changing how
+     * slowly a node forgets. Each works on what the ones before it left.
      */
     Genome mutate(Genome parent) {
         var nodes = new ArrayList<>(parent.nodes());
@@ -54,6 +58,10 @@ final class Mutation {
         }
         if (happens(settings.changeActivationProbability())) {
             changeActivation(nodes);
+        }
+        // Without this kind of mutation no number is drawn, so that the same seed gives the same as before it existed.
+        if (settings.changeKeepProbability() > 0 && happens(settings.changeKeepProbability())) {
+            changeKeep(nodes);
         }
         return Genome.of(parent.brainKind(), nodes, connections);
     }
@@ -250,8 +258,30 @@ final class Mutation {
             return;
         }
         NodeGene node = pick(hidden);
-        nodes.set(nodes.indexOf(node),
-                new NodeGene(node.id(), node.type(), pick(settings.hiddenActivations()), node.origin()));
+        nodes.set(nodes.indexOf(node), node.withActivation(pick(settings.hiddenActivations())));
+    }
+
+    private void changeKeep(List<NodeGene> nodes) {
+        // Inputs and the bias come first and remember nothing.
+        int first = settings.inputs() + 1;
+        int position = first + random.nextInt(nodes.size() - first);
+        NodeGene node = nodes.get(position);
+        nodes.set(position, node.withKeep(newKeep(node.keep())));
+    }
+
+    /**
+     * Works on roughly how many steps a node remembers, 1 / (1 - keep), because equal differences of keep itself mean
+     * almost nothing near 0 and very much near 1.
+     */
+    private double newKeep(double keep) {
+        double limit = settings.keepLimit();
+        double longest = 1 / (1 - limit);
+        // StrictMath gives the same digits on every machine.
+        double steps = keep == 0 || happens(REPLACE_KEEP_PROBABILITY)
+                ? StrictMath.exp(random.nextDouble() * StrictMath.log(longest))
+                : Math.clamp(1 / (1 - keep) * StrictMath.exp(KEEP_NUDGE * random.nextGaussian()), 1, longest);
+        // Rounding could take it slightly past the limit.
+        return Math.min(limit, 1 - 1 / steps);
     }
 
     private static ConnectionGene withEnabled(ConnectionGene connection, boolean enabled) {

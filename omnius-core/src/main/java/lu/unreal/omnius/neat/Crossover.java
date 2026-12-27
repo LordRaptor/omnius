@@ -96,7 +96,8 @@ final class Crossover {
             NodeGene node;
             if (one != null && other != null && one.id() == other.id()) {
                 boolean takeFirst = dominance == Dominance.FIRST || dominance == Dominance.NEITHER
-                        && (one.activation() == other.activation() || random.nextBoolean());
+                        && (one.activation() == other.activation() && one.keep() == other.keep()
+                                || random.nextBoolean());
                 node = takeFirst ? one : other;
                 i++;
                 j++;
