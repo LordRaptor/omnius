@@ -385,6 +385,9 @@ Call `showBrain` from the thread that ticks the brain. To show a network that is
 | Arrowhead | The direction of the connection; in crowded pictures, some have none |
 | Fill of a node | Its current value: white is 0, blue positive, orange negative, and stronger colours are further from 0. Grey: only a genome is shown, without values |
 
+If a brain has many inputs and uses only some of them, `setShowUnusedInputs(false)` leaves out those without a visible connection. The
+others keep their labels. An input that has only disabled connections goes too if you also call `setShowDisabled(false)`.
+
 Point at a node with the mouse to see its exact value, and its [`keep`](#nodes-that-forget-slowly) if that isn't 0.
 
 ### JavaFX
