@@ -282,9 +282,9 @@ Your simulation holds the creatures and decides who breeds and when. `Neat` has 
   list its representatives too when you tidy up:
 
 ```java
-List<Genome> keep = new ArrayList<>(living); // the genomes of all living creatures
-speciation.species().forEach(species -> keep.add(species.representative()));
-neat.forgetExcept(keep);
+List<Genome> needed = new ArrayList<>(living); // the genomes of all living creatures
+speciation.species().forEach(species -> needed.add(species.representative()));
+neat.forgetExcept(needed);
 ```
 
 ## Training

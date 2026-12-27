@@ -459,8 +459,8 @@ public final class Settings {
          * The probability that a mutation changes the {@linkplain NodeGene#keep() keep} of a hidden or output node, which
          * says how slowly the node forgets. More than 0 needs a brain kind with memory. The default is 0.
          *
-         * <p>New genomes and new nodes forget at once. Set this if your networks have to remember something for many
-         * ticks.
+         * <p>New genomes and new nodes forget at once. Set this if your networks have to count or add up what they
+         * notice at different moments. Of the values 0.03, 0.1 and 0.3, 0.3 worked best in such tasks.
          *
          * @param value the new value
          * @return this builder
@@ -579,7 +579,7 @@ public final class Settings {
 
         /**
          * The probability that a child has a connection disabled if it is disabled in either parent; otherwise it is
-         * enabled. The default is 0.75.
+         * enabled. The default is 0.75. This has nothing to do with the {@linkplain NodeGene#keep() keep} of nodes.
          *
          * @param value the new value
          * @return this builder

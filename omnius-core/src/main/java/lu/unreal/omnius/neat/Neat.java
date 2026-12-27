@@ -268,6 +268,7 @@ public final class Neat {
      * that has no connections), {@code D} counts the other unmatched ones, and {@code W} is the average weight
      * difference of the matching ones, disabled ones included, or 0 if none match. {@code N} is the larger number
      * of connections, or 1 if both are below the {@linkplain Settings#smallGenomeSize() small genome size}.
+     * Differences between nodes, such as their activation or {@code keep}, don't count.
      *
      * @param a a genome that matches this instance's numbers
      * @param b another one

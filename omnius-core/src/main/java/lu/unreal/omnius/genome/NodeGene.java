@@ -44,7 +44,8 @@ public record NodeGene(int id, NodeType type, Activation activation, SplitOrigin
     }
 
     /**
-     * Creates a node that forgets at once, with a {@code keep} of 0.
+     * Creates a node that forgets at once, with a {@code keep} of 0. To change a copy of a node, use
+     * {@link #withActivation} or {@link #withKeep} instead, which preserve the rest.
      *
      * @param id the number that identifies the node within its genome
      * @param type the role of the node

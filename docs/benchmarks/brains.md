@@ -30,11 +30,11 @@ No difference was found. The code before `keep` (`master` at commit `464a903`) a
 | Without memory | 6.92 ± 0.20 ms  | 6.51 ± 0.26 ms           |
 | With memory    | 6.00 ± 0.23 ms  | 5.91 ± 0.26 ms           |
 
-The averages of the single JVMs differ more than these ranges suggest. Judged by those nine averages, the differences are -0.40 ± 0.76 ms and -0.09 ± 0.71 ms, so both can be chance.
+The averages of the single JVMs differ more than these ranges suggest. Judged by those nine averages, the differences are -0.40 ± 0.76 ms and -0.09 ± 0.71 ms (99.9% confidence intervals), so both can be chance. A slowdown of up to about 0.6 ms with memory, or 10%, can't be ruled out either.
 
 ## Where
 
-Measured on 2026-12-27. The computer was in use, but not busy: all programs together, the benchmark included, took 15 to 26% of the processor on average during a run.
+Measured on 2026-12-27. The computer was in use, but not busy: all programs together, the benchmark included, took 15 to 26% of the processor on average during a run, with peaks of up to 70%.
 
 - Intel Core i7-7700, 3.6 GHz, 4 cores (one used), 32 GB memory
 - Windows 10, Oracle JDK 25.0.2 with its default settings
