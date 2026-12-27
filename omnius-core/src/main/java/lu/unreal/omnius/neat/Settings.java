@@ -557,6 +557,10 @@ public final class Settings {
          * If both genomes have fewer connections than this, the {@linkplain Neat#distance distance} counts excess
          * and disjoint genes as they are instead of dividing by the size. The default is 20.
          *
+         * <p>So distances suddenly get much smaller when genomes grow to this size, and many species can become one.
+         * With 0, the distance always divides. That is better for genomes that start small and grow past this size,
+         * and needs a smaller {@linkplain #compatibilityThreshold threshold}.
+         *
          * @param value the new value
          * @return this builder
          */
