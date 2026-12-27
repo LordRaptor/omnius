@@ -173,17 +173,21 @@ Two new settings:
 - The formula with several steps, the memory limit after rounding, no allocation in ticks, the mutation's range and its way back to
   0, inheritance, and every check of a bad value.
 
-## Is it worth releasing? *(call)*
+## Is it worth releasing?
 
-Fixed before the results are known. `keep` counts as a clear benefit if, in the published table:
+The owner agreed to this rule on 2026-12-27, after the baseline was published and before `keep` had any results. An earlier version
+also accepted fewer generations as a benefit. That could have been met by learning recall faster, which today's memory already
+solves in every run. `keep` counts as a clear benefit if, in the published table:
 
-- on at least one level it solves at least 10 more of the 50 runs than today's memory, or solves at least 40 of them with at least a
-  quarter fewer generations in the median, **and**
-- on no level it solves more than 5 runs fewer.
+- on at least one counting level it solves at least 10 more of the 50 runs than today's memory, **and**
+- on no level it solves more than 5 runs fewer, **and**
+- on both recall levels its median number of generations is at most twice that of today's memory.
 
 `changeKeepProbability` for the table is chosen with seeds 1 to 10 only, from 0.03, 0.1 and 0.3: the value that solves the most runs
-over all levels, or 0.1 if they are equal. It is fixed and committed before any of the seeds 101 to 150 run with `keep`, and the results
-show all three. That table is made once and decides. If the result is not a clear benefit, the owner gets the numbers and a recommendation not to release, and decides.
+over all levels. If several are best, it is 0.1 if that is one of them, and otherwise the lowest. It is fixed and committed before any
+of the seeds 101 to 150 run with `keep`, and the results show all three. That table is made once and decides. The rows of today's
+memory are measured again with the same code and must equal the published ones. If the result is not a clear benefit, the owner gets
+the numbers and a recommendation not to release, and decides.
 
 ## Delivery
 
