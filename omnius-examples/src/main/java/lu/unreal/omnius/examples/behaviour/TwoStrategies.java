@@ -30,7 +30,6 @@ import lu.unreal.omnius.training.TrainerSettings;
  * the behaviour distance, 3 if not given.
  */
 public final class TwoStrategies {
-    static final int GENERATIONS = 200;
     /** Two sensors, between -1 and 1. */
     private static final double[][] SITUATIONS = {{0, 0}, {-0.5, 0.5}, {0.5, -0.5}, {0.5, 0.5}, {-0.5, -0.5}};
     /** How much luck there is in a score, which is between 0 and 1 without it. */
@@ -60,16 +59,16 @@ public final class TwoStrategies {
      */
     public static void main(String... args) {
         run(System.out, args.length > 0 ? Long.parseLong(args[0]) : 1, args.length > 1 ? Integer.parseInt(args[1]) : 10,
-                args.length > 2 ? Double.parseDouble(args[2]) : 3);
+                args.length > 2 ? Double.parseDouble(args[2]) : 3, 200);
     }
 
-    static void run(PrintStream out, long firstSeed, int runs, double weight) {
+    static void run(PrintStream out, long firstSeed, int runs, double weight, int generations) {
         var behaviour = BehaviourDistance.of(TwoStrategies::answers, weight);
         out.println("| Setup | Median without | Median with | Longer with | Shorter with | To the end without | To the end with |");
         out.println("|---|---|---|---|---|---|---|");
         for (Setup setup : Setup.ALL) {
-            int[] without = lasted(setup, BehaviourDistance.none(), firstSeed, runs);
-            int[] with = lasted(setup, behaviour, firstSeed, runs);
+            int[] without = lasted(setup, BehaviourDistance.none(), firstSeed, runs, generations);
+            int[] with = lasted(setup, behaviour, firstSeed, runs, generations);
             int longer = 0;
             int shorter = 0;
             for (int i = 0; i < runs; i++) {
@@ -77,27 +76,29 @@ public final class TwoStrategies {
                 shorter += with[i] < without[i] ? 1 : 0;
             }
             out.printf(Locale.ROOT, "| %s | %.1f | %.1f | %d of %d | %d of %d | %d | %d |%n", setup.label, median(without),
-                    median(with), longer, runs, shorter, runs, toTheEnd(without), toTheEnd(with));
+                    median(with), longer, runs, shorter, runs, toTheEnd(without, generations), toTheEnd(with, generations));
         }
     }
 
-    private static int[] lasted(Setup setup, BehaviourDistance behaviour, long firstSeed, int runs) {
-        return LongStream.range(firstSeed, firstSeed + runs).mapToInt(seed -> lasted(setup, behaviour, seed)).toArray();
+    private static int[] lasted(Setup setup, BehaviourDistance behaviour, long firstSeed, int runs,
+            int generations) {
+        return LongStream.range(firstSeed, firstSeed + runs).mapToInt(seed -> lasted(setup, behaviour, seed, generations))
+                .toArray();
     }
 
-    /** {@return the number of the first generation in which a strategy is no longer alive, or {@link #GENERATIONS}} */
-    static int lasted(Setup setup, BehaviourDistance behaviour, long seed) {
+    /** {@return the number of the first generation in which a strategy is no longer alive, or the number of all} */
+    private static int lasted(Setup setup, BehaviourDistance behaviour, long seed, int generations) {
         Settings settings = Settings.builder(2, 1, BrainKind.withoutMemory()).outputActivation(Activation.TANH).build();
         Trainer trainer = Trainer.create(Neat.create(settings, seed), TrainerSettings.builder().parallel(false)
                 .speciesStagnationLimit(setup.speciesLimit).populationStagnationLimit(setup.populationLimit)
                 .speciation(setup.speciation).behaviour(behaviour).build());
-        for (int generation = 0; generation < GENERATIONS; generation++) {
+        for (int generation = 0; generation < generations; generation++) {
             if (!bothAlive(trainer.genomes())) {
                 return generation;
             }
             trainer.evolve(TwoStrategies::score);
         }
-        return GENERATIONS;
+        return generations;
     }
 
     private static boolean bothAlive(List<Genome> genomes) {
@@ -126,7 +127,7 @@ public final class TwoStrategies {
         return (sorted[(sorted.length - 1) / 2] + sorted[sorted.length / 2]) / 2.0;
     }
 
-    private static long toTheEnd(int[] lasted) {
-        return Arrays.stream(lasted).filter(generations -> generations == GENERATIONS).count();
+    private static long toTheEnd(int[] lasted, int generations) {
+        return Arrays.stream(lasted).filter(value -> value == generations).count();
     }
 }

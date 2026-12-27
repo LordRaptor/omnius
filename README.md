@@ -296,6 +296,43 @@ neat.forgetExcept(needed);
 - `Selections` has other ways to choose parents, and you can write your own.
 - Don't call `forgetExcept` on the `Neat` of a trainer.
 
+### Species that behave differently
+
+If two strategies are about equally good, training often loses one of them: species are told apart by their genes only, so both can end
+up in the same one. A `BehaviourDistance` adds what the genomes do. You write a function that describes a genome by a list of numbers,
+its signature, such as the outputs for a few situations. The mean difference of two signatures, times a weight, is added to the
+distance of the genomes:
+
+```java
+double[][] situations = {{0, 1}, {1, 0}, {1, 1}};
+Behaviour reactions = genome -> {
+    Brain player = Brain.of(genome); // a new one, so that nothing is remembered from elsewhere
+    return Arrays.stream(situations)
+            .flatMapToDouble(inputs -> Arrays.stream(player.tick(inputs)))
+            .toArray();
+};
+BehaviourDistance behaviour = BehaviourDistance.of(reactions, 5); // the weight
+Trainer trainer = Trainer.create(neat, TrainerSettings.builder()
+        .behaviour(behaviour)
+        .populationStagnationLimit(0) // see below
+        .build());
+trainer.evolve((genome, random) -> Brain.of(genome).tick(1, 0)[0]);
+Trainer resumed = Trainer.fromJson(trainer.toJson(), null, behaviour); // null keeps the saved selection
+```
+
+- **It doesn't promise that both survive.** We [measured](docs/benchmarks/behaviour.md) a small game with two equally good
+  strategies. With the default limits, one was still lost in nearly every run, only later. Without `populationStagnationLimit` and with the default fixed threshold, both lasted all
+  200 generations in most runs. Whether that gives better scores in the end was not measured.
+- **Turn off `populationStagnationLimit`**, or raise it. When the best score hasn't improved for that long, only the two best species breed,
+  and these may well play the same strategy.
+- **Watch the threshold** if you use a wanted number of species. It rises while there are too many, and above the weight's effect the
+  strategies share a species again. With outputs between 0 and 1, the behaviour adds at most the weight.
+- The function must work for any genome at any time, because the trainer also compares with genomes of the generation before. It runs at
+  most once per genome in every generation, after scoring, on one thread. The Javadoc of `Behaviour` has the other rules.
+- The situations may change between generations, for example to inputs recorded in the newest games. Save those yourself.
+- A `Speciation` of your own takes one too: `Speciation.create(neat, settings, behaviour)`. `neat.compatible` doesn't know about it, but
+  `speciation.compatible` does, and runs the function for both genomes in every call.
+
 ## Genomes from elsewhere
 
 Any genome can run anywhere. But a `Neat` only breeds, mutates and compares genomes whose numbers it gave itself. In another `Neat`,
@@ -313,7 +350,8 @@ Trainer resumed = Trainer.fromJson(Files.readString(Path.of("trainer.json")));
 ```
 
 Only a way to choose parents that you wrote yourself is not in it, because that is code. Pass it again when you load the trainer:
-`Trainer.fromJson(json, selection)`.
+`Trainer.fromJson(json, selection)`. The same goes for the function of a [`BehaviourDistance`](#species-that-behave-differently):
+`Trainer.fromJson(json, selection, behaviour)`. Without it, a trainer that was saved with one doesn't load.
 
 A simulation puts these documents into its own save file. This example uses Gson, which your project must then list as a dependency
 of its own:
@@ -345,7 +383,8 @@ for (JsonElement element : saved.getAsJsonArray("creatures")) {
   to.
 - Save everything at the same moment, between two ticks or generations.
 - Later versions of Omnius read the files of earlier ones, from 1.0.0 on. The other way round, it depends on what is in the file: for
-  example, versions before 2.0.0 reject genomes with a `keep` and a `Neat` that changes it.
+  example, versions before 2.0.0 reject genomes with a `keep` and a `Neat` that changes it, and versions before 2.1.0 reject species that
+  were assigned with a `BehaviourDistance`.
 
 The [save format](docs/save-format.md) describes the documents and what else a simulation has to save.
 
@@ -454,12 +493,13 @@ The programs are in [`omnius-examples`](omnius-examples/src/main/java/lu/unreal/
 | `./gradlew :omnius-examples:runXor` | Trains a network to compute XOR, the usual first test for NEAT, and shows it |
 | `./gradlew :omnius-examples:runSurvival` | Opens a world of creatures that search for food, breed and die. Click one to see its brain |
 | `./gradlew :omnius-examples:runMemory` | Measures how well evolved brains remember, and prints a table. It takes a while |
+| `./gradlew :omnius-examples:runTwoStrategies` | Measures how long two equally good strategies live side by side, and prints a table. It takes a while |
 
 Add options with `--args`:
 
 | Option | Does | For |
 |---|---|---|
-| `--seed` | Starts another run. In the memory benchmark, the seed of the first run, 1 if not given | all three |
+| `--seed` | Starts another run. In the memory benchmark, the seed of the first run, 1 if not given | XOR, survival world, memory benchmark |
 | `--headless` | Opens no window | XOR, survival world |
 | `--ticks` | Runs this many ticks, before the window opens if there is one | survival world |
 | `--save`, `--load` | Saves the world at the end, or continues a saved one | survival world |
@@ -471,6 +511,9 @@ Add options with `--args`:
 ```
 ./gradlew :omnius-examples:runSurvival --args="--seed 3 --save world.json"
 ```
+
+`runTwoStrategies` takes three numbers instead, which can all be left out: the first seed, the number of runs and the weight of the
+behaviour distance, such as `--args="101 30 3"`. The [results](docs/benchmarks/behaviour.md) have their own page.
 
 ## Building
 

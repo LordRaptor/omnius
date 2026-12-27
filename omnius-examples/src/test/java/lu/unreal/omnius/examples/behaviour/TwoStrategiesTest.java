@@ -48,7 +48,7 @@ class TwoStrategiesTest {
 
     private static List<String> table() {
         var text = new ByteArrayOutputStream();
-        TwoStrategies.run(new PrintStream(text, true, StandardCharsets.UTF_8), 1, 1, 3);
+        TwoStrategies.run(new PrintStream(text, true, StandardCharsets.UTF_8), 1, 1, 3, 20);
         return text.toString(StandardCharsets.UTF_8).lines().toList();
     }
 }
