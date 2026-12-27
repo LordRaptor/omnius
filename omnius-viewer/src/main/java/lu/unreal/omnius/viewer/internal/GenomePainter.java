@@ -2,6 +2,8 @@ package lu.unreal.omnius.viewer.internal;
 
 import java.awt.geom.Path2D;
 import java.awt.geom.PathIterator;
+import java.text.DecimalFormat;
+import java.text.DecimalFormatSymbols;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -171,6 +173,10 @@ public final class GenomePainter {
         }
         lines.add("Node " + gene.id() + ", " + words(gene.type()));
         lines.add("Function: " + words(gene.activation()));
+        if (gene.keep() != 0) {
+            var threeDecimals = new DecimalFormat("0.###", DecimalFormatSymbols.getInstance(Locale.ROOT));
+            lines.add("Keep: " + threeDecimals.format(gene.keep()));
+        }
         if (shown.values() != null) {
             lines.add(String.format(Locale.ROOT, "Value: %.3f", shown.values()[node]));
         }

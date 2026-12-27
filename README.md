@@ -224,6 +224,32 @@ uses the `Neat` meanwhile.
 one core of an older desktop computer; see the [measurements](docs/benchmarks/brains.md).
 There are also [measurements of how well they remember](docs/benchmarks/memory.md).
 
+### Nodes that forget slowly
+
+In a brain with memory, every step replaces the value of a node by a new one. With `keep`, a node holds on to a part of its old
+value: it becomes `keep * old value + (1 - keep) * new result`. Each hidden and output node has a `keep` of its own, from 0 to less
+than 1. At 0, the node forgets at once. At 0.99, a value has halved after about 69 steps.
+
+This is off by default: new genomes start with a `keep` of 0 everywhere, and evolution only changes it if you set
+`changeKeepProbability`, which needs a brain with memory:
+
+```java
+Settings settings = Settings.builder(3, 2, BrainKind.withMemory()) // 3 inputs, 2 outputs
+        .changeKeepProbability(0.3) // the default is 0
+        .build();
+Neat neat = Neat.create(settings, 42);
+```
+
+- **Turn it on if your players or creatures have to count** what they notice at different moments, such as on which side more
+  enemies went by. We [measured](docs/benchmarks/memory.md) such a task, "which side had more signals?", with 50 runs of
+  training each. With 3 signals, 44 runs solved it with `keep` and 19 without. With 7 signals, it was 35 and none.
+- **You don't need it to remember a single thing**, such as on which side the food was. Memory alone solved that task in every run,
+  even after 100 to 200 ticks. With `keep`, it took fewer generations: a median of 26.5 instead of 31 for the long wait.
+- Only these two kinds of task were measured, with a `changeKeepProbability` of 0.3. For anything else, try it with and without.
+- `keep` applies to each step, not to each tick. With `BrainKind.withMemory(3)`, a node forgets three times in every tick, so it
+  remembers for a third as many ticks.
+- `keepLimit` is the highest `keep` that evolution gives a node, 0.99 by default.
+
 ## Settings
 
 Everything but the inputs, the outputs and the kind of brain has a default. The Javadoc of `Settings` and `TrainerSettings` explains
@@ -232,6 +258,7 @@ all of them. You may want to change these first:
 - `outputActivation`: outputs are between 0 and 1 by default. `TANH` gives -1 to 1.
 - `initialConnections`: new genomes connect every input to every output. With many inputs, start with `InitialConnections.NONE`, and with a few random ones of `randomInitialConnections` if you like.
 - `compatibilityThreshold`: how different two genomes can be and still count as similar.
+- `changeKeepProbability`: with memory, lets evolution find [nodes that forget slowly](#nodes-that-forget-slowly). Good for counting.
 
 The library adds one input of its own to every network, the bias, which is always 1.
 
@@ -316,7 +343,8 @@ for (JsonElement element : saved.getAsJsonArray("creatures")) {
 - Keep the state of a brain together with its genome. It only holds the values of the nodes and doesn't say which genome it belongs
   to.
 - Save everything at the same moment, between two ticks or generations.
-- Later versions of Omnius read the files of earlier ones, from 1.0.0 on.
+- Later versions of Omnius read the files of earlier ones, from 1.0.0 on. The other way round, it depends on what is in the file: for
+  example, versions before 2.0.0 reject genomes with a `keep` and a `Neat` that changes it.
 
 The [save format](docs/save-format.md) describes the documents and what else a simulation has to save.
 
@@ -356,7 +384,7 @@ Call `showBrain` from the thread that ticks the brain. To show a network that is
 | Arrowhead | The direction of the connection; in crowded pictures, some have none |
 | Fill of a node | Its current value: white is 0, blue positive, orange negative, and stronger colours are further from 0. Grey: only a genome is shown, without values |
 
-Point at a node with the mouse to see its exact value.
+Point at a node with the mouse to see its exact value, and its [`keep`](#nodes-that-forget-slowly) if that isn't 0.
 
 ### JavaFX
 

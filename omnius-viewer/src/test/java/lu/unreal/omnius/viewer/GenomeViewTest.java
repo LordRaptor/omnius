@@ -14,6 +14,7 @@ import java.awt.Graphics2D;
 import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
 import java.lang.management.ManagementFactory;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -25,6 +26,7 @@ import lu.unreal.omnius.brain.Brain;
 import lu.unreal.omnius.genome.BrainKind;
 import lu.unreal.omnius.genome.ConnectionGene;
 import lu.unreal.omnius.genome.Genome;
+import lu.unreal.omnius.genome.NodeGene;
 import lu.unreal.omnius.viewer.internal.GenomeLayout;
 import lu.unreal.omnius.viewer.internal.GenomeLayoutTest;
 import org.junit.jupiter.api.Test;
@@ -442,6 +444,20 @@ class GenomeViewTest {
         int[] left = draw();
         moveMouse(MouseEvent.MOUSE_MOVED, placement.x()[4] + 60, placement.y()[4] + 60);
         assertArrayEquals(left, draw(), "nothing is described between the nodes");
+    }
+
+    @Test
+    void theDescriptionSaysHowSlowlyANodeForgets() {
+        Genome plain = Networks.of(1, 1, 2);
+        List<NodeGene> nodes = new ArrayList<>(plain.nodes());
+        nodes.set(2, nodes.get(2).withKeep(0.5));
+        nodes.set(3, nodes.get(3).withKeep(0.98765));
+        Brain brain = Brain.of(Genome.of(plain.brainKind(), nodes, List.of()));
+        view.showGenome(brain.genome());
+        assertEquals(List.of("Node 2, output", "Function: tanh", "Keep: 0.5"), view.describe(2));
+        assertEquals(List.of("Node 4, hidden", "Function: relu"), view.describe(4), "nothing for a keep of 0");
+        view.showBrain(brain);
+        assertEquals(List.of("Node 3, hidden", "Function: relu", "Keep: 0.988", "Value: 0.000"), view.describe(3));
     }
 
     @Test
