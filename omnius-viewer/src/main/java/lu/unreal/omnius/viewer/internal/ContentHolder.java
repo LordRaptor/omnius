@@ -7,7 +7,8 @@ import lu.unreal.omnius.genome.Genome;
 
 /** Hands over what to show from any thread to the one that draws. The views document its methods. */
 public final class ContentHolder {
-    private final AtomicReference<Content> content = new AtomicReference<>(new Content(null, null, null, null, true));
+    private final AtomicReference<Content> content =
+            new AtomicReference<>(new Content(null, null, null, null, true, true));
 
     /** Creates a holder without a genome. */
     public ContentHolder() { }
@@ -45,7 +46,8 @@ public final class ContentHolder {
 
     /** Shows nothing, but keeps the labels. */
     public void clear() {
-        content.updateAndGet(old -> new Content(null, null, old.inputLabels(), old.outputLabels(), old.showDisabled()));
+        content.updateAndGet(old -> new Content(null, null, old.inputLabels(), old.outputLabels(), old.showDisabled(),
+                old.showUnusedInputs()));
     }
 
     /**
@@ -59,7 +61,8 @@ public final class ContentHolder {
             if (old.genome() != null) {
                 checkCount(copy, old.genome().inputs(), "input");
             }
-            return new Content(old.genome(), old.values(), copy, old.outputLabels(), old.showDisabled());
+            return new Content(old.genome(), old.values(), copy, old.outputLabels(), old.showDisabled(),
+                    old.showUnusedInputs());
         });
     }
 
@@ -74,7 +77,8 @@ public final class ContentHolder {
             if (old.genome() != null) {
                 checkCount(copy, old.genome().outputs(), "output");
             }
-            return new Content(old.genome(), old.values(), old.inputLabels(), copy, old.showDisabled());
+            return new Content(old.genome(), old.values(), old.inputLabels(), copy, old.showDisabled(),
+                    old.showUnusedInputs());
         });
     }
 
@@ -85,7 +89,19 @@ public final class ContentHolder {
      */
     public void setShowDisabled(boolean show) {
         content.updateAndGet(old ->
-                new Content(old.genome(), old.values(), old.inputLabels(), old.outputLabels(), show));
+                new Content(old.genome(), old.values(), old.inputLabels(), old.outputLabels(), show,
+                        old.showUnusedInputs()));
+    }
+
+    /**
+     * Shows or hides unused inputs.
+     *
+     * @param show whether to draw inputs without a connection that is drawn
+     */
+    public void setShowUnusedInputs(boolean show) {
+        content.updateAndGet(old ->
+                new Content(old.genome(), old.values(), old.inputLabels(), old.outputLabels(), old.showDisabled(),
+                        show));
     }
 
     /** {@return a copy, or {@code null} for an empty list} */

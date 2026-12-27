@@ -39,8 +39,8 @@ public final class GenomeLayout {
      *
      * @param radius the radius of the nodes
      * @param rowGap the smallest vertical distance between two inputs or two outputs
-     * @param x the horizontal centre of each node
-     * @param y the vertical centre of each node
+     * @param x the horizontal centre of each node, or NaN if it is left out
+     * @param y the vertical centre of each node, or NaN if it is left out
      * @param lines the connections, in the order to draw them: disabled ones first, then from weak to strong, and those
      *        that close a loop last
      */
@@ -48,14 +48,16 @@ public final class GenomeLayout {
 
     private final int inputs;
     private final int outputs;
+    /** Whether each node is left out of the picture. Only inputs can be. */
+    private final boolean[] leftOut;
     final List<Edge> edges = new ArrayList<>();
     final int[] column;
     /** The nodes of each column, from top to bottom. */
     final int[][] columns;
-    /** The height of each node, from 0 at the top to 1 at the bottom. */
+    /** The height of each node, from 0 at the top to 1 at the bottom, or NaN if it is left out. */
     final double[] height;
 
-    private GenomeLayout(Genome genome) {
+    private GenomeLayout(Genome genome, boolean withUnusedInputs, boolean withDisabled) {
         inputs = genome.inputs();
         outputs = genome.outputs();
         int size = genome.nodes().size();
@@ -63,12 +65,23 @@ public final class GenomeLayout {
         for (int i = 0; i < size; i++) {
             positions.put(genome.nodes().get(i).id(), i);
         }
+        leftOut = new boolean[size];
+        Arrays.fill(leftOut, 0, inputs, !withUnusedInputs);
         for (ConnectionGene gene : genome.connections()) {
-            edges.add(new Edge(gene, positions.get(gene.source()), positions.get(gene.target())));
+            if (gene.enabled() || withDisabled) {
+                leftOut[positions.get(gene.source())] = false;
+            }
+        }
+        for (ConnectionGene gene : genome.connections()) {
+            int source = positions.get(gene.source());
+            if (!leftOut[source]) {
+                edges.add(new Edge(gene, source, positions.get(gene.target())));
+            }
         }
         column = new int[size];
         columns = assignColumns();
         height = new double[size];
+        Arrays.fill(height, Double.NaN);
         for (int[] nodes : columns) {
             spread(nodes, new double[nodes.length]);
         }
@@ -76,7 +89,22 @@ public final class GenomeLayout {
     }
 
     static GenomeLayout of(Genome genome) {
-        return new GenomeLayout(genome);
+        return new GenomeLayout(genome, true, true);
+    }
+
+    /**
+     * Leaves out the inputs that no visible connection leads out of.
+     *
+     * @param genome the genome
+     * @param withDisabled whether disabled connections are visible
+     * @return the layout of the rest
+     */
+    static GenomeLayout withoutUnusedInputs(Genome genome, boolean withDisabled) {
+        return new GenomeLayout(genome, false, withDisabled);
+    }
+
+    boolean isLeftOut(int node) {
+        return leftOut[node];
     }
 
     boolean isHidden(int node) {
@@ -121,7 +149,9 @@ public final class GenomeLayout {
             members.add(new ArrayList<>());
         }
         for (int node = 0; node < size; node++) {
-            members.get(column[node]).add(node);
+            if (!leftOut[node]) {
+                members.get(column[node]).add(node);
+            }
         }
         return members.stream()
                 .map(nodes -> nodes.stream().mapToInt(Integer::intValue).toArray())

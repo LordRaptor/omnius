@@ -259,6 +259,7 @@ all of them. You may want to change these first:
 - `outputActivation`: outputs are between 0 and 1 by default. `TANH` gives -1 to 1.
 - `initialConnections`: new genomes connect every input to every output. With many inputs, start with `InitialConnections.NONE`, and with a few random ones of `randomInitialConnections` if you like.
 - `compatibilityThreshold`: how different two genomes can be and still count as similar.
+- `smallGenomeSize`: genomes with fewer connections than this, 20 by default, are compared by the number of differing genes instead of their share. So distances suddenly get much smaller when genomes grow past it, and species can merge. If your genomes start with few connections, set it to 0 and choose a smaller threshold.
 - `changeKeepProbability`: with memory, lets evolution find [nodes that forget slowly](#nodes-that-forget-slowly). Good for counting.
 
 The library adds one input of its own to every network, the bias, which is always 1.
@@ -423,6 +424,9 @@ Call `showBrain` from the thread that ticks the brain. To show a network that is
 | Dashed line | Disabled connection: part of the genome, but without effect |
 | Arrowhead | The direction of the connection; in crowded pictures, some have none |
 | Fill of a node | Its current value: white is 0, blue positive, orange negative, and stronger colours are further from 0. Grey: only a genome is shown, without values |
+
+If a brain has many inputs and uses only some of them, `setShowUnusedInputs(false)` leaves out those without a visible connection. The
+others keep their labels. An input that has only disabled connections goes too if you also call `setShowDisabled(false)`.
 
 Point at a node with the mouse to see its exact value, and its [`keep`](#nodes-that-forget-slowly) if that isn't 0.
 

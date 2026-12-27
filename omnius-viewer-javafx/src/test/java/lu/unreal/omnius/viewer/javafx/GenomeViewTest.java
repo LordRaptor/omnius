@@ -105,6 +105,20 @@ class GenomeViewTest {
         assertEquals(0, count(draw(), GenomeViewTest::isBlue));
     }
 
+    @Test
+    void unusedInputsCanBeHidden() {
+        view.setShowUnusedInputs(false);
+        show(1, false);
+        draw();
+        assertFalse(Double.isNaN(view.placement().x()[0]), "a visible disabled connection counts");
+        view.setShowDisabled(false);
+        draw();
+        assertTrue(Double.isNaN(view.placement().x()[0]));
+        view.setShowUnusedInputs(true);
+        draw();
+        assertFalse(Double.isNaN(view.placement().x()[0]));
+    }
+
     private int nodeColour(int node) {
         int[] pixels = draw();
         Placement placement = view.placement();
@@ -396,6 +410,7 @@ class GenomeViewTest {
                     view.setInputLabels(i % 3 == 0 ? List.of() : List.of("a" + i, "b", "c"));
                     view.setOutputLabels(i % 3 == 1 ? List.of() : List.of("d", "e" + i));
                     view.setShowDisabled(i % 2 == 0);
+                    view.setShowUnusedInputs(i % 3 == 0);
                 });
         List<Thread> threads = changes.stream().map(change -> Thread.ofPlatform().start(() -> {
             try {
