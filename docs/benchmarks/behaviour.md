@@ -70,6 +70,8 @@ All setups with a weight of 10:
 
 ## What this doesn't show
 
+- The signature is made of the same five answers that decide the score and the strategy, so it separates the strategies perfectly. That is
+  the best case. A signature that shows the strategies less clearly may help less.
 - This is one small game, in which both strategies are exactly equal, and easy to find. If one is a little better, it gets more offspring,
   and nothing here says how long the other one lasts then.
 - Whether a training with two strategies reaches better scores in the end was not measured. A behaviour distance also has a price: with the same

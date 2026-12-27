@@ -302,13 +302,16 @@ public final class Trainer {
      * passed on; if there are several, it is the one of the first genome. A checked exception, which scorers in other
      * JVM languages can throw, becomes the cause of an {@link UndeclaredThrowableException}.
      *
+     * <p>The function of a {@link BehaviourDistance} is called after scoring. If it fails or gives an invalid signature, the
+     * trainer stays as it was as well, but the generation has to be scored again.
+     *
      * <p>If the {@link Selection} fails, that is passed on too, but the trainer can't be used any more, as it has then
      * partly moved on.
      *
      * @param scorer scores one genome
      * @return what happened in the generation that was scored
-     * @throws IllegalArgumentException if the scorer is {@code null}, a score is not finite, or the selection
-     *         returns an invalid position
+     * @throws IllegalArgumentException if the scorer is {@code null}, a score or a behaviour signature is not valid,
+     *         or the selection returns an invalid position
      * @throws IllegalStateException if the selection failed in an earlier call, or the {@link Neat} has forgotten
      *         numbers of the genomes or species representatives because {@link Neat#forgetExcept} was called on it;
      *         the scorer is not called then
@@ -326,13 +329,16 @@ public final class Trainer {
      * <p>If scoring fails, the trainer stays as it was, and the call can be repeated. An exception of the scorer is
      * passed on.
      *
+     * <p>The function of a {@link BehaviourDistance} is called after scoring. If it fails or gives an invalid signature, the
+     * trainer stays as it was as well, but the generation has to be scored again.
+     *
      * <p>If the {@link Selection} fails, that is passed on too, but the trainer can't be used any more, as it has then
      * partly moved on.
      *
      * @param scorer scores a whole generation
      * @return what happened in the generation that was scored
      * @throws IllegalArgumentException if the scorer is {@code null}, does not return one score per genome, a
-     *         score is not finite, or the selection returns an invalid position
+     *         score is not finite, a behaviour signature is not valid, or the selection returns an invalid position
      * @throws IllegalStateException if the selection failed in an earlier call, or the {@link Neat} has forgotten
      *         numbers of the genomes or species representatives because {@link Neat#forgetExcept} was called on it;
      *         the scorer is not called then

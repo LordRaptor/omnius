@@ -16,6 +16,7 @@ import lu.unreal.omnius.genome.NodeType;
 import lu.unreal.omnius.genome.SplitOrigin;
 import lu.unreal.omnius.neat.InitialConnections;
 import lu.unreal.omnius.neat.Neat;
+import lu.unreal.omnius.species.BehaviourDistance;
 import lu.unreal.omnius.species.Speciation;
 import lu.unreal.omnius.species.SpeciationSettings;
 import lu.unreal.omnius.species.Species;
@@ -166,5 +167,18 @@ class SavedFilesTest {
         var brain = Brain.of(genome);
         return 4 - Math.abs(brain.tick(0, 0)[0]) - Math.abs(brain.tick(0, 1)[0] - 1)
                 - Math.abs(brain.tick(1, 0)[0] - 1) - Math.abs(brain.tick(1, 1)[0]);
+    }
+
+    @Test
+    void readsASpeciationWithABehaviourDistance() {
+        var neat = Neat.fromJson(SavedFiles.read("neat"));
+        String json = SavedFiles.read("v2", "speciation");
+        var speciation = Speciation.fromJson(neat, json,
+                BehaviourDistance.of(genome -> new double[] {genome.connections().size()}, 1.5));
+        assertEquals(new SpeciationSettings(3, 0.125, 0.5), speciation.settings());
+        assertEquals(3, speciation.threshold());
+        assertEquals(List.of(7, 9, 12, 13), speciation.species().stream().map(Species::id).toList());
+        assertEquals(List.of(1, 1, 1, 3), speciation.species().stream().map(Species::size).toList());
+        assertEquals(json.strip(), speciation.toJson());
     }
 }
