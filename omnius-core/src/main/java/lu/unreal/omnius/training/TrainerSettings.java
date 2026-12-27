@@ -222,6 +222,10 @@ public final class TrainerSettings {
          * breed even if they reached it, and no other does, not even the one that holds the best score of all. 0 turns
          * this off. The default is 20.
          *
+         * <p>This gives a stuck training a new start, but costs variety: the two may play the same strategy, and all
+         * others are lost then. To keep different strategies alive, turn it off or raise it. If scores depend on luck, a
+         * single lucky one can be hard to beat, so the limit is reached more often.
+         *
          * @param value the new value
          * @return this builder
          */
