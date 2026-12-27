@@ -15,6 +15,7 @@ import lu.unreal.omnius.neat.Dominance;
 import lu.unreal.omnius.neat.Neat;
 import lu.unreal.omnius.neat.SeededRandom;
 import lu.unreal.omnius.save.SaveFormatException;
+import lu.unreal.omnius.species.BehaviourDistance;
 import lu.unreal.omnius.species.Speciation;
 import lu.unreal.omnius.species.Species;
 
@@ -23,7 +24,8 @@ import lu.unreal.omnius.species.Species;
  * {@link #evolveTogether} scores the current generation and breeds the next one from it:
  *
  * <ol>
- * <li>The genomes are grouped into species of similar ones.
+ * <li>The genomes are grouped into species of similar ones. By default only their genes count, but the settings can add
+ * their {@linkplain TrainerSettings.Builder#behaviour behaviour}.
  * <li>Each species gets a share of the next generation in proportion to the average score of its members, measured
  * from the lowest score of the whole generation. So new ideas compete within their species first, and a species
  * that scores too low dies out. Species and populations that stopped improving are held back, see
@@ -77,7 +79,7 @@ public final class Trainer {
         if (settings == null) {
             throw new IllegalArgumentException("settings must not be null");
         }
-        var speciation = Speciation.create(neat, settings.speciation());
+        var speciation = Speciation.create(neat, settings.speciation(), settings.behaviour());
         var first = new ArrayList<Genome>(settings.populationSize());
         for (int i = 0; i < settings.populationSize(); i++) {
             first.add(neat.newGenome());
@@ -93,11 +95,11 @@ public final class Trainer {
      * @return the trainer
      * @throws IllegalArgumentException if the text is {@code null}
      * @throws SaveFormatException if the text is not a valid trainer document, or the trainer used a
-     *         {@link Selection} that is not one of the {@link Selections}; load it with
-     *         {@link #fromJson(String, Selection)} then
+     *         {@link Selection} that is not one of the {@link Selections} or a {@link BehaviourDistance}; load it with
+     *         {@link #fromJson(String, Selection)} or {@link #fromJson(String, Selection, BehaviourDistance)} then
      */
     public static Trainer fromJson(String json) {
-        return read(json, null);
+        return read(json, null, null);
     }
 
     /**
@@ -108,21 +110,51 @@ public final class Trainer {
      * @param selection how parents are chosen from now on
      * @return the trainer
      * @throws IllegalArgumentException if an argument is {@code null}
-     * @throws SaveFormatException if the text is not a valid trainer document
+     * @throws SaveFormatException if the text is not a valid trainer document, or the trainer used a
+     *         {@link BehaviourDistance}; load it with {@link #fromJson(String, Selection, BehaviourDistance)} then
      */
     public static Trainer fromJson(String json, Selection selection) {
         if (selection == null) {
             throw new IllegalArgumentException("selection must not be null");
         }
-        return read(json, selection);
+        return read(json, selection, null);
     }
 
-    /** Loads a trainer with the given selection, or with the saved one if that is {@code null}. */
-    private static Trainer read(String json, Selection selection) {
+    /**
+     * Loads a trainer that {@link #toJson} saved, and lets it use the given behaviour distance. That is code and not part of
+     * the document, so pass it here again. With the same function and weight, and the same scores, the trainer continues
+     * exactly as the saved one would have. If the function uses inputs that you recorded, save and load those yourself.
+     *
+     * <p>What you pass counts from now on, whatever the saved trainer used: another function or weight, one where there was
+     * none, or {@link BehaviourDistance#none()} to go on without.
+     *
+     * @param json the JSON text
+     * @param selection how parents are chosen from now on, or {@code null} for the saved selection
+     * @param behaviour what the behaviour of genomes adds to their distance from now on
+     * @return the trainer
+     * @throws IllegalArgumentException if the text or the behaviour distance is {@code null}
+     * @throws SaveFormatException if the text is not a valid trainer document, or no selection is given and the trainer
+     *         used one that is not one of the {@link Selections}
+     */
+    public static Trainer fromJson(String json, Selection selection, BehaviourDistance behaviour) {
+        if (behaviour == null) {
+            throw new IllegalArgumentException("behaviour must not be null; BehaviourDistance.none() turns it off");
+        }
+        return read(json, selection, behaviour);
+    }
+
+    /**
+     * Loads a trainer with the given selection, or with the saved one if that is {@code null}. If the behaviour distance is
+     * {@code null}, the saved trainer must not have any.
+     */
+    private static Trainer read(String json, Selection selection, BehaviourDistance behaviour) {
         return SavedObject.read(json, FORMAT, FORMAT_VERSION, saved -> {
             Neat neat = saved.document("neat", Neat::fromJson);
-            Speciation speciation = saved.document("speciation", text -> Speciation.fromJson(neat, text));
-            var settings = TrainerSettings.read(saved.object("settings"), selection, speciation.settings());
+            Speciation speciation = saved.document("speciation", text -> behaviour == null
+                    ? Speciation.fromJson(neat, text)
+                    : Speciation.fromJson(neat, text, behaviour));
+            var settings = TrainerSettings.read(saved.object("settings"), selection, speciation.settings(),
+                    behaviour == null ? BehaviourDistance.none() : behaviour);
             var trainer = new Trainer(neat, settings, speciation, saved.documents("genomes", Genome::fromJson));
             trainer.readProgress(saved);
             trainer.checkGenomes();
@@ -182,7 +214,8 @@ public final class Trainer {
      * larger JSON document. Call this between generations, not while one is being scored.
      *
      * <p>A {@link Selection} that is not one of the {@link Selections} can't be saved and has to be passed to
-     * {@link #fromJson(String, Selection)} again.
+     * {@link #fromJson(String, Selection)} again. Of a {@link BehaviourDistance}, only the weight is saved, and it has to
+     * be passed to {@link #fromJson(String, Selection, BehaviourDistance)} again.
      *
      * @return the JSON text, for {@link #fromJson(String)}
      * @throws IllegalStateException if a selection failed, or if {@link Neat#forgetExcept} was called on the Neat of this

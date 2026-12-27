@@ -8,8 +8,8 @@ documents they write, for people who want to read, check or convert them. To jus
 | Genome | `genome.toJson()` | `Genome.fromJson(json)` |
 | Neat | `neat.toJson()` | `Neat.fromJson(json)` |
 | State of a brain | `brain.stateToJson()` | `Brain.fromJson(genome, json)` |
-| Speciation | `speciation.toJson()` | `Speciation.fromJson(neat, json)` |
-| Trainer | `trainer.toJson()` | `Trainer.fromJson(json)`, or `Trainer.fromJson(json, selection)` |
+| Speciation | `speciation.toJson()` | `Speciation.fromJson(neat, json)`, or `Speciation.fromJson(neat, json, behaviour)` |
+| Trainer | `trainer.toJson()` | `Trainer.fromJson(json)`, `Trainer.fromJson(json, selection)` or `Trainer.fromJson(json, selection, behaviour)` |
 
 **A trainer** is one document with everything in it, its `Neat` included. Save it between two generations. If your simulation
 shares that `Neat`, for example to create genomes of its own, don't save and load it a second time: after loading the trainer, use
@@ -34,7 +34,7 @@ about an eighth.
 ## Rules for all documents
 
 - A document is a JSON object that starts with `format`, the kind of document, and `version`, the version of that format. Each of the
-  five formats has its own version number. All are 1 now, except that a genome can also be 2, and a Neat 2 or 3, see below. A document can be a field of any other JSON document. The order of the fields doesn't matter when loading.
+  five formats has its own version number. All are 1 now, except that a genome and a speciation can also be 2, and a Neat 2 or 3, see below. A document can be a field of any other JSON document. The order of the fields doesn't matter when loading.
 - Where a document contains another one, that is complete too, with its own `format` and `version`.
 - All fields described below must be there, unless it says otherwise. Fields that are not described here are ignored.
 - Numbers are written so that they are read back exactly. 64-bit whole numbers are strings, such as `"seed":"42"`.
@@ -122,14 +122,24 @@ another number of nodes, so keep the two together in your save file.
 
 ## Speciation: `omnius-speciation`
 
+Version 2, since 2.1.0, has the field `behaviourWeight`. It is only written if there is a `BehaviourDistance` with a weight above 0;
+otherwise the document is of version 1, exactly as before. Older versions of the library reject version 2, because they would ignore
+the field. In a document of version 1, the field means nothing.
+
 | Field | Meaning |
 |---|---|
 | `settings` | `targetSpecies`, `thresholdStep` and `minimumThreshold` |
+| `behaviourWeight` | Only in version 2: the weight of the behaviour distance, above 0 |
 | `threshold` | The current distance below which genomes belong to one species. If `targetSpecies` is 0, it is fixed and must equal the `compatibilityThreshold` of the Neat; otherwise it must not be below `minimumThreshold` |
 | `nextSpeciesId` | The id of the next new species, above all ids ever used and below 2147483647 |
 | `species` | The living species by ascending id, each with `id`, `size` (the number of members) and `representative` (a genome document) |
 
 The `Neat` is not part of it, and must know the numbers of the representatives.
+
+The function of a `BehaviourDistance` is code, which can't be saved. So a document of version 2 only loads if you pass a behaviour distance
+again: `Speciation.fromJson(neat, json, behaviour)`. What you pass counts from then on, also if its weight is not the saved one, or if the
+document is of version 1. `BehaviourDistance.none()` drops the saved one. Signatures are not saved, as they are computed anew at every
+assignment. If the function uses inputs that you recorded, save those yourself.
 
 ## Trainer: `omnius-trainer`
 
@@ -147,3 +157,7 @@ The `Neat` is not part of it, and must know the numbers of the representatives.
 
 A `Selection` that you wrote yourself is code, which can't be saved. It appears as `CUSTOM`, and you pass it again when loading:
 `Trainer.fromJson(json, selection)`.
+
+The same goes for the function of a `BehaviourDistance`, see [above](#speciation-omnius-speciation):
+`Trainer.fromJson(json, selection, behaviour)`, where a selection of `null` stands for the saved one. The weight is in the speciation
+document. So the trainer document stays at version 1, but older versions of the library reject it because of the speciation in it.

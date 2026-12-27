@@ -2,6 +2,7 @@ package lu.unreal.omnius.training;
 
 import lu.unreal.omnius.internal.SaveWriter;
 import lu.unreal.omnius.internal.SavedObject;
+import lu.unreal.omnius.species.BehaviourDistance;
 import lu.unreal.omnius.species.SpeciationSettings;
 
 /**
@@ -18,6 +19,7 @@ public final class TrainerSettings {
     private final int speciesStagnationLimit;
     private final int populationStagnationLimit;
     private final SpeciationSettings speciation;
+    private final BehaviourDistance behaviour;
 
     private TrainerSettings(Builder builder) {
         populationSize = builder.populationSize;
@@ -29,6 +31,7 @@ public final class TrainerSettings {
         speciesStagnationLimit = builder.speciesStagnationLimit;
         populationStagnationLimit = builder.populationStagnationLimit;
         speciation = builder.speciation;
+        behaviour = builder.behaviour;
     }
 
     /**
@@ -45,8 +48,10 @@ public final class TrainerSettings {
      *
      * @param selection replaces the saved selection, which must be valid anyway, unless it is {@code null}
      * @param speciation is saved elsewhere, as part of the {@code Speciation}
+     * @param behaviour is code, which can't be saved
      */
-    static TrainerSettings read(SavedObject saved, Selection selection, SpeciationSettings speciation) {
+    static TrainerSettings read(SavedObject saved, Selection selection, SpeciationSettings speciation,
+            BehaviourDistance behaviour) {
         return builder()
                 .populationSize(saved.integer("populationSize"))
                 .selection(Selections.read(saved.object("selection"), selection))
@@ -57,10 +62,11 @@ public final class TrainerSettings {
                 .speciesStagnationLimit(saved.integer("speciesStagnationLimit"))
                 .populationStagnationLimit(saved.integer("populationStagnationLimit"))
                 .speciation(speciation)
+                .behaviour(behaviour)
                 .build();
     }
 
-    /** Writes everything but the settings for speciation. */
+    /** Writes everything but the settings for speciation and the behaviour distance. */
     void write(SaveWriter out) {
         out.integer("populationSize", populationSize);
         out.object("selection", to -> Selections.write(to, selection));
@@ -117,6 +123,11 @@ public final class TrainerSettings {
         return speciation;
     }
 
+    /** {@return what the behaviour of genomes adds to their distance when species are assigned} */
+    public BehaviourDistance behaviour() {
+        return behaviour;
+    }
+
     /** Collects the values of new {@link TrainerSettings}. Every setting has a default. */
     public static final class Builder {
         // The default values.
@@ -129,6 +140,7 @@ public final class TrainerSettings {
         private int speciesStagnationLimit = 15;
         private int populationStagnationLimit = 20;
         private SpeciationSettings speciation = SpeciationSettings.fixed();
+        private BehaviourDistance behaviour = BehaviourDistance.none();
 
         private Builder() {
         }
@@ -242,6 +254,22 @@ public final class TrainerSettings {
         }
 
         /**
+         * What the behaviour of genomes adds to their distance when species are assigned. By default it is
+         * {@linkplain BehaviourDistance#none() nothing}.
+         *
+         * <p>The trainer calls the function after all genomes of a generation have been scored, one genome after the other on
+         * the thread that called the trainer, even if the scorer runs in parallel. If the function fails or a signature is not
+         * valid, the trainer stays as it was, and the generation has to be scored again.
+         *
+         * @param value the new value
+         * @return this builder
+         */
+        public Builder behaviour(BehaviourDistance value) {
+            behaviour = value;
+            return this;
+        }
+
+        /**
          * Creates the settings. Later changes to this builder don't affect them.
          *
          * @return the settings
@@ -258,6 +286,7 @@ public final class TrainerSettings {
             check(populationStagnationLimit >= 0, "populationStagnationLimit must be at least 0",
                     populationStagnationLimit);
             check(speciation != null, "speciation must not be null", null);
+            check(behaviour != null, "behaviour must not be null", null);
             return new TrainerSettings(this);
         }
 
