@@ -259,6 +259,7 @@ all of them. You may want to change these first:
 - `outputActivation`: outputs are between 0 and 1 by default. `TANH` gives -1 to 1.
 - `initialConnections`: new genomes connect every input to every output. With many inputs, start with `InitialConnections.NONE`, and with a few random ones of `randomInitialConnections` if you like.
 - `compatibilityThreshold`: how different two genomes can be and still count as similar.
+- `smallGenomeSize`: genomes with fewer connections than this, 20 by default, are compared by the number of differing genes instead of their share. So distances suddenly get much smaller when genomes grow past it, and species can merge. If your genomes start with few connections, set it to 0 and choose a smaller threshold.
 - `changeKeepProbability`: with memory, lets evolution find [nodes that forget slowly](#nodes-that-forget-slowly). Good for counting.
 
 The library adds one input of its own to every network, the bias, which is always 1.
