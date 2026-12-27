@@ -39,7 +39,7 @@ import lu.unreal.omnius.save.SaveFormatException;
 public final class Neat {
     private static final String FORMAT = "omnius-neat";
     /** The newest version. Settings that an older one can hold are saved in that, so that older libraries read them. */
-    private static final int FORMAT_VERSION = 2;
+    private static final int FORMAT_VERSION = 3;
 
     private final Settings settings;
     private final long seed;
@@ -187,6 +187,9 @@ public final class Neat {
      * with weight 1 (or the weight limit, if smaller) and the second with the old weight.
      * <li>Changing an activation: a hidden node gets one of the
      * {@linkplain Settings#hiddenActivations() hidden activations}, possibly the one it has.
+     * <li>Changing how slowly a node forgets: a hidden or output node gets another
+     * {@linkplain NodeGene#keep() keep}, up to the {@linkplain Settings#keepLimit() keep limit}. Usually it moves a
+     * little; at times, and always if it was 0, the node gets a new one. It can also return to 0.
      * </ol>
      *
      * <p>A mutation that finds nothing to work on does nothing.
@@ -209,7 +212,8 @@ public final class Neat {
      * others come from the {@code dominance} parent, or each with probability 0.5 if neither dominates. A
      * connection that is disabled in either parent is disabled in the child with the
      * {@linkplain Settings#keepDisabledProbability() keep disabled probability}. The child has the hidden nodes
-     * that its connections use. A node of both parents takes its activation from the dominant one, or from either.
+     * that its connections use. A node of both parents comes from the dominant one, or from either, with its activation
+     * and {@linkplain NodeGene#keep() keep}.
      * Without memory, a connection that would close a loop is left out; matching ones never are.
      *
      * @param first one parent, a genome that matches this instance's numbers

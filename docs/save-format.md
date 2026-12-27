@@ -34,7 +34,7 @@ about an eighth.
 ## Rules for all documents
 
 - A document is a JSON object that starts with `format`, the kind of document, and `version`, the version of that format. Each of the
-  five formats has its own version number. All are 1 now, except that a Neat can also be 2, see below. A document can be a field of any other JSON document. The order of the fields doesn't matter when loading.
+  five formats has its own version number. All are 1 now, except that a genome can also be 2, and a Neat 2 or 3, see below. A document can be a field of any other JSON document. The order of the fields doesn't matter when loading.
 - Where a document contains another one, that is complete too, with its own `format` and `version`.
 - All fields described below must be there, unless it says otherwise. Fields that are not described here are ignored.
 - Numbers are written so that they are read back exactly. 64-bit whole numbers are strings, such as `"seed":"42"`.
@@ -57,6 +57,10 @@ Any other change does. So a new field that changes behaviour, such as the probab
 an older version would otherwise load the document, ignore the field and evolve differently without a word.
 
 ## Genome: `omnius-genome`
+
+Version 2, since 2.0.0, has the field `keep` for nodes. It is only written if a node has a `keep` other than 0; otherwise the document
+is of version 1, exactly as before. Older versions of the library reject version 2, because they would ignore the field. In a document
+of version 1, the field means nothing.
 
 ```json
 {
@@ -81,18 +85,23 @@ an older version would otherwise load the document, ignore the field and evolve 
 | `nodes` | All nodes. The ids are the inputs from 0, then the bias, the outputs and the hidden nodes |
 | `nodes[].type` | `INPUT`, `BIAS`, `OUTPUT` or `HIDDEN` |
 | `nodes[].activation` | `STEEP_SIGMOID`, `TANH`, `RELU`, `IDENTITY`, `SINE` or `GAUSSIAN`; always `IDENTITY` for inputs and the bias |
+| `nodes[].keep` | Only in version 2, and only if it isn't 0: how slowly the node forgets, at least 0 and less than 1. Only hidden and output nodes of a network with memory can have it |
 | `nodes[].origin` | Only for hidden nodes: the innovation number of the connection that was split to create it, and 0 for the first node made that way, 1 for the second and so on |
 | `connections` | All connections; `source` and `target` are node ids |
 
 ## Neat: `omnius-neat`
 
 Version 2, since 1.3.0, has the setting `randomInitialConnections`. It is only written if that isn't 0; otherwise the document is of
-version 1, exactly as before. Older versions of the library reject version 2, because they would ignore the setting. In a document of
-version 1, the field means nothing.
+version 1, exactly as before, unless it needs version 3. Older versions of the library reject version 2, because they would ignore the
+setting. In a document of version 1, the field means nothing.
+
+Version 3, since 2.0.0, also has the settings `changeKeepProbability` and `keepLimit`. It is only written if one of them doesn't have its
+default, which is 0 and 0.99. A document of version 3 always has all three settings, `randomInitialConnections` too if it is 0. In a
+document of version 1 or 2, the two new ones mean nothing.
 
 | Field | Meaning |
 |---|---|
-| `settings` | All values of `Settings`, by the names of its methods. `initialConnections` is `ALL` or `NONE`. `randomInitialConnections` is only there in version 2 |
+| `settings` | All values of `Settings`, by the names of its methods. `initialConnections` is `ALL` or `NONE`. `randomInitialConnections` is only there from version 2 on, `changeKeepProbability` and `keepLimit` from version 3 on |
 | `seed` | The seed of the run, a string |
 | `randomState` | The four numbers of the random generator's state, strings |
 | `history.nextInnovation` | The number of the next new connection, above all numbers ever given |

@@ -43,6 +43,8 @@ class SettingsTest {
         assertEquals(0.05, settings.addConnectionProbability());
         assertEquals(0, settings.removeConnectionProbability());
         assertEquals(0, settings.changeActivationProbability());
+        assertEquals(0, settings.changeKeepProbability());
+        assertEquals(0.99, settings.keepLimit());
         assertEquals(0.01, settings.enableConnectionProbability());
         assertEquals(1.5, settings.weightNudge());
         assertEquals(5, settings.weightLimit());
@@ -66,6 +68,8 @@ class SettingsTest {
                 .addConnectionProbability(0.14)
                 .removeConnectionProbability(0.15)
                 .changeActivationProbability(0.16)
+                .changeKeepProbability(0.23)
+                .keepLimit(0.24)
                 .enableConnectionProbability(1)
                 .weightNudge(0)
                 .weightLimit(3)
@@ -83,14 +87,14 @@ class SettingsTest {
                 s.addNodeProbability(), s.addConnectionProbability(), s.removeConnectionProbability(),
                 s.changeActivationProbability(), s.enableConnectionProbability(), s.weightNudge(), s.weightLimit(),
                 s.excessCoefficient(), s.disjointCoefficient(), s.weightCoefficient(), s.smallGenomeSize(),
-                s.compatibilityThreshold(), s.keepDisabledProbability());
+                s.compatibilityThreshold(), s.keepDisabledProbability(), s.changeKeepProbability(), s.keepLimit());
     }
 
     @Test
     void keepsEverySettingThroughToBuilder() {
         List<Object> expected = List.of(4, 5, BrainKind.withMemory(2), InitialConnections.NONE, 9,
                 List.of(Activation.RELU, Activation.SINE), Activation.TANH,
-                0.11, 0.12, 0.13, 0.14, 0.15, 0.16, 1.0, 0.0, 3.0, 0.17, 0.18, 0.19, 7, 0.21, 0.22);
+                0.11, 0.12, 0.13, 0.14, 0.15, 0.16, 1.0, 0.0, 3.0, 0.17, 0.18, 0.19, 7, 0.21, 0.22, 0.23, 0.24);
         var settings = changed().build();
         assertEquals(expected, values(settings));
         assertEquals(expected, values(settings.toBuilder().build()));
@@ -128,6 +132,31 @@ class SettingsTest {
             setter.apply(builder(), 0.0).build();
             setter.apply(builder(), 1.0).build();
         }
+    }
+
+    @Test
+    void changesKeepOnlyWithMemory() {
+        for (double value : new double[] {-0.1, 1.1, Double.NaN, Double.POSITIVE_INFINITY}) {
+            var thrown = assertThrows(IllegalArgumentException.class,
+                    () -> Settings.builder(3, 2, BrainKind.withMemory()).changeKeepProbability(value).build());
+            assertTrue(thrown.getMessage().contains("changeKeepProbability must be within 0 to 1: " + value),
+                    thrown.getMessage());
+        }
+        assertEquals(1, Settings.builder(3, 2, BrainKind.withMemory()).changeKeepProbability(1).build()
+                .changeKeepProbability());
+        assertRejected("changeKeepProbability needs a brain kind with memory: 0.1",
+                builder -> builder.changeKeepProbability(0.1));
+        builder().changeKeepProbability(0).build();
+    }
+
+    @Test
+    void rejectsAKeepLimitOutsideItsRange() {
+        for (double value : new double[] {-0.1, 1, 1.1, Double.NaN, Double.POSITIVE_INFINITY}) {
+            assertRejected("keepLimit must be at least 0 and less than 1: " + value,
+                    builder -> builder.keepLimit(value));
+        }
+        assertEquals(0, builder().keepLimit(0).build().keepLimit());
+        assertEquals(Math.nextDown(1.0), builder().keepLimit(Math.nextDown(1.0)).build().keepLimit());
     }
 
     @Test

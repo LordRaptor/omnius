@@ -45,7 +45,8 @@ class DamagedFilesTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"v1, genome", "v1, neat", "v1, brain", "v1, speciation", "v1, trainer", "v2, genome"})
+    @CsvSource({"v1, genome", "v1, neat", "v1, brain", "v1, speciation", "v1, trainer", "v2, genome",
+            "v3, trainer"})
     void noticesAMissingEnd(String folder, String name) {
         String json = SavedFiles.read(folder, name);
         var loader = loader(name);
@@ -56,7 +57,8 @@ class DamagedFilesTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"v1, genome", "v1, neat", "v1, brain", "v1, speciation", "v1, trainer", "v2, genome"})
+    @CsvSource({"v1, genome", "v1, neat", "v1, brain", "v1, speciation", "v1, trainer", "v2, genome",
+            "v3, trainer"})
     void noticesEveryMissingOrWrongValue(String folder, String name) {
         var document = JsonParser.parseString(SavedFiles.read(folder, name));
         var loader = loader(name);
@@ -67,7 +69,8 @@ class DamagedFilesTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"v1, genome", "v1, neat", "v1, brain", "v1, speciation", "v1, trainer", "v2, genome"})
+    @CsvSource({"v1, genome", "v1, neat", "v1, brain", "v1, speciation", "v1, trainer", "v2, genome",
+            "v3, trainer"})
     void noticesAnUnknownVersion(String folder, String name) {
         for (String version : List.of("0", "99", "-1", "1.5", "\"1\"")) {
             String json = SavedFiles.read(folder, name).replaceFirst("\"version\":\\d", "\"version\":" + version);

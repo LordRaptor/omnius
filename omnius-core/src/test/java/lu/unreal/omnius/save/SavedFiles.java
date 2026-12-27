@@ -6,8 +6,8 @@ import java.nio.charset.StandardCharsets;
 
 /**
  * The files that earlier versions of the library or of a format wrote. Those in {@code v1} are of version 1 of every
- * format. In {@code v2}, the trainer contains a Neat of version 2, and the genome is of version 2 itself. They must never
- * change, as they stand for the files of users.
+ * format. In {@code v2}, the trainer contains a Neat of version 2, and the genome is of version 2 itself. In {@code v3}, the
+ * trainer contains a Neat of version 3. They must never change, as they stand for the files of users.
  */
 final class SavedFiles {
     private SavedFiles() {

@@ -516,6 +516,127 @@ class MutationTest {
         assertEquals(nodes, mutation.mutate(parent).nodes());
     }
 
+    /** Two inputs, the bias, two outputs and two hidden nodes, which are the ids 3 to 6 with these values. */
+    private static Genome keeping(double... keep) {
+        var nodes = List.of(new NodeGene(0, NodeType.INPUT, Activation.IDENTITY, null),
+                new NodeGene(1, NodeType.INPUT, Activation.IDENTITY, null),
+                new NodeGene(2, NodeType.BIAS, Activation.IDENTITY, null),
+                new NodeGene(3, NodeType.OUTPUT, Activation.TANH, null, keep[0]),
+                new NodeGene(4, NodeType.OUTPUT, Activation.TANH, null, keep[1]),
+                new NodeGene(5, NodeType.HIDDEN, Activation.RELU, new SplitOrigin(0, 0), keep[2]),
+                new NodeGene(6, NodeType.HIDDEN, Activation.SINE, new SplitOrigin(1, 0), keep[3]));
+        return Genome.of(MEMORY, nodes, List.of(new ConnectionGene(0, 0, 3, 0.5, true)));
+    }
+
+    /** {@return a mutation that changes {@code keep} every time, and nothing else} */
+    private static Mutation changingKeep(double limit, long seed) {
+        return new Mutation(still(2, 2, MEMORY).changeKeepProbability(1).keepLimit(limit).build(),
+                new InnovationHistory(5), new SeededRandom(seed));
+    }
+
+    /** {@return the only node of the child that differs from the parent, after checking that only its keep does} */
+    private static NodeGene changedNode(Genome parent, Genome child) {
+        var changed = new ArrayList<>(child.nodes());
+        changed.removeAll(parent.nodes());
+        assertEquals(1, changed.size(), child.toString());
+        NodeGene node = changed.getFirst();
+        var expected = new ArrayList<>(parent.nodes());
+        expected.set(node.id(), expected.get(node.id()).withKeep(node.keep()));
+        assertEquals(Genome.of(parent.brainKind(), expected, parent.connections()), child);
+        return node;
+    }
+
+    @Test
+    void givesOneNodeANewKeep() {
+        var parent = keeping(0, 0, 0, 0);
+        var mutation = changingKeep(0.99, 21);
+        int[] changes = new int[7];
+        int below = 0;
+        for (int i = 0; i < 10_000; i++) {
+            NodeGene node = changedNode(parent, mutation.mutate(parent));
+            assertTrue(node.keep() >= 0 && node.keep() <= 0.99, node.toString());
+            changes[node.id()]++;
+            // A node with 0.9 remembers 10 steps, which is halfway from 1 to 100 on a logarithmic scale.
+            if (node.keep() < 0.9) {
+                below++;
+            }
+        }
+        assertEquals(0.5, below / 10_000.0, 0.03);
+        for (int id = 3; id <= 6; id++) {
+            assertEquals(2500, changes[id], 200, Arrays.toString(changes));
+        }
+    }
+
+    @Test
+    void usuallyNudgesAKeepThatIsNotZero() {
+        var parent = keeping(0.9, 0.9, 0.9, 0.9);
+        var mutation = changingKeep(0.99, 22);
+        int near = 0;
+        for (int i = 0; i < 10_000; i++) {
+            double steps = 1 / (1 - changedNode(parent, mutation.mutate(parent)).keep());
+            if (Math.abs(Math.log(steps / 10)) < 1) {
+                near++;
+            }
+        }
+        // A nudge stays that near in 95.4% of cases, being two standard deviations, and a new value in 2 / log(100).
+        assertEquals(0.9 * 0.954 + 0.1 * 0.434, near / 10_000.0, 0.02);
+    }
+
+    @Test
+    void keepStaysInItsRangeAndReturnsToZeroAtTimes() {
+        var mutation = changingKeep(0.99, 23);
+        var genome = keeping(0, 0, 0, 0);
+        int returns = 0;
+        int atLimit = 0;
+        for (int i = 0; i < 10_000; i++) {
+            var child = mutation.mutate(genome);
+            for (int id = 3; id <= 6; id++) {
+                double before = genome.nodes().get(id).keep();
+                double after = child.nodes().get(id).keep();
+                assertTrue(after >= 0 && after <= 0.99, child.toString());
+                returns += before > 0 && after == 0 ? 1 : 0;
+                atLimit += before < 0.99 && after == 0.99 ? 1 : 0;
+            }
+            genome = child;
+        }
+        assertTrue(returns > 100, "returned to 0 " + returns + " times");
+        assertTrue(atLimit > 100, "reached the limit " + atLimit + " times");
+    }
+
+    @Test
+    void aKeepLimitOfZeroLeavesEverythingAtZero() {
+        var parent = keeping(0, 0, 0, 0);
+        var mutation = changingKeep(0, 24);
+        for (int i = 0; i < 1000; i++) {
+            assertEquals(parent, mutation.mutate(parent));
+        }
+    }
+
+    @Test
+    void limitsAKeepAboveTheLimitOnlyWhenItsNodeMutates() {
+        for (double limit : new double[] {0, 0.5}) {
+            var parent = keeping(0.999, 0.9, 0.95, Math.nextDown(1.0));
+            var mutation = changingKeep(limit, 25);
+            for (int i = 0; i < 1000; i++) {
+                NodeGene node = changedNode(parent, mutation.mutate(parent));
+                assertTrue(node.keep() <= limit, node.toString());
+            }
+        }
+    }
+
+    @Test
+    void changesKeepAfterEverythingElse() {
+        var settings = busy(MEMORY).build();
+        for (int seed = 0; seed < 100; seed++) {
+            var plain = Neat.create(settings, seed);
+            var child = plain.mutate(plain.newGenome());
+            var keeping = Neat.create(settings.toBuilder().changeKeepProbability(1).build(), seed);
+            var other = keeping.mutate(keeping.newGenome());
+            assertEquals(child.connections(), other.connections());
+            changedNode(child, other);
+        }
+    }
+
     @Test
     void sameSeedGivesTheSameGenomes() {
         var settings = busy(MEMORY).build();
