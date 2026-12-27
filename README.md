@@ -221,7 +221,8 @@ exception is comparing: `neat.distance(a, b)` and `neat.compatible(a, b)` may ru
 uses the `Neat` meanwhile.
 
 `tick(inputs, outputs)` with two arrays allocates no memory. 10,000 brains of about 20 nodes and 50 connections tick in about 6 ms on
-one core of an older desktop computer; see the [measurements](docs/benchmarks/brains.md).
+one core of an older desktop computer, or 9 ms if all their nodes [forget slowly](#nodes-that-forget-slowly); see the
+[measurements](docs/benchmarks/brains.md).
 There are also [measurements of how well they remember](docs/benchmarks/memory.md).
 
 ### Nodes that forget slowly
@@ -479,7 +480,7 @@ You need JDK 25. The wrapper downloads Gradle. The commands work as written in P
 |---|---|
 | `./gradlew build` | Compiles everything and runs the tests, which include the Java examples on this page |
 | `./gradlew assemble` | Makes the jars, in the `build/libs` folder of each module |
-| `./gradlew :omnius-core:jmh` | Measures how long 10,000 brains take, in about a minute and a half |
+| `./gradlew :omnius-core:jmh` | Measures how long 10,000 brains take, in about two and a half minutes |
 
 There are four modules:
 
