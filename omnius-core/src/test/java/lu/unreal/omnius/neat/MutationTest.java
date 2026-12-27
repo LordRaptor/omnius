@@ -22,6 +22,8 @@ import lu.unreal.omnius.genome.NodeGene;
 import lu.unreal.omnius.genome.NodeType;
 import lu.unreal.omnius.genome.SplitOrigin;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 class MutationTest {
     private static final BrainKind FORWARD = BrainKind.withoutMemory();
@@ -546,18 +548,20 @@ class MutationTest {
         return node;
     }
 
-    @Test
-    void givesOneNodeANewKeep() {
+    // A node with 0.9 remembers 10 steps, which is halfway from 1 to 100 on a logarithmic scale, and one with 0.8
+    // remembers 5, halfway from 1 to 25.
+    @ParameterizedTest
+    @CsvSource({"0.99, 0.9", "0.96, 0.8"})
+    void givesOneNodeANewKeep(double limit, double halfway) {
         var parent = keeping(0, 0, 0, 0);
-        var mutation = changingKeep(0.99, 21);
+        var mutation = changingKeep(limit, 21);
         int[] changes = new int[7];
         int below = 0;
         for (int i = 0; i < 10_000; i++) {
             NodeGene node = changedNode(parent, mutation.mutate(parent));
-            assertTrue(node.keep() >= 0 && node.keep() <= 0.99, node.toString());
+            assertTrue(node.keep() >= 0 && node.keep() <= limit, node.toString());
             changes[node.id()]++;
-            // A node with 0.9 remembers 10 steps, which is halfway from 1 to 100 on a logarithmic scale.
-            if (node.keep() < 0.9) {
+            if (node.keep() < halfway) {
                 below++;
             }
         }

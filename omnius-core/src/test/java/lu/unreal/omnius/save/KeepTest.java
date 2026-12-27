@@ -44,13 +44,7 @@ class KeepTest {
 
     @Test
     void aBrainWithoutKeepIsAsInVersion130() {
-        // Small weights keep the values far from their limit.
-        var neat = Neat.create(settings(BrainKind.withMemory(2)).weightLimit(0.75).build(), 7);
-        Genome genome = neat.newGenome();
-        for (int i = 0; i < 30; i++) {
-            genome = neat.mutate(genome);
-        }
-        var brain = Brain.of(genome);
+        var brain = Brain.of(genomeOfTheBrain());
         for (int i = 0; i < 50; i++) {
             brain.tick(i % 3 - 1, i % 7 * 0.25);
         }
@@ -59,11 +53,16 @@ class KeepTest {
 
     @ParameterizedTest
     @CsvSource({"v1, genome", "v1, neat", "v1, speciation", "v1, trainer", "v1.2.0, all", "v1.2.0, none",
-            "v1.3.0, memory", "v1.3.0, ties", "v1.3.0, random", "v2, genome", "v2, trainer"})
+            "v1.3.0, memory", "v1.3.0, ties", "v1.3.0, random", "v2, genome", "v2, trainer", "v1, brain",
+            "v1.3.0, brain"})
     void savesOldFilesAsTheyWere(String folder, String name) {
         String json = SavedFiles.read(folder, name);
         assertEquals(json, switch (name) {
             case "genome" -> Genome.fromJson(json).toJson();
+            // A brain document doesn't say which genome it belongs to.
+            case "brain" -> Brain.fromJson(folder.equals("v1")
+                    ? Genome.fromJson(SavedFiles.read(folder, "genome"))
+                    : genomeOfTheBrain(), json).stateToJson();
             case "neat" -> Neat.fromJson(json).toJson();
             case "speciation" -> Speciation.fromJson(Neat.fromJson(SavedFiles.read(folder, "neat")), json).toJson();
             default -> Trainer.fromJson(json).toJson();
@@ -93,6 +92,17 @@ class KeepTest {
         assertVersion(3, settings(BrainKind.withMemory()).keepLimit(0.5));
         assertVersion(3, settings(BrainKind.withoutMemory()).keepLimit(0.5));
         assertVersion(3, withRandomConnections().changeKeepProbability(0.1));
+    }
+
+    /** {@return the genome of the brain in {@code v1.3.0}, which has no file of its own} */
+    private static Genome genomeOfTheBrain() {
+        // Small weights keep the values far from their limit.
+        var neat = Neat.create(settings(BrainKind.withMemory(2)).weightLimit(0.75).build(), 7);
+        Genome genome = neat.newGenome();
+        for (int i = 0; i < 30; i++) {
+            genome = neat.mutate(genome);
+        }
+        return genome;
     }
 
     private static void assertVersion(int version, Settings.Builder builder) {
