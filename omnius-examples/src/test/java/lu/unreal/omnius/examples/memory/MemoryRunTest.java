@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.List;
 import lu.unreal.omnius.genome.Activation;
 import lu.unreal.omnius.genome.BrainKind;
+import lu.unreal.omnius.neat.Neat;
 import lu.unreal.omnius.neat.Settings;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -54,19 +55,32 @@ class MemoryRunTest {
 
     @ParameterizedTest
     @EnumSource(Variant.class)
-    void theVariantsDifferOnlyInMemory(Variant variant) {
+    void theVariantsDifferOnlyInMemoryAndKeep(Variant variant) {
         Settings settings = variant.settings();
 
         assertEquals(3, settings.inputs());
         assertEquals(2, settings.outputs());
         assertEquals(List.of(Activation.TANH), settings.hiddenActivations());
-        BrainKind kind = variant == Variant.MEMORY ? BrainKind.withMemory(1) : BrainKind.withoutMemory();
+        BrainKind kind = variant == Variant.WITHOUT_MEMORY ? BrainKind.withoutMemory() : BrainKind.withMemory(1);
         assertEquals(kind, settings.brainKind());
+        assertEquals(variant == Variant.KEEP ? 0.1 : 0, settings.changeKeepProbability());
+    }
+
+    @Test
+    void keepDiffersFromMemoryOnlyInHowOftenKeepChanges() {
+        Settings keep = Variant.KEEP.settings();
+        Settings memory = Variant.MEMORY.settings().toBuilder()
+                .changeKeepProbability(keep.changeKeepProbability())
+                .build();
+
+        // A saved Neat holds all its settings.
+        assertEquals(Neat.create(memory, 1).toJson(), Neat.create(keep, 1).toJson());
     }
 
     @Test
     void theVariantsHaveLabels() {
         assertEquals("without memory", Variant.WITHOUT_MEMORY.label());
         assertEquals("memory", Variant.MEMORY.label());
+        assertEquals("memory with keep", Variant.KEEP.label());
     }
 }

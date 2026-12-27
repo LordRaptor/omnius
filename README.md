@@ -435,7 +435,7 @@ Add options with `--args`:
 | `--ticks` | Runs this many ticks, before the window opens if there is one | survival world |
 | `--save`, `--load` | Saves the world at the end, or continues a saved one | survival world |
 | `--level` | Only this task: `short-recall`, `long-recall`, `short-counting` or `long-counting` | memory benchmark |
-| `--variant` | Only this kind of brain: `without-memory` or `memory` | memory benchmark |
+| `--variant` | Only this kind of brain: `without-memory`, `memory` or `keep` | memory benchmark |
 | `--runs` | Trains this many runs of each task and brain, 10 if not given | memory benchmark |
 | `--generations` | The most generations that a run trains, 300 if not given | memory benchmark |
 
