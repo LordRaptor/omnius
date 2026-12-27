@@ -26,11 +26,11 @@ import lu.unreal.omnius.training.TrainerSettings;
  * far the mean of its answers is from 0, plus some luck. So always standing and always moving are equally good, and
  * anything between is worse.
  *
- * <p>Two numbers are the options: the first seed, 1 if not given, and the number of runs, 10 if not given.
+ * <p>Three numbers are the options: the first seed, 1 if not given, the number of runs, 10 if not given, and the weight of
+ * the behaviour distance, 3 if not given.
  */
 public final class TwoStrategies {
     static final int GENERATIONS = 200;
-    private static final double WEIGHT = 3;
     /** Two sensors, between -1 and 1. */
     private static final double[][] SITUATIONS = {{0, 0}, {-0.5, 0.5}, {0.5, -0.5}, {0.5, 0.5}, {-0.5, -0.5}};
     /** How much luck there is in a score, which is between 0 and 1 without it. */
@@ -41,12 +41,16 @@ public final class TwoStrategies {
     private TwoStrategies() { }
 
     /** How species are treated, apart from the behaviour distance. */
-    record Setup(String label, SpeciationSettings speciation, boolean stagnation) {
+    record Setup(String label, SpeciationSettings speciation, int speciesLimit, int populationLimit) {
         static final List<Setup> ALL = List.of(
-                new Setup("fixed threshold, default limits", SpeciationSettings.fixed(), true),
-                new Setup("fixed threshold, no limits", SpeciationSettings.fixed(), false),
-                new Setup("4 species wanted, default limits", SpeciationSettings.towards(4), true),
-                new Setup("4 species wanted, no limits", SpeciationSettings.towards(4), false));
+                new Setup("fixed threshold, default limits", SpeciationSettings.fixed(), 15, 20),
+                new Setup("fixed threshold, no limits", SpeciationSettings.fixed(), 0, 0),
+                new Setup("4 species wanted, default limits", SpeciationSettings.towards(4), 15, 20),
+                new Setup("4 species wanted, no limits", SpeciationSettings.towards(4), 0, 0),
+                // These show which of the settings matter.
+                new Setup("fixed threshold, only the limit for species", SpeciationSettings.fixed(), 15, 0),
+                new Setup("fixed threshold, only the limit for the population", SpeciationSettings.fixed(), 0, 20),
+                new Setup("8 species wanted, no limits", SpeciationSettings.towards(8), 0, 0));
     }
 
     /**
@@ -55,15 +59,17 @@ public final class TwoStrategies {
      * @param args the options
      */
     public static void main(String... args) {
-        run(System.out, args.length > 0 ? Long.parseLong(args[0]) : 1, args.length > 1 ? Integer.parseInt(args[1]) : 10);
+        run(System.out, args.length > 0 ? Long.parseLong(args[0]) : 1, args.length > 1 ? Integer.parseInt(args[1]) : 10,
+                args.length > 2 ? Double.parseDouble(args[2]) : 3);
     }
 
-    static void run(PrintStream out, long firstSeed, int runs) {
+    static void run(PrintStream out, long firstSeed, int runs, double weight) {
+        var behaviour = BehaviourDistance.of(TwoStrategies::answers, weight);
         out.println("| Setup | Median without | Median with | Longer with | Shorter with | To the end without | To the end with |");
         out.println("|---|---|---|---|---|---|---|");
         for (Setup setup : Setup.ALL) {
             int[] without = lasted(setup, BehaviourDistance.none(), firstSeed, runs);
-            int[] with = lasted(setup, BehaviourDistance.of(TwoStrategies::answers, WEIGHT), firstSeed, runs);
+            int[] with = lasted(setup, behaviour, firstSeed, runs);
             int longer = 0;
             int shorter = 0;
             for (int i = 0; i < runs; i++) {
@@ -82,11 +88,9 @@ public final class TwoStrategies {
     /** {@return the number of the first generation in which a strategy is no longer alive, or {@link #GENERATIONS}} */
     static int lasted(Setup setup, BehaviourDistance behaviour, long seed) {
         Settings settings = Settings.builder(2, 1, BrainKind.withoutMemory()).outputActivation(Activation.TANH).build();
-        var training = TrainerSettings.builder().parallel(false).speciation(setup.speciation).behaviour(behaviour);
-        if (!setup.stagnation) {
-            training.speciesStagnationLimit(0).populationStagnationLimit(0);
-        }
-        Trainer trainer = Trainer.create(Neat.create(settings, seed), training.build());
+        Trainer trainer = Trainer.create(Neat.create(settings, seed), TrainerSettings.builder().parallel(false)
+                .speciesStagnationLimit(setup.speciesLimit).populationStagnationLimit(setup.populationLimit)
+                .speciation(setup.speciation).behaviour(behaviour).build());
         for (int generation = 0; generation < GENERATIONS; generation++) {
             if (!bothAlive(trainer.genomes())) {
                 return generation;
