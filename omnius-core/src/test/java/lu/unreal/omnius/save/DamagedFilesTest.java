@@ -14,6 +14,7 @@ import java.util.function.Consumer;
 import lu.unreal.omnius.brain.Brain;
 import lu.unreal.omnius.genome.Genome;
 import lu.unreal.omnius.neat.Neat;
+import lu.unreal.omnius.species.BehaviourDistance;
 import lu.unreal.omnius.species.Speciation;
 import lu.unreal.omnius.training.Trainer;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -33,7 +34,9 @@ class DamagedFilesTest {
             }
             case "speciation" -> {
                 var neat = Neat.fromJson(SavedFiles.read("neat"));
-                yield json -> Speciation.fromJson(neat, json);
+                // Version 2 needs one, and version 1 accepts it.
+                var behaviour = BehaviourDistance.of(genome -> new double[] {genome.nodes().size()}, 1.5);
+                yield json -> Speciation.fromJson(neat, json, behaviour);
             }
             default -> Trainer::fromJson;
         };
@@ -45,7 +48,7 @@ class DamagedFilesTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"v1, genome", "v1, neat", "v1, brain", "v1, speciation", "v1, trainer", "v2, genome",
+    @CsvSource({"v1, genome", "v1, neat", "v1, brain", "v1, speciation", "v1, trainer", "v2, genome", "v2, speciation",
             "v3, trainer"})
     void noticesAMissingEnd(String folder, String name) {
         String json = SavedFiles.read(folder, name);
@@ -57,7 +60,7 @@ class DamagedFilesTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"v1, genome", "v1, neat", "v1, brain", "v1, speciation", "v1, trainer", "v2, genome",
+    @CsvSource({"v1, genome", "v1, neat", "v1, brain", "v1, speciation", "v1, trainer", "v2, genome", "v2, speciation",
             "v3, trainer"})
     void noticesEveryMissingOrWrongValue(String folder, String name) {
         var document = JsonParser.parseString(SavedFiles.read(folder, name));
@@ -69,7 +72,7 @@ class DamagedFilesTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"v1, genome", "v1, neat", "v1, brain", "v1, speciation", "v1, trainer", "v2, genome",
+    @CsvSource({"v1, genome", "v1, neat", "v1, brain", "v1, speciation", "v1, trainer", "v2, genome", "v2, speciation",
             "v3, trainer"})
     void noticesAnUnknownVersion(String folder, String name) {
         for (String version : List.of("0", "99", "-1", "1.5", "\"1\"")) {

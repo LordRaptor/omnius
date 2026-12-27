@@ -31,6 +31,14 @@ tasks.register('runMemory', JavaExec) {
     mainClass = 'lu.unreal.omnius.examples.memory.MemoryBenchmark'
 }
 
+// For example: gradlew :omnius-examples:runTwoStrategies --args="101 30"
+tasks.register('runTwoStrategies', JavaExec) {
+    description = 'Measures how long two equally good strategies live side by side, and prints a table.'
+    group = 'examples'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'lu.unreal.omnius.examples.behaviour.TwoStrategies'
+}
+
 // For example: gradlew :omnius-examples:runSurvival --args="--seed 3 --save world.json"
 tasks.register('runSurvival', JavaExec) {
     description = 'Runs a world of creatures that evolve.'
