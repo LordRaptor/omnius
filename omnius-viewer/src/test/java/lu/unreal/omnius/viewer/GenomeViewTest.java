@@ -111,6 +111,69 @@ class GenomeViewTest {
         assertEquals(dashes, count(draw(), GenomeViewTest::isBlue));
     }
 
+    /** Four inputs, of which the second is connected, the third has a disabled connection and the others have none. */
+    private static Genome partlyUsed() {
+        Genome template = Networks.of(4, 1, 0);
+        return Genome.of(template.brainKind(), template.nodes(), List.of(
+                new ConnectionGene(0, 1, 5, 1, true), new ConnectionGene(1, 2, 5, 1, false)));
+    }
+
+    /** {@return the positions of the nodes that are drawn} */
+    private List<Integer> drawnNodes() {
+        draw();
+        return IntStream.range(0, view.placement().x().length)
+                .filter(node -> !Double.isNaN(view.placement().x()[node])).boxed().toList();
+    }
+
+    @Test
+    void unusedInputsCanBeHidden() {
+        view.showGenome(partlyUsed());
+        assertEquals(List.of(0, 1, 2, 3, 4, 5), drawnNodes());
+        int[] all = draw();
+        view.setShowUnusedInputs(false);
+        assertEquals(List.of(1, 2, 4, 5), drawnNodes());
+        view.setShowDisabled(false);
+        assertEquals(List.of(1, 4, 5), drawnNodes());
+        view.setShowDisabled(true);
+        assertEquals(List.of(1, 2, 4, 5), drawnNodes());
+        view.setShowUnusedInputs(true);
+        assertArrayEquals(all, draw());
+    }
+
+    @Test
+    void withoutUnusedInputsThePictureIsThatOfASmallerNetwork() {
+        view.setShowDisabled(false);
+        view.setShowUnusedInputs(false);
+        view.showGenome(partlyUsed());
+        // The long label belongs to a hidden input, so it takes no space.
+        view.setInputLabels(List.of("a very long label", "used", "c", "d"));
+        int[] pixels = draw();
+        var small = new GenomeViewTest();
+        small.view.showGenome(single(1, true));
+        small.view.setInputLabels(List.of("used"));
+        assertArrayEquals(small.draw(), pixels);
+    }
+
+    @Test
+    void aGenomeWithoutConnectionsKeepsBiasAndOutputs() {
+        view.setShowUnusedInputs(false);
+        view.showGenome(Networks.of(3, 2, 0));
+        assertEquals(List.of(3, 4, 5), drawnNodes());
+    }
+
+    @Test
+    void nodesStayInPlaceWhileABrainRuns() {
+        Brain brain = Brain.of(partlyUsed());
+        view.setShowUnusedInputs(false);
+        view.showBrain(brain);
+        draw();
+        double[] before = view.placement().y().clone();
+        brain.tick(1, -1, 2, 3);
+        view.showBrain(brain);
+        draw();
+        assertArrayEquals(before, view.placement().y());
+    }
+
     @Test
     void anArrowheadPointsTowardsTheTarget() {
         for (double weight : new double[] {0.05, 1, 5, -5}) {
@@ -491,6 +554,7 @@ class GenomeViewTest {
                     view.setInputLabels(i % 3 == 0 ? List.of() : List.of("a" + i, "b", "c"));
                     view.setOutputLabels(i % 3 == 1 ? List.of() : List.of("d", "e" + i));
                     view.setShowDisabled(i % 2 == 0);
+                    view.setShowUnusedInputs(i % 3 == 0);
                 });
         List<Thread> threads = changes.stream().map(change -> Thread.ofPlatform().start(() -> {
             try {
@@ -520,6 +584,7 @@ class GenomeViewTest {
             each.setInputLabels(List.of("a", "b", "c"));
             each.setOutputLabels(List.of());
             each.setShowDisabled(true);
+            each.setShowUnusedInputs(true);
         }
         assertArrayEquals(fresh.draw(), draw());
     }

@@ -11,15 +11,16 @@ import lu.unreal.omnius.genome.Genome;
  * @param inputLabels a label for each input, or {@code null}
  * @param outputLabels a label for each output, or {@code null}
  * @param showDisabled whether to draw disabled connections
+ * @param showUnusedInputs whether to draw inputs without a connection that is drawn
  */
 public record Content(Genome genome, double[] values, List<String> inputLabels, List<String> outputLabels,
-        boolean showDisabled) {
+        boolean showDisabled, boolean showUnusedInputs) {
     /** Shows another genome, with the values of its nodes or {@code null}. */
     Content with(Genome shown, double[] shownValues) {
         return new Content(shown, shownValues,
                 inputLabels != null && inputLabels.size() == shown.inputs() ? inputLabels : null,
                 outputLabels != null && outputLabels.size() == shown.outputs() ? outputLabels : null,
-                showDisabled);
+                showDisabled, showUnusedInputs);
     }
 
     String label(int node) {

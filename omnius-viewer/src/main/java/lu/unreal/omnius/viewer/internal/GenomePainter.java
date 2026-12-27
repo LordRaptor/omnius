@@ -54,7 +54,7 @@ public final class GenomePainter {
 
     /** What the drawing of the connections and labels depends on. */
     private record Scene(Genome genome, List<String> inputLabels, List<String> outputLabels, boolean showDisabled,
-            Style style) { }
+            boolean showUnusedInputs, Style style) { }
 
     /** Where the mouse is, or not a number if it is outside. */
     private double mouseX = Double.NaN;
@@ -94,11 +94,15 @@ public final class GenomePainter {
     public boolean prepare(Content shown, Style style, Surface surface) {
         this.shown = shown;
         this.style = style;
-        if (!shown.genome().equals(laidOut)) {
-            layout = GenomeLayout.of(shown.genome());
+        // Which inputs are unused can depend on whether disabled connections are drawn.
+        if (scene == null || !shown.genome().equals(laidOut) || shown.showUnusedInputs() != scene.showUnusedInputs
+                || !shown.showUnusedInputs() && shown.showDisabled() != scene.showDisabled) {
+            layout = shown.showUnusedInputs() ? GenomeLayout.of(shown.genome())
+                    : GenomeLayout.withoutUnusedInputs(shown.genome(), shown.showDisabled());
         }
         laidOut = shown.genome();
-        var next = new Scene(laidOut, shown.inputLabels(), shown.outputLabels(), shown.showDisabled(), style);
+        var next = new Scene(laidOut, shown.inputLabels(), shown.outputLabels(), shown.showDisabled(),
+                shown.showUnusedInputs(), style);
         if (next.equals(scene)) {
             return false;
         }
@@ -358,6 +362,9 @@ public final class GenomePainter {
     private void clearAroundNodes(Surface surface) {
         double ring = placement.radius() + Math.min(2, placement.radius() * 0.2);
         for (int node = 0; node < placement.x().length; node++) {
+            if (layout.isLeftOut(node)) {
+                continue;
+            }
             surface.fillCircle(placement.x()[node], placement.y()[node], ring, style.background);
         }
     }
@@ -367,7 +374,9 @@ public final class GenomePainter {
     private double labelWidth(Surface surface, int from, int to) {
         double width = 0;
         for (int node = from; node < to; node++) {
-            width = Math.max(width, surface.textWidth(shown.label(node), surface.fontSize()));
+            if (!layout.isLeftOut(node)) {
+                width = Math.max(width, surface.textWidth(shown.label(node), surface.fontSize()));
+            }
         }
         return width == 0 ? 0 : Math.min(width + LABEL_GAP, style.width * LABEL_SHARE);
     }
@@ -382,6 +391,9 @@ public final class GenomePainter {
         }
         Surface.TextMetrics metrics = surface.textMetrics(size);
         for (int node = 0; node <= laidOut.inputs() + laidOut.outputs(); node++) {
+            if (layout.isLeftOut(node)) {
+                continue;
+            }
             boolean output = node > laidOut.inputs();
             double space = output ? outputLabelSpace : inputLabelSpace;
             String label = shorten(shown.label(node), surface, size, space - LABEL_GAP);
@@ -415,6 +427,9 @@ public final class GenomePainter {
         double radius = placement.radius();
         double outline = Math.clamp(radius * 0.13, 0.5, 1.5);
         for (int node = 0; node < placement.x().length; node++) {
+            if (layout.isLeftOut(node)) {
+                continue;
+            }
             double x = placement.x()[node];
             double y = placement.y()[node];
             surface.fillCircle(x, y, radius, shown.values() == null ? NO_VALUE : fill(shown.values()[node]));

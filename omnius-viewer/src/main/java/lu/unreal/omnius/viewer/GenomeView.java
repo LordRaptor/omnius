@@ -155,6 +155,19 @@ public final class GenomeView extends JComponent {
         repaint();
     }
 
+    /**
+     * Shows or hides inputs that no visible connection leads out of. They are shown at first. The others keep their
+     * labels: {@link #setInputLabels} always takes one for each input. While disabled connections are shown, an input
+     * that has only those counts as used; {@link #setShowDisabled} can hide them. The bias always stays. Can be called
+     * from any thread.
+     *
+     * @param show whether to draw them
+     */
+    public void setShowUnusedInputs(boolean show) {
+        content.setShowUnusedInputs(show);
+        repaint();
+    }
+
     /** {@return the layout of the genome painted last} */
     GenomeLayout genomeLayout() {
         return painter.layout();

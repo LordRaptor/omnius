@@ -6,6 +6,7 @@ import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
+import java.util.stream.IntStream;
 import lu.unreal.omnius.viewer.internal.GenomeLayout.Edge;
 import lu.unreal.omnius.viewer.internal.GenomeLayout.Line;
 import lu.unreal.omnius.viewer.internal.GenomeLayout.Placement;
@@ -55,7 +56,8 @@ final class Placer {
         this.top = top;
         this.bottom = bottom;
         columnGap = (right - left) / (columns.length - 1);
-        x = Arrays.stream(column).mapToDouble(c -> left + c * columnGap).toArray();
+        x = IntStream.range(0, column.length)
+                .mapToDouble(node -> layout.isLeftOut(node) ? Double.NaN : left + column[node] * columnGap).toArray();
         y = Arrays.stream(layout.height).map(h -> top + h * (bottom - top)).toArray();
         rowGap = Math.min(smallestGap(columns[0]), smallestGap(columns[columns.length - 1]));
         double gap = columnGap;
