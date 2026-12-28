@@ -63,6 +63,7 @@ class ReadmeTest {
                 import lu.unreal.omnius.brain.*;
                 import lu.unreal.omnius.genome.*;
                 import lu.unreal.omnius.neat.*;
+                import lu.unreal.omnius.ppo.*;
                 import lu.unreal.omnius.species.*;
                 import lu.unreal.omnius.training.*;
                 import lu.unreal.omnius.viewer.*;
@@ -74,6 +75,8 @@ class ReadmeTest {
                     List<Brain> brains = List.of(brain);
                     Speciation speciation = Speciation.create(neat, SpeciationSettings.fixed());
                     Trainer trainer = Trainer.create(neat, TrainerSettings.builder().build());
+                    Ppo ppo = Ppo.create(PpoSettings.builder(2, ActionSpace.choices(3, 2), 4).build(), 1);
+                    double[] observation = {0.5, -0.5};
 
                     void main() throws Exception {
                         speciation.assign(living);

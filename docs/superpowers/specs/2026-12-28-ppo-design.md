@@ -87,6 +87,8 @@ For those who can put their game behind an interface, `Environment` (`reset`, `s
 - **Repeatable with any number of threads:** a minibatch is cut into parts of a fixed size, whose gradients are added in order. All
   random numbers are drawn on the thread of the caller.
 - **Normalisation** of observations is part of the policy document. Stored steps keep the observation as the policy saw it.
+- **Rewards are normalised by default.** In CartPole, whose returns come close to 100, the value network otherwise drove all its
+  tanh nodes to their limits and then gave the same estimate for every state, while the score fell again. Nothing reported an error.
 - **Changed settings** when loading: anything but the shape of the networks, the actions, the worlds, the steps per round and which
   normalisations are on.
 - **Failure:** wrong input is rejected before anything changes. A gradient that isn't finite throws.

@@ -45,6 +45,20 @@ public final class SaveWriter {
     }
 
     /**
+     * Writes several whole numbers.
+     *
+     * @param name the name of the field
+     * @param values its values
+     */
+    public void integers(String name, int[] values) {
+        array(name, () -> {
+            for (int value : values) {
+                json.value(value);
+            }
+        });
+    }
+
+    /**
      * Writes a number, exactly.
      *
      * @param name the name of the field
