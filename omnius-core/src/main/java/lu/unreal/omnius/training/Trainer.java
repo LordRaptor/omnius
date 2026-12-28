@@ -74,18 +74,64 @@ public final class Trainer {
      *         starts below its minimum
      */
     public static Trainer create(Neat neat, TrainerSettings settings) {
+        var speciation = speciation(neat, settings);
+        var first = new ArrayList<Genome>(settings.populationSize());
+        for (int i = 0; i < settings.populationSize(); i++) {
+            first.add(neat.newGenome());
+        }
+        return new Trainer(neat, settings, speciation, first);
+    }
+
+    /**
+     * Starts training with genomes that exist already, such as the champion of an earlier training or the creatures of a
+     * simulation. They form the first generation, unchanged and in the given order. If there are fewer than
+     * {@link TrainerSettings#populationSize()}, {@linkplain Neat#mutate mutated} copies of them, of one after the other in
+     * turn, fill the other places.
+     *
+     * <p>The genomes must match the numbers of the given {@link Neat}, so use the one that created them: that of the earlier
+     * trainer, for example, or a saved one that was loaded. If an earlier trainer used it, stop using that trainer.
+     *
+     * <p>Everything else starts anew: generation 0, no best genome, and species without a history, whose
+     * threshold starts at the {@linkplain lu.unreal.omnius.neat.Settings#compatibilityThreshold() one of the Neat}. As scorers get their
+     * random numbers by the seed of the Neat and the generation, they get the same ones again as in the first generations of
+     * an earlier trainer with the same Neat.
+     *
+     * @param neat breeds the genomes; the trainer keeps using it
+     * @param settings how to train
+     * @param genomes the genomes to start with, at least one and at most as many as the population size
+     * @return the new trainer
+     * @throws IllegalArgumentException if an argument or a genome is {@code null}, there are no genomes or too many, a genome
+     *         doesn't match the Neat, or the species threshold is to be adjusted and starts below its minimum
+     * @throws IllegalStateException if a mutated copy needs a new number and there are none left
+     */
+    public static Trainer create(Neat neat, TrainerSettings settings, List<Genome> genomes) {
+        var speciation = speciation(neat, settings);
+        if (genomes == null) {
+            throw new IllegalArgumentException("genomes must not be null");
+        }
+        var first = new ArrayList<>(genomes);
+        int given = first.size();
+        if (given == 0 || given > settings.populationSize()) {
+            throw new IllegalArgumentException("there must be 1 to " + settings.populationSize()
+                    + " genomes, as many as populationSize at most: " + given);
+        }
+        for (int i = 0; i < given; i++) {
+            check(neat, first.get(i), "genomes[" + i + "]");
+        }
+        for (int i = given; i < settings.populationSize(); i++) {
+            first.add(neat.mutate(first.get(i % given)));
+        }
+        return new Trainer(neat, settings, speciation, first);
+    }
+
+    private static Speciation speciation(Neat neat, TrainerSettings settings) {
         if (neat == null) {
             throw new IllegalArgumentException("neat must not be null");
         }
         if (settings == null) {
             throw new IllegalArgumentException("settings must not be null");
         }
-        var speciation = Speciation.create(neat, settings.speciation(), settings.behaviour());
-        var first = new ArrayList<Genome>(settings.populationSize());
-        for (int i = 0; i < settings.populationSize(); i++) {
-            first.add(neat.newGenome());
-        }
-        return new Trainer(neat, settings, speciation, first);
+        return Speciation.create(neat, settings.speciation(), settings.behaviour());
     }
 
     /**
@@ -292,6 +338,13 @@ public final class Trainer {
     }
 
     private void check(Genome genome, String name) {
+        check(neat, genome, name);
+    }
+
+    private static void check(Neat neat, Genome genome, String name) {
+        if (genome == null) {
+            throw new IllegalArgumentException(name + " must not be null");
+        }
         try {
             neat.distance(genome, genome);
         } catch (IllegalArgumentException e) {

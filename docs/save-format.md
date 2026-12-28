@@ -34,7 +34,7 @@ about an eighth.
 ## Rules for all documents
 
 - A document is a JSON object that starts with `format`, the kind of document, and `version`, the version of that format. Each of the
-  five formats has its own version number. All are 1 now, except that a genome, a speciation and a trainer can also be 2, and a Neat 2 or 3, see below. A document can be a field of any other JSON document. The order of the fields doesn't matter when loading.
+  five formats has its own version number. All are 1 now, except that a genome, a speciation and a trainer can also be 2, and a Neat 2 to 4, see below. A document can be a field of any other JSON document. The order of the fields doesn't matter when loading.
 - Where a document contains another one, that is complete too, with its own `format` and `version`.
 - All fields described below must be there, unless it says otherwise. Fields that are not described here are ignored.
 - Numbers are written so that they are read back exactly. 64-bit whole numbers are strings, such as `"seed":"42"`.
@@ -92,16 +92,20 @@ of version 1, the field means nothing.
 ## Neat: `omnius-neat`
 
 Version 2, since 1.3.0, has the setting `randomInitialConnections`. It is only written if that isn't 0; otherwise the document is of
-version 1, exactly as before, unless it needs version 3. Older versions of the library reject version 2, because they would ignore the
+version 1, exactly as before, unless it needs a later one. Older versions of the library reject version 2, because they would ignore the
 setting. In a document of version 1, the field means nothing.
 
 Version 3, since 2.0.0, also has the settings `changeKeepProbability` and `keepLimit`. It is only written if one of them doesn't have its
 default, which is 0 and 0.99. A document of version 3 always has all three settings, `randomInitialConnections` too if it is 0. In a
 document of version 1 or 2, the two new ones mean nothing.
 
+Version 4, since 2.4.0, also has the settings `mutateWeightShare` and `newWeightRange`. It is only written if one of them doesn't have
+its default, which is 1 and 2. A document of version 4 always has all five settings. In a document of an older version, the two new ones
+mean nothing.
+
 | Field | Meaning |
 |---|---|
-| `settings` | All values of `Settings`, by the names of its methods. `initialConnections` is `ALL` or `NONE`. `randomInitialConnections` is only there from version 2 on, `changeKeepProbability` and `keepLimit` from version 3 on |
+| `settings` | All values of `Settings`, by the names of its methods. `initialConnections` is `ALL` or `NONE`. `randomInitialConnections` is only there from version 2 on, `changeKeepProbability` and `keepLimit` from version 3 on, `mutateWeightShare` and `newWeightRange` from version 4 on |
 | `seed` | The seed of the run, a string |
 | `randomState` | The four numbers of the random generator's state, strings |
 | `history.nextInnovation` | The number of the next new connection, above all numbers ever given |

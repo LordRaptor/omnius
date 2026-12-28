@@ -260,6 +260,8 @@ all of them. You may want to change these first:
 - `initialConnections`: new genomes connect every input to every output. With many inputs, start with `InitialConnections.NONE`, and with a few random ones of `randomInitialConnections` if you like.
 - `compatibilityThreshold`: how different two genomes can be and still count as similar.
 - `smallGenomeSize`: genomes with fewer connections than this, 20 by default, are compared by the number of differing genes instead of their share. So distances suddenly get much smaller when genomes grow past it, and species can merge. If your genomes start with few connections, set it to 0 and choose a smaller threshold.
+- `mutateWeightShare`: a mutation of the weights changes all of them by default. With 0.2, for example, it changes about one in five, so large networks change in smaller steps.
+- `newWeightRange`: new weights are between -2 and 2 by default. If you raise `weightLimit`, you may want to raise this, too.
 - `changeKeepProbability`: with memory, lets evolution find [nodes that forget slowly](#nodes-that-forget-slowly). Good for counting.
 
 The library adds one input of its own to every network, the bias, which is always 1.
@@ -298,6 +300,21 @@ neat.forgetExcept(needed);
 - The best member of a species with at least 6 members survives unchanged, unless the species may not breed or gets no place in the next
   generation. `elitesPerSpecies` keeps more of them, or none with 0.
 - Don't call `forgetExcept` on the `Neat` of a trainer.
+
+### Starting with existing genomes
+
+A trainer can also start with genomes you already have, such as a champion, the creatures of a simulation, or players that learned an
+easier level. If there are too few, mutated copies of them fill the population:
+
+```java
+trainer.evolve((genome, random) -> Brain.of(genome).tick(1, 0)[0]);
+TrainerSettings settings = TrainerSettings.builder().elitesPerSpecies(3).build(); // may differ from those before
+Trainer next = Trainer.create(trainer.neat(), settings, List.of(trainer.best())); // or trainer.genomes() for all
+```
+
+- Use the `Neat` that the genomes come from, and stop using the old trainer.
+- Generations, the best genome and the history of the species start anew. If you use a wanted number of species, the threshold starts
+  anew, too, so there can be fewer or more species at first.
 
 ### Species that behave differently
 
@@ -388,7 +405,9 @@ for (JsonElement element : saved.getAsJsonArray("creatures")) {
 - Save everything at the same moment, between two ticks or generations.
 - Later versions of Omnius read the files of earlier ones, from 1.0.0 on. The other way round, it depends on what is in the file: for
   example, versions before 2.0.0 reject genomes with a `keep` and a `Neat` that changes it, versions before 2.2.0 reject species that
-  were assigned with a `BehaviourDistance`, and versions before 2.3.0 reject trainers whose `elitesPerSpecies` isn't 1.
+  were assigned with a `BehaviourDistance`, versions before 2.3.0 reject trainers whose
+  `elitesPerSpecies` isn't 1, and versions before 2.4.0 reject a `Neat` with another `mutateWeightShare` or `newWeightRange` than the
+  default.
 
 The [save format](docs/save-format.md) describes the documents and what else a simulation has to save.
 

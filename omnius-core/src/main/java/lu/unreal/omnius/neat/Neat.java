@@ -28,8 +28,8 @@ import lu.unreal.omnius.save.SaveFormatException;
  *
  * <p>The same settings, seed and calls always give the same genomes.
  *
- * <p>New weights are spread evenly between -2 and 2, or within the
- * {@linkplain Settings#weightLimit() weight limit} if that is smaller.
+ * <p>New weights are spread evenly within the {@linkplain Settings#newWeightRange() range for new weights}, -2 to 2 by
+ * default, or within the {@linkplain Settings#weightLimit() weight limit} if that is smaller.
  *
  * <p>Only one thread may use an instance at a time, with one exception: any number of threads may call
  * {@link #distance}, {@link #compatible}, {@link #settings} and {@link #seed} at the same time, as these change
@@ -39,7 +39,7 @@ import lu.unreal.omnius.save.SaveFormatException;
 public final class Neat {
     private static final String FORMAT = "omnius-neat";
     /** The newest version. Settings that an older one can hold are saved in that, so that older libraries read them. */
-    private static final int FORMAT_VERSION = 3;
+    private static final int FORMAT_VERSION = 4;
 
     private final Settings settings;
     private final long seed;
@@ -178,7 +178,8 @@ public final class Neat {
      * independently of the others, in this order:
      *
      * <ol>
-     * <li>Weights: every weight is replaced by a new one or nudged.
+     * <li>Weights: every weight, or the {@linkplain Settings#mutateWeightShare() share} in the settings, is replaced by a
+     * new one or nudged.
      * <li>Removing a connection: any one. Hidden nodes that then lead to no other node go too, with the connections
      * into them, until there are none; this makes no difference to the outputs.
      * <li>Enabling a connection: one of the disabled ones.
