@@ -113,6 +113,36 @@ class TrainerSavingTest {
     }
 
     @Test
+    void savesTheNumberOfElitesOnlyIfItIsNotTheDefault() {
+        String usual = trainer(settings().elitesPerSpecies(1)).toJson();
+        assertEquals(trainer(settings()).toJson(), usual);
+        assertTrue(usual.startsWith("{\"format\":\"omnius-trainer\",\"version\":1,"));
+        assertFalse(usual.contains("elitesPerSpecies"));
+        for (int elites : new int[] {0, 3}) {
+            var straight = trainer(settings().elitesPerSpecies(elites));
+            var stopped = trainer(settings().elitesPerSpecies(elites));
+            evolve(straight, 10);
+            evolve(stopped, 5);
+            String json = stopped.toJson();
+            assertTrue(json.startsWith("{\"format\":\"omnius-trainer\",\"version\":2,"));
+            assertTrue(json.contains("\"parallel\":true,\"elitesPerSpecies\":" + elites + ",\"eliteMinimum"));
+            var loaded = Trainer.fromJson(json);
+            evolve(loaded, 5);
+            assertEquals(straight.toJson(), loaded.toJson());
+        }
+    }
+
+    @Test
+    void readsTheNumberOfElitesOnlyFromVersion2() {
+        String json = trainer(settings().elitesPerSpecies(3)).toJson();
+        assertRejected(json, "\"elitesPerSpecies\":3,", "", "elitesPerSpecies");
+        assertRejected(json, "\"elitesPerSpecies\":3", "\"elitesPerSpecies\":-1", "elitesPerSpecies");
+        // In version 1, the field means nothing.
+        assertEquals(trainer(settings()).toJson(),
+                Trainer.fromJson(json.replaceFirst("\"version\":2", "\"version\":1")).toJson());
+    }
+
+    @Test
     void savesTheNamesOfBuiltInSelections() {
         // Files contain these names. If one changes, old files can't be read any more.
         assertTrue(trainer(settings().selection(Selections.topShare(0.5))).toJson()

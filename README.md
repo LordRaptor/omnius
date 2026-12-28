@@ -295,6 +295,8 @@ neat.forgetExcept(needed);
   is given.
 - `evolveTogether` gives you the whole generation at once, for games in which the players share a world.
 - `Selections` has other ways to choose parents, and you can write your own.
+- The best member of a species with at least 6 members survives unchanged, unless the species may not breed or gets no place in the next
+  generation. `elitesPerSpecies` keeps more of them, or none with 0.
 - Don't call `forgetExcept` on the `Neat` of a trainer.
 
 ### Species that behave differently
@@ -385,8 +387,8 @@ for (JsonElement element : saved.getAsJsonArray("creatures")) {
   to.
 - Save everything at the same moment, between two ticks or generations.
 - Later versions of Omnius read the files of earlier ones, from 1.0.0 on. The other way round, it depends on what is in the file: for
-  example, versions before 2.0.0 reject genomes with a `keep` and a `Neat` that changes it, and versions before 2.2.0 reject species that
-  were assigned with a `BehaviourDistance`.
+  example, versions before 2.0.0 reject genomes with a `keep` and a `Neat` that changes it, versions before 2.2.0 reject species that
+  were assigned with a `BehaviourDistance`, and versions before 2.3.0 reject trainers whose `elitesPerSpecies` isn't 1.
 
 The [save format](docs/save-format.md) describes the documents and what else a simulation has to save.
 

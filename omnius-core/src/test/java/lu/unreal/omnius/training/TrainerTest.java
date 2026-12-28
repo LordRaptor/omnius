@@ -12,6 +12,7 @@ import java.io.IOException;
 import java.lang.reflect.UndeclaredThrowableException;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -47,6 +48,8 @@ class TrainerTest {
             .build();
     /** All genomes are one species. */
     private static final Settings ONE_SPECIES = LIVELY.toBuilder().compatibilityThreshold(1e9).build();
+    /** Children always differ from their parents. */
+    private static final Settings RESTLESS = ONE_SPECIES.toBuilder().mutateWeightsProbability(1).build();
 
     private static Trainer trainer(Settings settings, TrainerSettings.Builder trainerSettings) {
         return Trainer.create(Neat.create(settings, 1), trainerSettings.build());
@@ -304,17 +307,63 @@ class TrainerTest {
 
     @Test
     void theChampionOfALargeEnoughSpeciesSurvivesUnchanged() {
-        Settings restless = ONE_SPECIES.toBuilder().mutateWeightsProbability(1).build();
-        Trainer large = trainer(restless, size(6));
+        Trainer large = trainer(RESTLESS, size(6));
         for (int i = 0; i < 10; i++) {
             Genome champion = large.genomes().get(4);
             large.evolveTogether(scores(1, 2, 3, 0, 9, 9));
             assertEquals(1, large.genomes().stream().filter(genome -> genome == champion).count());
         }
-        Trainer small = trainer(restless, size(5));
+        Trainer small = trainer(RESTLESS, size(5));
         List<Genome> before = small.genomes();
         small.evolveTogether(scores(1, 2, 3, 0, 9));
         assertTrue(small.genomes().stream().noneMatch(before::contains));
+    }
+
+    @Test
+    void asManyOfTheBestSurviveAsAreSet() {
+        // The scores 9, 9, 7, 3, 2 and 0; the first of the equal ones counts as better.
+        List<Integer> bestFirst = List.of(1, 4, 3, 5, 0, 2);
+        for (int elites : new int[] {0, 1, 2, 3, 6, 7, Integer.MAX_VALUE}) {
+            Trainer trainer = trainer(RESTLESS, size(6).elitesPerSpecies(elites));
+            int kept = Math.min(elites, 6);
+            assertEquals(bestFirst.subList(0, kept),
+                    parents(trainer, 2, 9, 0, 7, 9, 3).stream().filter(position -> position >= 0).toList());
+            assertEquals(6, trainer.genomes().size());
+        }
+    }
+
+    @Test
+    void noneSurviveInASpeciesThatIsTooSmall() {
+        Trainer trainer = trainer(RESTLESS, size(5).elitesPerSpecies(3));
+        assertEquals(List.of(-1, -1, -1, -1, -1), parents(trainer, 1, 2, 3, 0, 9));
+    }
+
+    @Test
+    void noMoreSurviveThanTheSpeciesHasPlaces() {
+        // The averages above the lowest score are 1 and 3, so the first species gets 3 of 12 places and the second 9.
+        Trainer trainer = trainer(CLONING, size(12).mutationOnlyProbability(1).elitesPerSpecies(4));
+        assertEquals(List.of(0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1), parents(trainer, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0));
+        List<Genome> before = trainer.genomes();
+        trainer.evolveTogether(scores(0, 2, 0, 2, 0, 2, 3, 3, 3, 3, 3, 3));
+        List<Genome> after = trainer.genomes();
+        assertEquals(12, after.size());
+        for (int i = 0; i < 3; i++) {
+            assertSame(before.get(2 * i + 1), after.get(i));
+        }
+        for (int i = 0; i < 4; i++) {
+            assertSame(before.get(6 + i), after.get(3 + i));
+        }
+        assertEquals(before.get(6), after.get(11));
+    }
+
+    @Test
+    void aSpeciesCanHaveMorePlacesThanMembersToKeep() {
+        // The second species has one member and gets all 12 places.
+        Trainer trainer = trainer(CLONING, size(12).mutationOnlyProbability(1).elitesPerSpecies(5)
+                .eliteMinimumSpeciesSize(1));
+        List<Genome> before = trainer.genomes();
+        assertEquals(Collections.nCopies(12, 1), parents(trainer, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0));
+        assertEquals(1, trainer.genomes().stream().filter(genome -> genome == before.get(1)).count());
     }
 
     @Test

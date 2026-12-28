@@ -30,8 +30,9 @@ import lu.unreal.omnius.species.Species;
  * from the lowest score of the whole generation. So new ideas compete within their species first, and a species
  * that scores too low dies out. Species and populations that stopped improving are held back, see
  * {@link TrainerSettings}.
- * <li>The best member of a large enough species survives unchanged. The rest of its share are children of the
- * members that the {@link Selection} chooses.
+ * <li>The best member of a large enough species survives unchanged, or as many as
+ * {@link TrainerSettings.Builder#elitesPerSpecies} says. The rest of its share are children of the members that the
+ * {@link Selection} chooses.
  * </ol>
  *
  * <p>The same settings, seed and scores always give the same generations, with one thread or many.
@@ -40,7 +41,7 @@ import lu.unreal.omnius.species.Species;
  */
 public final class Trainer {
     private static final String FORMAT = "omnius-trainer";
-    private static final int FORMAT_VERSION = 1;
+    private static final int FORMAT_VERSION = 2;
 
     private final Neat neat;
     private final TrainerSettings settings;
@@ -153,7 +154,10 @@ public final class Trainer {
             Speciation speciation = saved.document("speciation", text -> behaviour == null
                     ? Speciation.fromJson(neat, text)
                     : Speciation.fromJson(neat, text, behaviour));
-            var settings = TrainerSettings.read(saved.object("settings"), selection, speciation.settings(),
+            SavedObject savedSettings = saved.object("settings");
+            int elites = saved.version() == 1 ? TrainerSettings.DEFAULT_ELITES
+                    : savedSettings.integer("elitesPerSpecies");
+            var settings = TrainerSettings.read(savedSettings, elites, selection, speciation.settings(),
                     behaviour == null ? BehaviourDistance.none() : behaviour);
             var trainer = new Trainer(neat, settings, speciation, saved.documents("genomes", Genome::fromJson));
             trainer.readProgress(saved);
@@ -227,7 +231,8 @@ public final class Trainer {
             checkNextGeneration();
             checkBest();
         });
-        return SaveWriter.document(FORMAT, FORMAT_VERSION, out -> {
+        int version = settings.elitesPerSpecies() == TrainerSettings.DEFAULT_ELITES ? 1 : FORMAT_VERSION;
+        return SaveWriter.document(FORMAT, version, out -> {
             out.document("neat", neat.toJson());
             out.object("settings", settings::write);
             out.integer("generation", generation);
@@ -537,9 +542,10 @@ public final class Trainer {
         for (int i = 0; i < offspring.length; i++) {
             Group group = groups.get(i);
             int children = offspring[i];
-            if (children > 0 && group.members.size() >= settings.eliteMinimumSpeciesSize()) {
-                next.add(group.members.getFirst());
-                children--;
+            if (group.members.size() >= settings.eliteMinimumSpeciesSize()) {
+                int elites = Math.min(settings.elitesPerSpecies(), Math.min(children, group.members.size()));
+                next.addAll(group.members.subList(0, elites));
+                children -= elites;
             }
             for (; children > 0; children--) {
                 next.add(child(groups, i));
