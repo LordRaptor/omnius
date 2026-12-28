@@ -381,7 +381,7 @@ Neat loaded = Neat.fromJson(custom.toJson(), strategies); // code can't be saved
 
 - A mutation gets a `GenomeEditor`. It can do the single steps of the usual mutation, such as `addRandomConnection`, and change
   certain connections and nodes, such as with `setWeight` or `splitConnection`. It gives new ones their numbers and rejects what would
-  make the genome invalid.
+  make the genome invalid. Removing a connection can remove others with it, those into nodes that no longer lead anywhere.
 - A crossover returns the child, built with `Genome.of` from the genes of the parents. New connections and nodes are the task of a
   mutation, as only that can give them numbers.
 - Take random numbers only from `genome.random()` or `context.random()`, so that runs can be repeated.

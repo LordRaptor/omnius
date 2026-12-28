@@ -140,6 +140,34 @@ class StrategiesSavingTest {
     }
 
     @Test
+    void aTrainerCantBeUsedAfterAnInvalidChild() {
+        var trainer = Trainer.create(Neat.create(settings().build(), 3,
+                Strategies.standard().withCrossover((first, second, dominance, context) -> null)),
+                TrainerSettings.builder().populationSize(10).mutationOnlyProbability(0).build());
+        var failure = assertThrows(IllegalArgumentException.class, () -> trainer.evolve((genome, random) -> 1));
+        assertTrue(failure.getMessage().contains("the child of the crossover strategy"), failure.getMessage());
+        assertThrows(IllegalStateException.class, trainer::toJson);
+    }
+
+    @Test
+    void aTrainerCanPruneWeakConnections() {
+        var pruning = Strategies.standard().withMutation(genome -> {
+            genome.standard();
+            for (var connection : genome.connections()) {
+                if (Math.abs(connection.weight()) < 0.2) {
+                    genome.removeConnection(connection.innovation());
+                }
+            }
+        });
+        var trainer = Trainer.create(Neat.create(settings().addNodeProbability(0.3).build(), 3, pruning),
+                TrainerSettings.builder().populationSize(50).build());
+        for (int i = 0; i < 40; i++) {
+            trainer.evolve((genome, random) -> random.nextDouble());
+        }
+        assertEquals(40, trainer.generation());
+    }
+
+    @Test
     void loadsAndContinuesATrainerOfVersion5() {
         String json = SavedFiles.read("v2.5.0", "trainer");
         assertTrue(json.contains("\"format\":\"omnius-neat\",\"version\":5,"), json);

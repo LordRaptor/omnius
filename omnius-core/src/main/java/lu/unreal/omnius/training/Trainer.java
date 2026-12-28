@@ -161,7 +161,9 @@ public final class Trainer {
      * @return the trainer
      * @throws IllegalArgumentException if an argument is {@code null}
      * @throws SaveFormatException if the text is not a valid trainer document, or the trainer used a
-     *         {@link BehaviourDistance}; load it with {@link #fromJson(String, Selection, BehaviourDistance)} then
+     *         {@link BehaviourDistance} or {@link Strategies} of its own; load it with
+     *         {@link #fromJson(String, Selection, BehaviourDistance)} or
+     *         {@link #fromJson(String, Selection, BehaviourDistance, Strategies)} then
      */
     public static Trainer fromJson(String json, Selection selection) {
         if (selection == null) {
@@ -184,7 +186,8 @@ public final class Trainer {
      * @return the trainer
      * @throws IllegalArgumentException if the text or the behaviour distance is {@code null}
      * @throws SaveFormatException if the text is not a valid trainer document, or no selection is given and the trainer
-     *         used one that is not one of the {@link Selections}
+     *         used one that is not one of the {@link Selections}, or its Neat had {@link Strategies} of its own; load it with
+     *         {@link #fromJson(String, Selection, BehaviourDistance, Strategies)} then
      */
     public static Trainer fromJson(String json, Selection selection, BehaviourDistance behaviour) {
         checkBehaviour(behaviour);

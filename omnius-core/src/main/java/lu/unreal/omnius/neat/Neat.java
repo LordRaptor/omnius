@@ -345,7 +345,8 @@ public final class Neat {
      * @param first one parent, a genome that matches this instance's numbers
      * @param second the other parent; may be the same
      * @return the child
-     * @throws IllegalArgumentException if a parent would be rejected by {@link #mutate}
+     * @throws IllegalArgumentException if a parent would be rejected by {@link #mutate}, or a {@link CrossoverStrategy}
+     *         returns something invalid
      * @throws IllegalStateException if a new connection or hidden node is needed and there are no numbers left
      */
     public Genome breed(Genome first, Genome second) {
@@ -355,12 +356,15 @@ public final class Neat {
     /**
      * Creates a child of two genomes: {@link #crossover} followed by {@link #mutate}.
      *
+     * <p>That holds with {@link Strategies} of your own too: the mutation gets what the crossover returned, always, and all
+     * random numbers of the crossover are drawn before those of the mutation.
+     *
      * @param first one parent, a genome that matches this instance's numbers
      * @param second the other parent; may be the same
      * @param dominance which parent passes on the genes that only one of them has
      * @return the child
-     * @throws IllegalArgumentException if the dominance is {@code null}, or a parent would be rejected by
-     *         {@link #mutate}
+     * @throws IllegalArgumentException if the dominance is {@code null}, a parent would be rejected by
+     *         {@link #mutate}, or a {@link CrossoverStrategy} returns something invalid
      * @throws IllegalStateException if a new connection or hidden node is needed and there are no numbers left
      */
     public Genome breed(Genome first, Genome second, Dominance dominance) {

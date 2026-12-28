@@ -267,11 +267,14 @@ final class Mutation {
             origin = new SplitOrigin(split.innovation(), origin.occurrence() + 1);
         }
         int id = history.node(origin);
+        // All numbers first, so that nothing has changed if there are none left.
+        int into = history.connection(split.source(), id);
+        int outOf = history.connection(id, split.target());
         nodes.add(new NodeGene(id, NodeType.HIDDEN, activation.get(), origin));
         connections.set(connections.indexOf(split), withEnabled(split, false));
-        connections.add(new ConnectionGene(history.connection(split.source(), id), split.source(), id,
+        connections.add(new ConnectionGene(into, split.source(), id,
                 Math.min(1, settings.weightLimit()), true));
-        connections.add(new ConnectionGene(history.connection(id, split.target()), id, split.target(),
+        connections.add(new ConnectionGene(outOf, id, split.target(),
                 split.weight(), true));
         return id;
     }

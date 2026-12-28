@@ -67,6 +67,7 @@ public final class GenomeEditor {
 
     /**
      * The nodes as they are now. Later changes don't affect the list, so you can edit the genome while you go through it.
+     * But if you remove connections meanwhile, nodes in the list may be gone from the genome; {@link #hasNode} tells.
      *
      * @return a list that can't be changed: the inputs, the bias, the outputs and the hidden nodes
      */
@@ -77,13 +78,36 @@ public final class GenomeEditor {
 
     /**
      * The connections as they are now, disabled ones included. Later changes don't affect the list, so you can edit the
-     * genome while you go through it.
+     * genome while you go through it. But if you remove connections meanwhile, others in the list may be gone from the genome
+     * too, see {@link #removeConnection}; {@link #hasConnection} tells.
      *
      * @return a list that can't be changed, new connections last
      */
     public List<ConnectionGene> connections() {
         checkOpen();
         return List.copyOf(connections);
+    }
+
+    /**
+     * Says whether the genome has a connection now.
+     *
+     * @param innovation the number of the connection
+     * @return whether it is there, enabled or not
+     */
+    public boolean hasConnection(int innovation) {
+        checkOpen();
+        return find(innovation) >= 0;
+    }
+
+    /**
+     * Says whether the genome has a node now.
+     *
+     * @param node the id of the node
+     * @return whether it is there
+     */
+    public boolean hasNode(int node) {
+        checkOpen();
+        return position(node) >= 0;
     }
 
     /** Does what {@link Neat#mutate} does without a strategy: every kind of mutation, each with its probability. */
@@ -222,16 +246,22 @@ public final class GenomeEditor {
     }
 
     /**
-     * Removes a connection. Hidden nodes that then lead to no other node go too, with the connections into them, until there
-     * are none; this makes no difference to the outputs.
+     * Removes a connection, if the genome has it. Hidden nodes that then lead to no other node go too, with the connections
+     * into them, until there are none; this makes no difference to the outputs. So one call can remove several connections. As
+     * one that is gone already is no error, you can go through {@link #connections} and remove some of them.
      *
      * @param innovation the number of the connection
-     * @throws IllegalArgumentException if there is no such connection
+     * @return whether the genome had it
      */
-    public void removeConnection(int innovation) {
+    public boolean removeConnection(int innovation) {
         checkOpen();
-        connections.remove(connection(innovation));
+        int position = find(innovation);
+        if (position < 0) {
+            return false;
+        }
+        connections.remove(position);
         Mutation.removeDeadEnds(nodes, connections);
+        return true;
     }
 
     /**
@@ -309,14 +339,23 @@ public final class GenomeEditor {
         }
     }
 
-    /** {@return the position of the connection with this number} */
-    private int connection(int innovation) {
+    /** {@return the position of the connection with this number, or -1 if there is none} */
+    private int find(int innovation) {
         for (int i = 0; i < connections.size(); i++) {
             if (connections.get(i).innovation() == innovation) {
                 return i;
             }
         }
-        throw new IllegalArgumentException("the genome has no connection " + innovation);
+        return -1;
+    }
+
+    /** {@return the position of the connection with this number, which must exist} */
+    private int connection(int innovation) {
+        int position = find(innovation);
+        if (position < 0) {
+            throw new IllegalArgumentException("the genome has no connection " + innovation);
+        }
+        return position;
     }
 
     /** {@return the position of the node with this id, or -1 if there is none} */

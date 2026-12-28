@@ -146,7 +146,6 @@ class StrategiesTest {
                 new ConnectionGene(2, 2, 3, -3, true)), child.connections());
         assertRejected(FORWARD, "no connection 7", genome -> genome.setWeight(7, 1));
         assertRejected(FORWARD, "no connection 7", genome -> genome.setEnabled(7, true));
-        assertRejected(FORWARD, "no connection 7", genome -> genome.removeConnection(7));
         for (double weight : new double[] {Double.NaN, Double.POSITIVE_INFINITY}) {
             assertRejected(FORWARD, "weight must be finite", genome -> genome.setWeight(0, weight));
         }
@@ -251,6 +250,81 @@ class StrategiesTest {
         });
         assertEquals(9, child.connections().size());
         assertEquals(7, child.nodes().size());
+    }
+
+    @Test
+    void connectionsCanBeRemovedWhileGoingThroughThem() {
+        for (var kind : List.of(FORWARD, MEMORY)) {
+            Genome child = edited(kind, genome -> {
+                int node = genome.splitConnection(0, Activation.TANH);
+                var before = genome.connections();
+                assertTrue(genome.hasNode(node));
+                // The last one leads out of the new node, so the one into it goes at the same time.
+                int gone = before.get(before.size() - 2).innovation();
+                assertTrue(genome.removeConnection(before.getLast().innovation()));
+                assertFalse(genome.hasConnection(gone));
+                assertFalse(genome.hasNode(node));
+                assertFalse(genome.removeConnection(gone));
+                assertTrue(genome.hasConnection(0));
+                for (ConnectionGene connection : before) {
+                    genome.removeConnection(connection.innovation());
+                }
+            });
+            assertEquals(List.of(), child.connections());
+            assertEquals(4, child.nodes().size());
+        }
+    }
+
+    @Test
+    void randomEditsNeverGiveAnInvalidGenome() {
+        for (var kind : List.of(FORWARD, MEMORY)) {
+            var neat = Neat.create(busy(kind).weightLimit(4).build(), 8, Strategies.standard().withMutation(genome -> {
+                for (int i = 0; i < 6; i++) {
+                    randomEdit(genome);
+                }
+            }));
+            Genome genome = neat.newGenome();
+            for (int i = 0; i < 3000; i++) {
+                genome = i % 50 == 0 ? neat.newGenome() : neat.breed(genome, neat.mutate(genome));
+                assertEquals(0, neat.distance(genome, genome));
+                assertEquals(genome, Genome.fromJson(genome.toJson()));
+                assertTrue(genome.connections().stream().allMatch(gene -> Math.abs(gene.weight()) <= 4));
+            }
+        }
+    }
+
+    /** Makes one change, or tries one that has to be rejected. */
+    private static void randomEdit(GenomeEditor genome) {
+        var random = genome.random();
+        int connection = random.nextInt(-1, 40);
+        int node = random.nextInt(-1, 20);
+        int other = random.nextInt(-1, 20);
+        var before = genome.connections();
+        var nodesBefore = genome.nodes();
+        try {
+            switch (random.nextInt(10)) {
+                case 0 -> genome.setWeight(connection, random.nextGaussian() * 5);
+                case 1 -> genome.setEnabled(connection, random.nextBoolean());
+                case 2, 3 -> {
+                    boolean possible = genome.canConnect(node, other);
+                    try {
+                        genome.addConnection(node, other, genome.newWeight());
+                        assertTrue(possible);
+                    } catch (IllegalArgumentException e) {
+                        assertFalse(possible);
+                    }
+                }
+                case 4 -> genome.removeConnection(connection);
+                case 5 -> genome.splitConnection(connection, Activation.SINE);
+                case 6 -> genome.setActivation(node, Activation.RELU);
+                case 7 -> genome.setKeep(node, random.nextDouble());
+                case 8 -> genome.standard();
+                default -> genome.addRandomConnection();
+            }
+        } catch (IllegalArgumentException e) {
+            assertEquals(before, genome.connections());
+            assertEquals(nodesBefore, genome.nodes());
+        }
     }
 
     @Test

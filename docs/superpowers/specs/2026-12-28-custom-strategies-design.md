@@ -34,7 +34,7 @@ In `lu.unreal.omnius.neat`:
 - `Strategies`: `standard()`, `withMutation(MutationStrategy)`, `withCrossover(CrossoverStrategy)`; immutable
 - `Neat.create(settings, seed, strategies)`, `Neat.fromJson(json, strategies)`
 - `GenomeEditor`
-  - reads: `settings()`, `random()`, `nodes()`, `connections()` (copies, safe to loop over while editing)
+  - reads: `settings()`, `random()`, `nodes()`, `connections()` (copies), `hasNode`, `hasConnection`
   - the whole standard mutation: `standard()`
   - its single steps, without their probabilities *(call)*: `mutateWeights()`, `removeRandomConnection()`, `enableRandomConnection()`,
     `addRandomConnection()`, `addRandomNode()`, `changeRandomActivation()`, `changeRandomKeep()`
@@ -48,6 +48,7 @@ Rules *(calls)*:
 
 - Weights and `keep` are held within `weightLimit` and `keepLimit`, as the standard mutation does. Other invalid values are rejected.
 - `addConnection` allows exactly what the standard mutation could add.
+- `removeConnection` returns false for a connection that is gone already, so that loops that prune work *(added after review)*.
 - An editor can't be used after its mutation returned.
 - The child of an own crossover is checked against the `Neat`. An exception of a strategy is passed on. As with a `Selection`, a trainer
   can't be used after that.
