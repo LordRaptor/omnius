@@ -380,7 +380,7 @@ class StrategiesTest {
     @Test
     void rejectsMissingStrategies() {
         var settings = busy(FORWARD).build();
-        assertThrows(IllegalArgumentException.class, () -> Neat.create(settings, 1, null));
+        assertThrows(IllegalArgumentException.class, () -> Neat.create(settings, 1, (Strategies) null));
         assertThrows(IllegalArgumentException.class, () -> Neat.create(null, 1, Strategies.standard()));
         assertThrows(IllegalArgumentException.class, () -> Strategies.standard().withMutation(null));
         assertThrows(IllegalArgumentException.class, () -> Strategies.standard().withCrossover(null));

@@ -39,7 +39,7 @@ import lu.unreal.omnius.save.SaveFormatException;
 public final class Neat {
     private static final String FORMAT = "omnius-neat";
     /** The newest version. Settings that an older one can hold are saved in that, so that older libraries read them. */
-    private static final int FORMAT_VERSION = 5;
+    private static final int FORMAT_VERSION = 6;
 
     private final Settings settings;
     private final long seed;
@@ -87,6 +87,61 @@ public final class Neat {
         }
         checkStrategies(strategies);
         return new Neat(settings, seed, new SeededRandom(seed), new InnovationHistory(firstHiddenId(settings)),
+                strategies);
+    }
+
+    /**
+     * Starts a new run with genomes whose {@link Neat} is lost, so that they can be mutated, bred and compared again. For
+     * example, a saved champion can become the start of a new training. If you still have the {@link Neat}, use that instead:
+     * only it knows all numbers.
+     *
+     * <p>The genomes must all be from the same earlier {@link Neat}. They are rejected if they contradict each other, but
+     * don't rely on that to notice a mix: small genomes of different ones often fit together. That is usually harmless, but
+     * the same number can then mean unrelated genes. Genomes of one {@link Neat} can contradict each other too, if it had
+     * {@linkplain #forgetExcept forgotten} numbers of one before the other came about, or if the same saved one was loaded
+     * twice and both went on. A single genome is always accepted if its shape is right.
+     *
+     * <p>Genomes of the earlier {@link Neat} that you don't list may not match the new one, so list all that you want to go
+     * on with.
+     *
+     * <p>New changes get numbers above all those in the genomes. The random numbers start anew from the seed.
+     *
+     * @param settings the shape of the genomes, which must be that of the given ones, and how they mutate from now on
+     * @param seed decides all random choices
+     * @param genomes the genomes to go on with; if there are none, this is the same as {@link #create(Settings, long)}
+     * @return the new instance, which doesn't keep the genomes
+     * @throws IllegalArgumentException if an argument or a genome is {@code null}, a genome has another number of inputs or
+     *         outputs or another brain kind than the settings, or the genomes contradict each other
+     */
+    public static Neat create(Settings settings, long seed, Collection<Genome> genomes) {
+        return create(settings, seed, genomes, Strategies.standard());
+    }
+
+    /**
+     * Starts a new run with genomes whose {@link Neat} is lost, as {@link #create(Settings, long, Collection)} does, and with
+     * mutation or crossover of your own.
+     *
+     * @param settings the shape of the genomes, which must be that of the given ones, and how they mutate from now on
+     * @param seed decides all random choices
+     * @param genomes the genomes to go on with, all from the same earlier {@link Neat}
+     * @param strategies how {@link #mutate}, {@link #crossover} and {@link #breed} work
+     * @return the new instance, which doesn't keep the genomes
+     * @throws IllegalArgumentException if an argument or a genome is {@code null}, a genome has another number of inputs or
+     *         outputs or another brain kind than the settings, or the genomes contradict each other
+     */
+    public static Neat create(Settings settings, long seed, Collection<Genome> genomes, Strategies strategies) {
+        if (settings == null) {
+            throw new IllegalArgumentException("settings must not be null");
+        }
+        if (genomes == null) {
+            throw new IllegalArgumentException("genomes must not be null");
+        }
+        checkStrategies(strategies);
+        var given = new ArrayList<>(genomes);
+        for (int i = 0; i < given.size(); i++) {
+            checkShape(settings, given.get(i), "genome " + i);
+        }
+        return new Neat(settings, seed, new SeededRandom(seed), InnovationHistory.of(given, firstHiddenId(settings)),
                 strategies);
     }
 
@@ -164,7 +219,7 @@ public final class Neat {
      */
     public String toJson() {
         boolean custom = strategies.mutation() != null || strategies.crossover() != null;
-        int version = custom ? FORMAT_VERSION : settings.formatVersion();
+        int version = history.hasUnknownSplits() ? 6 : custom ? 5 : settings.formatVersion();
         return SaveWriter.document(FORMAT, version, out -> {
             out.object("settings", to -> settings.write(to, version));
             if (version >= 5) {
@@ -440,8 +495,8 @@ public final class Neat {
         history.forgetExcept(connections, nodes);
     }
 
-    /** Rejects genomes whose numbers would clash with the ones of this run. */
-    private void check(Genome genome, String name) {
+    /** Rejects genomes that can't belong to a run with these settings, whatever their numbers. */
+    private static void checkShape(Settings settings, Genome genome, String name) {
         if (genome == null) {
             throw new IllegalArgumentException(name + " must not be null");
         }
@@ -456,6 +511,11 @@ public final class Neat {
             throw new IllegalArgumentException(name + " has the brain kind " + genome.brainKind() + ", not "
                     + settings.brainKind());
         }
+    }
+
+    /** Rejects genomes whose numbers would clash with the ones of this run. */
+    private void check(Genome genome, String name) {
+        checkShape(settings, genome, name);
         for (ConnectionGene connection : genome.connections()) {
             if (!history.isConnection(connection.innovation(), connection.source(), connection.target())) {
                 throw new IllegalArgumentException(name + " has a number that this Neat did not give or has forgotten: "

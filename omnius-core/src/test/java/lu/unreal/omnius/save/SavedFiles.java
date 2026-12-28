@@ -10,7 +10,8 @@ import java.nio.charset.StandardCharsets;
  * the speciation, which goes with the Neat in {@code v1}, are of version 2 themselves. In {@code v3}, the
  * trainer contains a Neat of version 3. In {@code v2.3.0}, the trainer is the one in {@code v1} with two elites, so it is
  * of version 2 itself. In {@code v2.4.0}, it is the same one with a Neat of version 4,
- * and in {@code v2.5.0} with one of version 5. They must never change, as they stand for the files of users.
+ * and in {@code v2.5.0} with one of version 5. In {@code v2.6.0}, there is
+ * a Neat of version 6, made from genomes, and one of these. They must never change, as they stand for the files of users.
  */
 final class SavedFiles {
     private SavedFiles() {

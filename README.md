@@ -395,6 +395,18 @@ Any genome can run anywhere. But a `Neat` only breeds, mutates and compares geno
 the same number can mean another connection, so genomes that don't match are rejected with an `IllegalArgumentException`. To continue
 breeding later, save the `Neat` along with the genomes.
 
+If you only have the genomes, make a new `Neat` that takes over their numbers:
+
+```java
+Genome champion = Genome.fromJson(living.get(0).toJson()); // saved earlier, without its Neat
+Settings settings = Settings.builder(2, 1, BrainKind.withMemory()).build(); // inputs, outputs and brain must fit
+Neat next = Neat.create(settings, 7, List.of(champion));
+Trainer training = Trainer.create(next, TrainerSettings.builder().build(), List.of(champion));
+```
+
+List all genomes you want to go on with, and only those of one earlier `Neat`. If they contradict each other, they are rejected. But small
+genomes of different ones often happen to fit together, so don't rely on that to notice a mix. A single genome always works.
+
 ## Saving
 
 `Genome`, `Neat`, `Speciation` and `Trainer` have `toJson` and `fromJson`. The document of a trainer includes its `Neat` and the
@@ -443,7 +455,8 @@ for (JsonElement element : saved.getAsJsonArray("creatures")) {
   example, versions before 2.0.0 reject genomes with a `keep` and a `Neat` that changes it, versions before 2.2.0 reject species that
   were assigned with a `BehaviourDistance`, versions before 2.3.0 reject trainers whose
   `elitesPerSpecies` isn't 1, versions before 2.4.0 reject a `Neat` with another `mutateWeightShare` or `newWeightRange` than the
-  default, and versions before 2.5.0 reject one with an `averageWeightsProbability` or a mutation or crossover of your own.
+  default, versions before 2.5.0 reject one with an `averageWeightsProbability` or a mutation or crossover of your own, and versions before
+  2.6.0 reject one that was made [from genomes](#genomes-from-elsewhere) which had lost some of their old connections.
 
 The [save format](docs/save-format.md) describes the documents and what else a simulation has to save.
 

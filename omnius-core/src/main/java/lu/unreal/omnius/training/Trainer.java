@@ -90,7 +90,8 @@ public final class Trainer {
      * turn, fill the other places.
      *
      * <p>The genomes must match the numbers of the given {@link Neat}, so use the one that created them: that of the earlier
-     * trainer, for example, or a saved one that was loaded. If an earlier trainer used it, stop using that trainer.
+     * trainer, for example, or a saved one that was loaded. If an earlier trainer used it, stop using that trainer. If it is
+     * lost, make a new one with {@link Neat#create(lu.unreal.omnius.neat.Settings, long, java.util.Collection)}.
      *
      * <p>Everything else starts anew: generation 0, no best genome, and species without a history, whose
      * threshold starts at the {@linkplain lu.unreal.omnius.neat.Settings#compatibilityThreshold() one of the Neat}. As scorers get their
