@@ -171,6 +171,40 @@ class FromGenomesTest {
     }
 
     @Test
+    void canForgetOthersThanOneWithALostConnection() {
+        Genome genome = withoutItsSplit();
+        var neat = Neat.create(LIVELY, 2, List.of(genome));
+        neat.mutate(genome);
+        neat.forgetExcept(List.of(genome));
+        String json = neat.toJson();
+        assertTrue(json.startsWith("{\"format\":\"omnius-neat\",\"version\":6,"), json);
+        assertEquals(neat.mutate(genome), Neat.fromJson(json).mutate(genome));
+        neat.breed(genome, genome);
+    }
+
+    @Test
+    void acceptsAGenomeThatWasRenumberedForMoreInputs() {
+        for (Genome genome : old()) {
+            var nodes = new ArrayList<NodeGene>();
+            nodes.addAll(genome.nodes().subList(0, 2));
+            nodes.add(new NodeGene(2, NodeType.INPUT, Activation.IDENTITY, null));
+            for (NodeGene node : genome.nodes().subList(2, genome.nodes().size())) {
+                nodes.add(new NodeGene(node.id() + 1, node.type(), node.activation(), node.origin(), node.keep()));
+            }
+            var connections = genome.connections().stream().map(gene -> new ConnectionGene(gene.innovation(),
+                    gene.source() < 2 ? gene.source() : gene.source() + 1, gene.target() + 1, gene.weight(),
+                    gene.enabled())).toList();
+            var wider = Genome.of(genome.brainKind(), nodes, connections);
+            var neat = Neat.create(Settings.builder(3, 1, BrainKind.withMemory()).addConnectionProbability(1).build(), 2,
+                    List.of(wider));
+            Genome child = neat.breed(wider, neat.mutate(wider));
+            assertEquals(3, child.inputs());
+            var loaded = Neat.fromJson(neat.toJson());
+            assertEquals(neat.mutate(child), loaded.mutate(child));
+        }
+    }
+
+    @Test
     void trainsWithThem() {
         var genomes = old();
         var trainer = Trainer.create(Neat.create(LIVELY, 2, genomes),

@@ -117,8 +117,8 @@ genomes)`), because no genome may have the connection any more that was once spl
 | `customMutation`, `customCrossover` | From version 5 on: whether the Neat had a `MutationStrategy` or `CrossoverStrategy` of the caller |
 | `seed` | The seed of the run, a string |
 | `randomState` | The four numbers of the random generator's state, strings |
-| `history.nextInnovation` | The number of the next new connection, above all numbers ever given |
-| `history.nextNodeId` | The id of the next new hidden node, above all ids ever given |
+| `history.nextInnovation` | The number of the next new connection, above all numbers ever given, or above all in the genomes that the Neat was made from |
+| `history.nextNodeId` | The id of the next new hidden node, above all ids ever given, or above all in those genomes |
 | `history.connections` | The known connections, each with `innovation`, `source` and `target` |
 | `history.hiddenNodes` | The known hidden nodes, each with `id` and an `origin` as in a genome. The connection it names must be among those above; only in version 6 it may be missing, but must be below `nextInnovation`. Every node id of a connection must be known |
 

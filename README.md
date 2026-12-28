@@ -404,8 +404,8 @@ Neat next = Neat.create(settings, 7, List.of(champion));
 Trainer training = Trainer.create(next, TrainerSettings.builder().build(), List.of(champion));
 ```
 
-List all genomes you want to go on with, and only those of one earlier `Neat`. Genomes of different ones usually contradict each other and
-are rejected, but that can't always be noticed.
+List all genomes you want to go on with, and only those of one earlier `Neat`. If they contradict each other, they are rejected. But small
+genomes of different ones often happen to fit together, so don't rely on that to notice a mix. A single genome always works.
 
 ## Saving
 

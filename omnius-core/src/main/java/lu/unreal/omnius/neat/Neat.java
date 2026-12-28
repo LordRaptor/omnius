@@ -95,10 +95,14 @@ public final class Neat {
      * example, a saved champion can become the start of a new training. If you still have the {@link Neat}, use that instead:
      * only it knows all numbers.
      *
-     * <p>The genomes must all be from the same earlier {@link Neat}. If they contradict each other, they are rejected. But
-     * genomes of different ones can also happen to fit together; the same number then means unrelated genes, and crossing
-     * them gives poor children. Genomes of the earlier {@link Neat} that you don't list don't match the new one, so list all
-     * that you want to go on with.
+     * <p>The genomes must all be from the same earlier {@link Neat}. They are rejected if they contradict each other, but
+     * don't rely on that to notice a mix: small genomes of different ones often fit together. That is usually harmless, but
+     * the same number can then mean unrelated genes. Genomes of one {@link Neat} can contradict each other too, if it had
+     * {@linkplain #forgetExcept forgotten} numbers of one before the other came about, or if the same saved one was loaded
+     * twice and both went on. A single genome is always accepted if its shape is right.
+     *
+     * <p>Genomes of the earlier {@link Neat} that you don't list may not match the new one, so list all that you want to go
+     * on with.
      *
      * <p>New changes get numbers above all those in the genomes. The random numbers start anew from the seed.
      *

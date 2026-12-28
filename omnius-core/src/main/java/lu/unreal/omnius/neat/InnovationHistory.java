@@ -81,7 +81,7 @@ final class InnovationHistory {
 
     private static IllegalArgumentException contradiction(int genome, Object gene) {
         return new IllegalArgumentException("genome " + genome + " uses a number differently than one before it, so they "
-                + "are not from the same Neat: " + gene);
+                + "are not from the same Neat, or it had forgotten numbers in between: " + gene);
     }
 
     private static int afterGiven(int number) {
