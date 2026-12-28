@@ -262,6 +262,7 @@ all of them. You may want to change these first:
 - `smallGenomeSize`: genomes with fewer connections than this, 20 by default, are compared by the number of differing genes instead of their share. So distances suddenly get much smaller when genomes grow past it, and species can merge. If your genomes start with few connections, set it to 0 and choose a smaller threshold.
 - `mutateWeightShare`: a mutation of the weights changes all of them by default. With 0.2, for example, it changes about one in five, so large networks change in smaller steps.
 - `newWeightRange`: new weights are between -2 and 2 by default. If you raise `weightLimit`, you may want to raise this, too.
+- `averageWeightsProbability`: how often a child gets the mean of its parents' weights instead of each weight from one of them. The default is 0. It can help with fine-tuning, but makes a population more alike.
 - `changeKeepProbability`: with memory, lets evolution find [nodes that forget slowly](#nodes-that-forget-slowly). Good for counting.
 
 The library adds one input of its own to every network, the bias, which is always 1.
@@ -354,6 +355,40 @@ Trainer resumed = Trainer.fromJson(trainer.toJson(), null, behaviour); // null k
 - A `Speciation` of your own takes one too: `Speciation.create(neat, settings, behaviour)`. `neat.compatible` doesn't know about it, but
   `speciation.compatible` does, and runs the function for both genomes in every call.
 
+## Your own mutation and crossover
+
+If the settings aren't enough, write your own mutation, crossover or both, and pass them to the `Neat`. They then apply to
+`neat.mutate`, `neat.breed` and a trainer alike:
+
+```java
+Strategies strategies = Strategies.standard()
+        .withMutation(genome -> {
+            genome.standard(); // the usual mutation; leave it out to replace it
+            boolean small = genome.connections().size() < 10;
+            if (small && genome.random().nextDouble() < 0.1) {
+                genome.addRandomNode(); // small brains grow faster
+            }
+        })
+        .withCrossover((first, second, dominance, context) ->
+                context.random().nextDouble() < 0.5
+                        ? first // only mutated afterwards
+                        : context.standard(first, second, dominance));
+
+Neat custom = Neat.create(Settings.builder(2, 1, BrainKind.withMemory()).build(), 1, strategies);
+Genome child = custom.breed(custom.newGenome(), custom.newGenome());
+Neat loaded = Neat.fromJson(custom.toJson(), strategies); // code can't be saved, so pass it again
+```
+
+- A mutation gets a `GenomeEditor`. It can do the single steps of the usual mutation, such as `addRandomConnection`, and change
+  certain connections and nodes, such as with `setWeight` or `splitConnection`. It gives new ones their numbers and rejects what would
+  make the genome invalid. Removing a connection can remove others with it, those into nodes that no longer lead anywhere.
+- A crossover returns the child, built with `Genome.of` from the genes of the parents. New connections and nodes are the task of a
+  mutation, as only that can give them numbers.
+- Take random numbers only from `genome.random()` or `context.random()`, so that runs can be repeated.
+- To load a trainer: `Trainer.fromJson(json, selection, behaviour, strategies)`, with `null` for the saved selection and
+  `BehaviourDistance.none()` if you use none.
+- How a trainer chooses parents is separate: write your own `Selection` for the `TrainerSettings`.
+
 ## Genomes from elsewhere
 
 Any genome can run anywhere. But a `Neat` only breeds, mutates and compares genomes whose numbers it gave itself. In another `Neat`,
@@ -370,9 +405,10 @@ Files.writeString(Path.of("trainer.json"), trainer.toJson());
 Trainer resumed = Trainer.fromJson(Files.readString(Path.of("trainer.json")));
 ```
 
-Only a way to choose parents that you wrote yourself is not in it, because that is code. Pass it again when you load the trainer:
+Code that you wrote yourself is not in it, such as a way to choose parents. Pass it again when you load the trainer:
 `Trainer.fromJson(json, selection)`. The same goes for the function of a [`BehaviourDistance`](#species-that-behave-differently):
-`Trainer.fromJson(json, selection, behaviour)`. Without it, a trainer that was saved with one doesn't load.
+`Trainer.fromJson(json, selection, behaviour)`. Without it, a trainer that was saved with one doesn't load. It is the same for your
+[own mutation and crossover](#your-own-mutation-and-crossover).
 
 A simulation puts these documents into its own save file. This example uses Gson, which your project must then list as a dependency
 of its own:
@@ -406,8 +442,8 @@ for (JsonElement element : saved.getAsJsonArray("creatures")) {
 - Later versions of Omnius read the files of earlier ones, from 1.0.0 on. The other way round, it depends on what is in the file: for
   example, versions before 2.0.0 reject genomes with a `keep` and a `Neat` that changes it, versions before 2.2.0 reject species that
   were assigned with a `BehaviourDistance`, versions before 2.3.0 reject trainers whose
-  `elitesPerSpecies` isn't 1, and versions before 2.4.0 reject a `Neat` with another `mutateWeightShare` or `newWeightRange` than the
-  default.
+  `elitesPerSpecies` isn't 1, versions before 2.4.0 reject a `Neat` with another `mutateWeightShare` or `newWeightRange` than the
+  default, and versions before 2.5.0 reject one with an `averageWeightsProbability` or a mutation or crossover of your own.
 
 The [save format](docs/save-format.md) describes the documents and what else a simulation has to save.
 

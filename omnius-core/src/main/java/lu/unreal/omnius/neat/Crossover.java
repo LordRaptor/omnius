@@ -30,6 +30,9 @@ final class Crossover {
         List<ConnectionGene> a = first.connections();
         List<ConnectionGene> b = second.connections();
         var genes = new ArrayList<ConnectionGene>(Math.max(a.size(), b.size()));
+        // If weights are never averaged, no number is drawn, so that the same seed gives the same as before that existed.
+        boolean average = settings.averageWeightsProbability() > 0
+                && random.nextDouble() < settings.averageWeightsProbability();
         // The positions in genes of those that only one parent has, and whose parents they are.
         var unmatched = new BitSet();
         boolean fromFirst = false;
@@ -40,7 +43,7 @@ final class Crossover {
             ConnectionGene one = i < a.size() ? a.get(i) : null;
             ConnectionGene other = j < b.size() ? b.get(j) : null;
             if (one != null && other != null && one.innovation() == other.innovation()) {
-                ConnectionGene chosen = random.nextBoolean() ? one : other;
+                ConnectionGene chosen = average ? mean(one, other) : random.nextBoolean() ? one : other;
                 genes.add(inherit(chosen, !one.enabled() || !other.enabled()));
                 i++;
                 j++;
@@ -65,6 +68,12 @@ final class Crossover {
                 ? withoutLoops(genes, unmatched)
                 : genes;
         return Genome.of(first.brainKind(), nodes(first, second, dominance, connections), connections);
+    }
+
+    /** {@return the first gene with the mean of both weights; halved first, as the sum can be too large for a double} */
+    private static ConnectionGene mean(ConnectionGene one, ConnectionGene other) {
+        return new ConnectionGene(one.innovation(), one.source(), one.target(), one.weight() / 2 + other.weight() / 2,
+                one.enabled());
     }
 
     private boolean inherits(Dominance parent, Dominance dominance) {

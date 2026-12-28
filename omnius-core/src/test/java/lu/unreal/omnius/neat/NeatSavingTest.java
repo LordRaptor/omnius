@@ -100,6 +100,7 @@ class NeatSavingTest {
                 .keepLimit(0.28)
                 .mutateWeightShare(0.29)
                 .newWeightRange(0.31)
+                .averageWeightsProbability(0.32)
                 .build();
         var loaded = Neat.fromJson(Neat.create(settings, Long.MIN_VALUE).toJson());
         assertEquals(Long.MIN_VALUE, loaded.seed());
@@ -130,6 +131,7 @@ class NeatSavingTest {
         assertEquals(0.28, actual.keepLimit());
         assertEquals(0.29, actual.mutateWeightShare());
         assertEquals(0.31, actual.newWeightRange());
+        assertEquals(0.32, actual.averageWeightsProbability());
     }
 
     @Test
