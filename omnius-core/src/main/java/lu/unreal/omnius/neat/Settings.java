@@ -38,6 +38,7 @@ public final class Settings {
     private final double newWeightRange;
     private final double weightLimit;
     private final double keepDisabledProbability;
+    private final double averageWeightsProbability;
     private final double excessCoefficient;
     private final double disjointCoefficient;
     private final double weightCoefficient;
@@ -66,6 +67,7 @@ public final class Settings {
         newWeightRange = builder.newWeightRange;
         weightLimit = builder.weightLimit;
         keepDisabledProbability = builder.keepDisabledProbability;
+        averageWeightsProbability = builder.averageWeightsProbability;
         excessCoefficient = builder.excessCoefficient;
         disjointCoefficient = builder.disjointCoefficient;
         weightCoefficient = builder.weightCoefficient;
@@ -106,6 +108,7 @@ public final class Settings {
         builder.newWeightRange = newWeightRange;
         builder.weightLimit = weightLimit;
         builder.keepDisabledProbability = keepDisabledProbability;
+        builder.averageWeightsProbability = averageWeightsProbability;
         builder.excessCoefficient = excessCoefficient;
         builder.disjointCoefficient = disjointCoefficient;
         builder.weightCoefficient = weightCoefficient;
@@ -141,6 +144,8 @@ public final class Settings {
                 .weightNudge(saved.number("weightNudge"))
                 .weightLimit(saved.number("weightLimit"))
                 .keepDisabledProbability(saved.number("keepDisabledProbability"))
+                // Versions 1 to 4 knew no such setting.
+                .averageWeightsProbability(saved.version() >= 5 ? saved.number("averageWeightsProbability") : 0)
                 .excessCoefficient(saved.number("excessCoefficient"))
                 .disjointCoefficient(saved.number("disjointCoefficient"))
                 .weightCoefficient(saved.number("weightCoefficient"))
@@ -151,6 +156,9 @@ public final class Settings {
 
     /** {@return the oldest version of the Neat format that has all the settings in use} */
     int formatVersion() {
+        if (averageWeightsProbability != 0) {
+            return 5;
+        }
         if (mutateWeightShare != DEFAULT_WEIGHT_SHARE || newWeightRange != DEFAULT_NEW_WEIGHT_RANGE) {
             return 4;
         }
@@ -160,8 +168,8 @@ public final class Settings {
         return randomInitialConnections == 0 ? 1 : 2;
     }
 
-    /** Writes the settings as in {@link #formatVersion()}. */
-    void write(SaveWriter out) {
+    /** Writes the settings as in the given version of the Neat format, at least {@link #formatVersion()}. */
+    void write(SaveWriter out, int version) {
         out.integer("inputs", inputs);
         out.integer("outputs", outputs);
         out.object("brainKind", kind -> {
@@ -169,13 +177,13 @@ public final class Settings {
             kind.integer("stepsPerTick", brainKind.stepsPerTick());
         });
         out.constant("initialConnections", initialConnections);
-        if (formatVersion() >= 2) {
+        if (version >= 2) {
             out.integer("randomInitialConnections", randomInitialConnections);
         }
         out.constants("hiddenActivations", hiddenActivations);
         out.constant("outputActivation", outputActivation);
         out.number("mutateWeightsProbability", mutateWeightsProbability);
-        if (formatVersion() >= 4) {
+        if (version >= 4) {
             out.number("mutateWeightShare", mutateWeightShare);
             out.number("newWeightRange", newWeightRange);
         }
@@ -184,7 +192,7 @@ public final class Settings {
         out.number("addConnectionProbability", addConnectionProbability);
         out.number("removeConnectionProbability", removeConnectionProbability);
         out.number("changeActivationProbability", changeActivationProbability);
-        if (formatVersion() >= 3) {
+        if (version >= 3) {
             out.number("changeKeepProbability", changeKeepProbability);
             out.number("keepLimit", keepLimit);
         }
@@ -192,6 +200,9 @@ public final class Settings {
         out.number("weightNudge", weightNudge);
         out.number("weightLimit", weightLimit);
         out.number("keepDisabledProbability", keepDisabledProbability);
+        if (version >= 5) {
+            out.number("averageWeightsProbability", averageWeightsProbability);
+        }
         out.number("excessCoefficient", excessCoefficient);
         out.number("disjointCoefficient", disjointCoefficient);
         out.number("weightCoefficient", weightCoefficient);
@@ -329,6 +340,11 @@ public final class Settings {
         return keepDisabledProbability;
     }
 
+    /** {@return the probability that a child gets the mean of its parents' weights} */
+    public double averageWeightsProbability() {
+        return averageWeightsProbability;
+    }
+
     /** Collects the values of new {@link Settings}. Every setting has a default. */
     public static final class Builder {
         private final int inputs;
@@ -354,6 +370,7 @@ public final class Settings {
         private double newWeightRange = DEFAULT_NEW_WEIGHT_RANGE;
         private double weightLimit = 5;
         private double keepDisabledProbability = 0.75;
+        private double averageWeightsProbability = 0;
         private double excessCoefficient = 1;
         private double disjointCoefficient = 1;
         private double weightCoefficient = 0.4;
@@ -655,6 +672,21 @@ public final class Settings {
         }
 
         /**
+         * The probability that a child of two parents gets, for every connection that both have, the mean of the two
+         * weights. Otherwise it gets each of these weights from either parent at random. The default is 0.
+         *
+         * <p>Means lie between the parents, so they make a population more alike. That can help with fine-tuning, but
+         * costs variety. The other genes, and the {@linkplain NodeGene#keep() keep} of nodes, are inherited as usual.
+         *
+         * @param value the new value
+         * @return this builder
+         */
+        public Builder averageWeightsProbability(double value) {
+            averageWeightsProbability = value;
+            return this;
+        }
+
+        /**
          * Creates the settings. Later changes to this builder don't affect them.
          *
          * @return the settings
@@ -704,6 +736,7 @@ public final class Settings {
             check(compatibilityThreshold > 0 && Double.isFinite(compatibilityThreshold),
                     "compatibilityThreshold must be more than 0 and finite", compatibilityThreshold);
             checkProbability(keepDisabledProbability, "keepDisabledProbability");
+            checkProbability(averageWeightsProbability, "averageWeightsProbability");
             return new Settings(this);
         }
 

@@ -49,6 +49,7 @@ class SettingsTest {
         assertEquals(0.01, settings.enableConnectionProbability());
         assertEquals(1.5, settings.weightNudge());
         assertEquals(2, settings.newWeightRange());
+        assertEquals(0, settings.averageWeightsProbability());
         assertEquals(5, settings.weightLimit());
         assertEquals(0.75, settings.keepDisabledProbability());
         assertEquals(1, settings.excessCoefficient());
@@ -74,6 +75,7 @@ class SettingsTest {
                 .keepLimit(0.24)
                 .mutateWeightShare(0.25)
                 .newWeightRange(0.26)
+                .averageWeightsProbability(0.27)
                 .enableConnectionProbability(1)
                 .weightNudge(0)
                 .weightLimit(3)
@@ -92,7 +94,7 @@ class SettingsTest {
                 s.changeActivationProbability(), s.enableConnectionProbability(), s.weightNudge(), s.weightLimit(),
                 s.excessCoefficient(), s.disjointCoefficient(), s.weightCoefficient(), s.smallGenomeSize(),
                 s.compatibilityThreshold(), s.keepDisabledProbability(), s.changeKeepProbability(), s.keepLimit(),
-                s.mutateWeightShare(), s.newWeightRange());
+                s.mutateWeightShare(), s.newWeightRange(), s.averageWeightsProbability());
     }
 
     @Test
@@ -100,7 +102,7 @@ class SettingsTest {
         List<Object> expected = List.of(4, 5, BrainKind.withMemory(2), InitialConnections.NONE, 9,
                 List.of(Activation.RELU, Activation.SINE), Activation.TANH,
                 0.11, 0.12, 0.13, 0.14, 0.15, 0.16, 1.0, 0.0, 3.0, 0.17, 0.18, 0.19, 7, 0.21, 0.22, 0.23, 0.24,
-                0.25, 0.26);
+                0.25, 0.26, 0.27);
         var settings = changed().build();
         assertEquals(expected, values(settings));
         assertEquals(expected, values(settings.toBuilder().build()));
@@ -127,10 +129,11 @@ class SettingsTest {
                 Settings.Builder::addNodeProbability, Settings.Builder::addConnectionProbability,
                 Settings.Builder::removeConnectionProbability, Settings.Builder::changeActivationProbability,
                 Settings.Builder::enableConnectionProbability, Settings.Builder::keepDisabledProbability,
-                Settings.Builder::mutateWeightShare);
+                Settings.Builder::mutateWeightShare, Settings.Builder::averageWeightsProbability);
         List<String> names = List.of("mutateWeightsProbability", "replaceWeightProbability", "addNodeProbability",
                 "addConnectionProbability", "removeConnectionProbability", "changeActivationProbability",
-                "enableConnectionProbability", "keepDisabledProbability", "mutateWeightShare");
+                "enableConnectionProbability", "keepDisabledProbability", "mutateWeightShare",
+                "averageWeightsProbability");
         for (int i = 0; i < setters.size(); i++) {
             var setter = setters.get(i);
             for (double value : new double[] {-0.1, 1.1, Double.NaN, Double.POSITIVE_INFINITY}) {

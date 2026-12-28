@@ -39,7 +39,7 @@ import lu.unreal.omnius.save.SaveFormatException;
 public final class Neat {
     private static final String FORMAT = "omnius-neat";
     /** The newest version. Settings that an older one can hold are saved in that, so that older libraries read them. */
-    private static final int FORMAT_VERSION = 4;
+    private static final int FORMAT_VERSION = 5;
 
     private final Settings settings;
     private final long seed;
@@ -47,14 +47,17 @@ public final class Neat {
     private final InnovationHistory history;
     private final Mutation mutation;
     private final Crossover crossover;
+    private final Strategies strategies;
 
-    private Neat(Settings settings, long seed, SeededRandom random, InnovationHistory history) {
+    private Neat(Settings settings, long seed, SeededRandom random, InnovationHistory history,
+            Strategies strategies) {
         this.settings = settings;
         this.seed = seed;
         this.random = random;
         this.history = history;
         mutation = new Mutation(settings, history, random);
         crossover = new Crossover(settings, random);
+        this.strategies = strategies;
     }
 
     /**
@@ -66,10 +69,31 @@ public final class Neat {
      * @throws IllegalArgumentException if the settings are {@code null}
      */
     public static Neat create(Settings settings, long seed) {
+        return create(settings, seed, Strategies.standard());
+    }
+
+    /**
+     * Starts a new run with mutation or crossover of your own.
+     *
+     * @param settings the shape of the genomes and how they mutate
+     * @param seed decides all random choices
+     * @param strategies how {@link #mutate}, {@link #crossover} and {@link #breed} work
+     * @return the new instance
+     * @throws IllegalArgumentException if the settings or strategies are {@code null}
+     */
+    public static Neat create(Settings settings, long seed, Strategies strategies) {
         if (settings == null) {
             throw new IllegalArgumentException("settings must not be null");
         }
-        return new Neat(settings, seed, new SeededRandom(seed), new InnovationHistory(firstHiddenId(settings)));
+        checkStrategies(strategies);
+        return new Neat(settings, seed, new SeededRandom(seed), new InnovationHistory(firstHiddenId(settings)),
+                strategies);
+    }
+
+    private static void checkStrategies(Strategies strategies) {
+        if (strategies == null) {
+            throw new IllegalArgumentException("strategies must not be null; Strategies.standard() has none of your own");
+        }
     }
 
     private static int firstHiddenId(Settings settings) {
@@ -82,13 +106,49 @@ public final class Neat {
      * @param json the JSON text
      * @return the instance
      * @throws IllegalArgumentException if the text is {@code null}
-     * @throws SaveFormatException if the text is not a valid document of a Neat
+     * @throws SaveFormatException if the text is not a valid document of a Neat, or the Neat had a mutation or crossover
+     *         strategy of its own; load it with {@link #fromJson(String, Strategies)} then
      */
     public static Neat fromJson(String json) {
+        return read(json, null);
+    }
+
+    /**
+     * Loads an instance that {@link #toJson} saved, and lets it use the given strategies. These are code and not part of the
+     * document, so pass them here again. With the same ones, it continues exactly where the saved one was.
+     *
+     * <p>What you pass counts from now on, whatever the saved one used: other strategies, some where there were none, or
+     * {@link Strategies#standard()} to go on without any of your own.
+     *
+     * @param json the JSON text
+     * @param strategies how {@link #mutate}, {@link #crossover} and {@link #breed} work from now on
+     * @return the instance
+     * @throws IllegalArgumentException if an argument is {@code null}
+     * @throws SaveFormatException if the text is not a valid document of a Neat
+     */
+    public static Neat fromJson(String json, Strategies strategies) {
+        checkStrategies(strategies);
+        return read(json, strategies);
+    }
+
+    /** Loads an instance. If the strategies are {@code null}, the saved one must not have had any of its own. */
+    private static Neat read(String json, Strategies strategies) {
         return SavedObject.read(json, FORMAT, FORMAT_VERSION, saved -> {
             Settings settings = Settings.read(saved.object("settings"));
-            return new Neat(settings, saved.longText("seed"), SeededRandom.fromState(saved.longTexts("randomState")),
-                    InnovationHistory.read(saved.object("history"), settings.inputs(), firstHiddenId(settings)));
+            // Versions 1 to 4 knew no strategies.
+            boolean customMutation = saved.version() >= 5 && saved.flag("customMutation");
+            boolean customCrossover = saved.version() >= 5 && saved.flag("customCrossover");
+            var neat = new Neat(settings, saved.longText("seed"),
+                    SeededRandom.fromState(saved.longTexts("randomState")),
+                    InnovationHistory.read(saved.object("history"), settings.inputs(), firstHiddenId(settings)),
+                    strategies == null ? Strategies.standard() : strategies);
+            if (strategies == null && (customMutation || customCrossover)) {
+                throw saved.invalid("the Neat used a " + (customMutation ? "mutation" : "crossover")
+                        + " strategy of its own, which can't be saved; load it with Neat.fromJson(json, strategies), or its "
+                        + "trainer with Trainer.fromJson(json, selection, behaviour, strategies), and pass the strategies "
+                        + "again");
+            }
+            return neat;
         });
     }
 
@@ -97,11 +157,20 @@ public final class Neat {
      * which can be part of a larger JSON document. The genomes are not included, as they belong to whoever holds
      * them: save them at the same moment with {@link Genome#toJson}.
      *
-     * @return the JSON text, for {@link #fromJson}
+     * <p>{@link Strategies} of your own are code, which can't be saved. Pass them to
+     * {@link #fromJson(String, Strategies)} again.
+     *
+     * @return the JSON text, for {@link #fromJson(String)}
      */
     public String toJson() {
-        return SaveWriter.document(FORMAT, settings.formatVersion(), out -> {
-            out.object("settings", settings::write);
+        boolean custom = strategies.mutation() != null || strategies.crossover() != null;
+        int version = custom ? FORMAT_VERSION : settings.formatVersion();
+        return SaveWriter.document(FORMAT, version, out -> {
+            out.object("settings", to -> settings.write(to, version));
+            if (version >= 5) {
+                out.flag("customMutation", strategies.mutation() != null);
+                out.flag("customCrossover", strategies.crossover() != null);
+            }
             out.longText("seed", seed);
             out.longTexts("randomState", random.state());
             out.object("history", history::write);
@@ -195,6 +264,9 @@ public final class Neat {
      *
      * <p>A mutation that finds nothing to work on does nothing.
      *
+     * <p>With a {@link MutationStrategy} of your own, that decides what happens instead. If it fails, its exception is
+     * passed on; random numbers and new numbers of genes may have been used up then, which does no harm.
+     *
      * @param parent a genome that matches this instance's numbers; it does not change
      * @return the new genome, which may equal the parent
      * @throws IllegalArgumentException if the parent is {@code null}, has another number of inputs or outputs or
@@ -203,7 +275,21 @@ public final class Neat {
      */
     public Genome mutate(Genome parent) {
         check(parent, "parent");
-        return mutation.mutate(parent);
+        return mutated(parent);
+    }
+
+    /** {@return a mutated copy of a genome that is known to match} */
+    private Genome mutated(Genome parent) {
+        if (strategies.mutation() == null) {
+            return mutation.mutate(parent);
+        }
+        var editor = new GenomeEditor(parent, settings, history, random, mutation);
+        try {
+            strategies.mutation().mutate(editor);
+            return editor.result();
+        } finally {
+            editor.close();
+        }
     }
 
     /**
@@ -215,16 +301,36 @@ public final class Neat {
      * {@linkplain Settings#keepDisabledProbability() keep disabled probability}. The child has the hidden nodes
      * that its connections use. A node of both parents comes from the dominant one, or from either, with its activation
      * and {@linkplain NodeGene#keep() keep}.
-     * Without memory, a connection that would close a loop is left out; matching ones never are.
+     * Without memory, a connection that would close a loop is left out; matching ones never are. With the
+     * {@linkplain Settings#averageWeightsProbability() average weights probability}, all matching ones get the mean of both
+     * weights instead.
+     *
+     * <p>With a {@link CrossoverStrategy} of your own, that decides what happens instead. If it fails, its exception is
+     * passed on.
      *
      * @param first one parent, a genome that matches this instance's numbers
      * @param second the other parent; may be the same
      * @param dominance which parent passes on the genes that only one of them has
      * @return the child
-     * @throws IllegalArgumentException if the dominance is {@code null}, or a parent would be rejected by
-     *         {@link #mutate}
+     * @throws IllegalArgumentException if the dominance is {@code null}, a parent would be rejected by
+     *         {@link #mutate}, or a strategy of your own returns {@code null} or a genome that would be
      */
     public Genome crossover(Genome first, Genome second, Dominance dominance) {
+        check(first, "first");
+        check(second, "second");
+        if (dominance == null) {
+            throw new IllegalArgumentException("dominance must not be null");
+        }
+        if (strategies.crossover() == null) {
+            return crossover.cross(first, second, dominance);
+        }
+        Genome child = strategies.crossover().cross(first, second, dominance, new CrossoverContext(this));
+        check(child, "the child of the crossover strategy");
+        return child;
+    }
+
+    /** The crossover of the library, whatever the strategies are, for {@link CrossoverContext#standard}. */
+    Genome standardCrossover(Genome first, Genome second, Dominance dominance) {
         check(first, "first");
         check(second, "second");
         if (dominance == null) {
@@ -258,7 +364,7 @@ public final class Neat {
      * @throws IllegalStateException if a new connection or hidden node is needed and there are no numbers left
      */
     public Genome breed(Genome first, Genome second, Dominance dominance) {
-        return mutation.mutate(crossover(first, second, dominance));
+        return mutated(crossover(first, second, dominance));
     }
 
     /**

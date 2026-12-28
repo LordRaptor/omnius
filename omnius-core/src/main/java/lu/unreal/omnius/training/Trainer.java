@@ -14,6 +14,7 @@ import lu.unreal.omnius.internal.SavedObject;
 import lu.unreal.omnius.neat.Dominance;
 import lu.unreal.omnius.neat.Neat;
 import lu.unreal.omnius.neat.SeededRandom;
+import lu.unreal.omnius.neat.Strategies;
 import lu.unreal.omnius.save.SaveFormatException;
 import lu.unreal.omnius.species.BehaviourDistance;
 import lu.unreal.omnius.species.Speciation;
@@ -54,7 +55,7 @@ public final class Trainer {
     /** The best genome so far, or {@code null} before the first generation was scored. */
     private Genome best;
     private double bestScore;
-    /** Whether the next generation is being bred. This stays true if the selection fails. */
+    /** Whether the next generation is being bred. This stays true if the selection or a strategy fails. */
     private boolean midGeneration;
 
     private Trainer(Neat neat, TrainerSettings settings, Speciation speciation, List<Genome> genomes) {
@@ -143,10 +144,12 @@ public final class Trainer {
      * @throws IllegalArgumentException if the text is {@code null}
      * @throws SaveFormatException if the text is not a valid trainer document, or the trainer used a
      *         {@link Selection} that is not one of the {@link Selections} or a {@link BehaviourDistance}; load it with
-     *         {@link #fromJson(String, Selection)} or {@link #fromJson(String, Selection, BehaviourDistance)} then
+     *         {@link #fromJson(String, Selection)} or {@link #fromJson(String, Selection, BehaviourDistance)} then. If its
+     *         Neat had {@link Strategies} of its own, use
+     *         {@link #fromJson(String, Selection, BehaviourDistance, Strategies)}
      */
     public static Trainer fromJson(String json) {
-        return read(json, null, null);
+        return read(json, null, null, null);
     }
 
     /**
@@ -164,7 +167,7 @@ public final class Trainer {
         if (selection == null) {
             throw new IllegalArgumentException("selection must not be null");
         }
-        return read(json, selection, null);
+        return read(json, selection, null, null);
     }
 
     /**
@@ -184,19 +187,51 @@ public final class Trainer {
      *         used one that is not one of the {@link Selections}
      */
     public static Trainer fromJson(String json, Selection selection, BehaviourDistance behaviour) {
+        checkBehaviour(behaviour);
+        return read(json, selection, behaviour, null);
+    }
+
+    /**
+     * Loads a trainer that {@link #toJson} saved, and lets its {@link Neat} use the given strategies. These are code and not
+     * part of the document, so pass them here again. With the same code and weight, and the same scores, the trainer
+     * continues exactly as the saved one would have.
+     *
+     * <p>What you pass counts from now on, whatever the saved trainer used.
+     *
+     * @param json the JSON text
+     * @param selection how parents are chosen from now on, or {@code null} for the saved selection
+     * @param behaviour what the behaviour of genomes adds to their distance from now on;
+     *        {@link BehaviourDistance#none()} if nothing
+     * @param strategies how the Neat mutates and crosses genomes from now on; {@link Strategies#standard()} if as usual
+     * @return the trainer
+     * @throws IllegalArgumentException if the text, the behaviour distance or the strategies are {@code null}
+     * @throws SaveFormatException if the text is not a valid trainer document, or no selection is given and the trainer
+     *         used one that is not one of the {@link Selections}
+     */
+    public static Trainer fromJson(String json, Selection selection, BehaviourDistance behaviour,
+            Strategies strategies) {
+        checkBehaviour(behaviour);
+        if (strategies == null) {
+            throw new IllegalArgumentException("strategies must not be null; Strategies.standard() has none of your own");
+        }
+        return read(json, selection, behaviour, strategies);
+    }
+
+    private static void checkBehaviour(BehaviourDistance behaviour) {
         if (behaviour == null) {
             throw new IllegalArgumentException("behaviour must not be null; BehaviourDistance.none() turns it off");
         }
-        return read(json, selection, behaviour);
     }
 
     /**
      * Loads a trainer with the given selection, or with the saved one if that is {@code null}. If the behaviour distance is
-     * {@code null}, the saved trainer must not have any.
+     * {@code null}, the saved trainer must not have any; the same goes for the strategies.
      */
-    private static Trainer read(String json, Selection selection, BehaviourDistance behaviour) {
+    private static Trainer read(String json, Selection selection, BehaviourDistance behaviour, Strategies strategies) {
         return SavedObject.read(json, FORMAT, FORMAT_VERSION, saved -> {
-            Neat neat = saved.document("neat", Neat::fromJson);
+            Neat neat = saved.document("neat", text -> strategies == null
+                    ? Neat.fromJson(text)
+                    : Neat.fromJson(text, strategies));
             Speciation speciation = saved.document("speciation", text -> behaviour == null
                     ? Speciation.fromJson(neat, text)
                     : Speciation.fromJson(neat, text, behaviour));
@@ -265,10 +300,11 @@ public final class Trainer {
      *
      * <p>A {@link Selection} that is not one of the {@link Selections} can't be saved and has to be passed to
      * {@link #fromJson(String, Selection)} again. Of a {@link BehaviourDistance}, only the weight is saved, and it has to
-     * be passed to {@link #fromJson(String, Selection, BehaviourDistance)} again.
+     * be passed to {@link #fromJson(String, Selection, BehaviourDistance)} again. {@link Strategies} of your own go to
+     * {@link #fromJson(String, Selection, BehaviourDistance, Strategies)}.
      *
      * @return the JSON text, for {@link #fromJson(String)}
-     * @throws IllegalStateException if a selection failed, or if {@link Neat#forgetExcept} was called on the Neat of this
+     * @throws IllegalStateException if a selection or strategy failed, or if {@link Neat#forgetExcept} was called on the Neat of this
      *         trainer and numbers it needs are gone
      */
     public String toJson() {
@@ -300,7 +336,7 @@ public final class Trainer {
     private void checkBetweenGenerations() {
         if (midGeneration) {
             throw new IllegalStateException("the trainer is in the middle of a generation, and can't be used any more "
-                    + "if its selection failed");
+                    + "if its selection, crossover or mutation failed");
         }
     }
 
@@ -363,14 +399,15 @@ public final class Trainer {
      * <p>The function of a {@link BehaviourDistance} is called after scoring. If it fails or gives an invalid signature, the
      * trainer stays as it was as well, but the generation has to be scored again.
      *
-     * <p>If the {@link Selection} fails, that is passed on too, but the trainer can't be used any more, as it has then
-     * partly moved on.
+     * <p>If the {@link Selection} or one of the {@link Strategies} of the Neat fails, that is passed on too, but the trainer
+     * can't be used any more, as it has then partly moved on.
      *
      * @param scorer scores one genome
      * @return what happened in the generation that was scored
      * @throws IllegalArgumentException if the scorer is {@code null}, a score or a behaviour signature is not valid,
-     *         or the selection returns an invalid position
-     * @throws IllegalStateException if the selection failed in an earlier call, or the {@link Neat} has forgotten
+     *         or the selection or a
+     *         crossover strategy returns something invalid
+     * @throws IllegalStateException if the selection or a strategy failed in an earlier call, or the {@link Neat} has forgotten
      *         numbers of the genomes or species representatives because {@link Neat#forgetExcept} was called on it;
      *         the scorer is not called then
      */
@@ -390,14 +427,15 @@ public final class Trainer {
      * <p>The function of a {@link BehaviourDistance} is called after scoring. If it fails or gives an invalid signature, the
      * trainer stays as it was as well, but the generation has to be scored again.
      *
-     * <p>If the {@link Selection} fails, that is passed on too, but the trainer can't be used any more, as it has then
-     * partly moved on.
+     * <p>If the {@link Selection} or one of the {@link Strategies} of the Neat fails, that is passed on too, but the trainer
+     * can't be used any more, as it has then partly moved on.
      *
      * @param scorer scores a whole generation
      * @return what happened in the generation that was scored
      * @throws IllegalArgumentException if the scorer is {@code null}, does not return one score per genome, a
-     *         score is not finite, a behaviour signature is not valid, or the selection returns an invalid position
-     * @throws IllegalStateException if the selection failed in an earlier call, or the {@link Neat} has forgotten
+     *         score is not finite, a behaviour signature is not valid, or the selection or a
+     *         crossover strategy returns something invalid
+     * @throws IllegalStateException if the selection or a strategy failed in an earlier call, or the {@link Neat} has forgotten
      *         numbers of the genomes or species representatives because {@link Neat#forgetExcept} was called on it;
      *         the scorer is not called then
      */

@@ -6,10 +6,10 @@ documents they write, for people who want to read, check or convert them. To jus
 | What | Save | Load |
 |---|---|---|
 | Genome | `genome.toJson()` | `Genome.fromJson(json)` |
-| Neat | `neat.toJson()` | `Neat.fromJson(json)` |
+| Neat | `neat.toJson()` | `Neat.fromJson(json)`, or `Neat.fromJson(json, strategies)` |
 | State of a brain | `brain.stateToJson()` | `Brain.fromJson(genome, json)` |
 | Speciation | `speciation.toJson()` | `Speciation.fromJson(neat, json)`, or `Speciation.fromJson(neat, json, behaviour)` |
-| Trainer | `trainer.toJson()` | `Trainer.fromJson(json)`, `Trainer.fromJson(json, selection)` or `Trainer.fromJson(json, selection, behaviour)` |
+| Trainer | `trainer.toJson()` | `Trainer.fromJson(json)`, `Trainer.fromJson(json, selection)`, `Trainer.fromJson(json, selection, behaviour)` or `Trainer.fromJson(json, selection, behaviour, strategies)` |
 
 **A trainer** is one document with everything in it, its `Neat` included. Save it between two generations. If your simulation
 shares that `Neat`, for example to create genomes of its own, don't save and load it a second time: after loading the trainer, use
@@ -34,7 +34,7 @@ about an eighth.
 ## Rules for all documents
 
 - A document is a JSON object that starts with `format`, the kind of document, and `version`, the version of that format. Each of the
-  five formats has its own version number. All are 1 now, except that a genome, a speciation and a trainer can also be 2, and a Neat 2 to 4, see below. A document can be a field of any other JSON document. The order of the fields doesn't matter when loading.
+  five formats has its own version number. All are 1 now, except that a genome, a speciation and a trainer can also be 2, and a Neat 2 to 5, see below. A document can be a field of any other JSON document. The order of the fields doesn't matter when loading.
 - Where a document contains another one, that is complete too, with its own `format` and `version`.
 - All fields described below must be there, unless it says otherwise. Fields that are not described here are ignored.
 - Numbers are written so that they are read back exactly. 64-bit whole numbers are strings, such as `"seed":"42"`.
@@ -103,9 +103,14 @@ Version 4, since 2.4.0, also has the settings `mutateWeightShare` and `newWeight
 its default, which is 1 and 2. A document of version 4 always has all five settings. In a document of an older version, the two new ones
 mean nothing.
 
+Version 5, since 2.5.0, also has the setting `averageWeightsProbability` and the fields `customMutation` and `customCrossover`. It is only
+written if one of them doesn't have its default, which is 0, false and false. A document of version 5 always has all of these and the five
+settings above. In a document of an older version, the three new ones mean nothing.
+
 | Field | Meaning |
 |---|---|
-| `settings` | All values of `Settings`, by the names of its methods. `initialConnections` is `ALL` or `NONE`. `randomInitialConnections` is only there from version 2 on, `changeKeepProbability` and `keepLimit` from version 3 on, `mutateWeightShare` and `newWeightRange` from version 4 on |
+| `settings` | All values of `Settings`, by the names of its methods. `initialConnections` is `ALL` or `NONE`. `randomInitialConnections` is only there from version 2 on, `changeKeepProbability` and `keepLimit` from version 3 on, `mutateWeightShare` and `newWeightRange` from version 4 on, `averageWeightsProbability` in version 5 |
+| `customMutation`, `customCrossover` | Only in version 5: whether the Neat had a `MutationStrategy` or `CrossoverStrategy` of the caller |
 | `seed` | The seed of the run, a string |
 | `randomState` | The four numbers of the random generator's state, strings |
 | `history.nextInnovation` | The number of the next new connection, above all numbers ever given |
@@ -114,6 +119,10 @@ mean nothing.
 | `history.hiddenNodes` | The known hidden nodes, each with `id` and an `origin` as in a genome. The connection it names must be among those above, and so must every node id of a connection be known |
 
 After `forgetExcept`, the history is shorter, but the next numbers stay as they are.
+
+Strategies are code, which can't be saved. So a document in which `customMutation` or `customCrossover` is true only loads if you pass
+strategies again: `Neat.fromJson(json, strategies)`. What you pass counts from then on, whatever the document says.
+`Strategies.standard()` goes on without any of your own.
 
 ## State of a brain: `omnius-brain`
 
@@ -169,3 +178,5 @@ A `Selection` that you wrote yourself is code, which can't be saved. It appears 
 The same goes for the function of a `BehaviourDistance`, see [above](#speciation-omnius-speciation):
 `Trainer.fromJson(json, selection, behaviour)`, where a selection of `null` stands for the saved one. The weight is in the speciation
 document. So it doesn't raise the version of the trainer document, but older versions of the library reject it because of the speciation in it.
+
+Strategies belong to the Neat document, see [above](#neat-omnius-neat): `Trainer.fromJson(json, selection, behaviour, strategies)`.
