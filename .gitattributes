@@ -7,3 +7,4 @@ gradlew text eol=lf
 
 # Saved files, which must stay exactly as they were written.
 omnius-core/src/test/resources/lu/unreal/omnius/saved/** -text
+omnius-ppo/src/test/resources/lu/unreal/omnius/saved/** -text

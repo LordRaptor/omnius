@@ -1,12 +1,14 @@
 # Omnius
 
-A Java library that evolves neural networks, to put AI players and creatures into games and simulations.
+A Java library that evolves and trains neural networks, to put AI players and creatures into games and simulations.
 
-It uses NEAT (NeuroEvolution of Augmenting Topologies): networks start small, and evolution adds nodes and connections where they help.
-There are two ways to use it:
+Most of it is about NEAT (NeuroEvolution of Augmenting Topologies): networks start small, and evolution adds nodes and connections
+where they help. There are two ways to use it:
 
 - **Artificial life:** creatures eat, breed and die whenever your simulation says so. There are no scores and no generations.
 - **Training:** a population of networks plays your game, each gets a score, and the next generation is bred from the best.
+
+A module of its own trains networks of a fixed size with [PPO](#ppo) instead, without evolution.
 
 ![A small world with creatures, and the network of one of them](docs/images/survival.png)
 
@@ -151,6 +153,7 @@ Then add what you need to your `build.gradle`, without a version. Gradle builds 
 dependencies {
     implementation 'lu.unreal:omnius-core'
     implementation 'lu.unreal:omnius-viewer' // only if you want to show networks
+    implementation 'lu.unreal:omnius-ppo' // only for PPO
 }
 ```
 
@@ -176,6 +179,7 @@ repositories {
 dependencies {
     implementation 'lu.unreal:omnius-core:VERSION'
     implementation 'lu.unreal:omnius-viewer:VERSION' // only if you want to show networks
+    implementation 'lu.unreal:omnius-ppo:VERSION' // only for PPO, from 2.7.0 on
 }
 ```
 
@@ -197,7 +201,7 @@ packagesUser=...
 packagesToken=...
 ```
 
-**As jars** from the releases on GitHub: `omnius-core`, and `omnius-viewer` if you want it. For JavaFX you need
+**As jars** from the releases on GitHub: `omnius-core`, and `omnius-viewer` or `omnius-ppo` if you want them. For JavaFX you need
 `omnius-viewer-javafx` as well as the other two. Then you must also add
 [Gson](https://github.com/google/gson) 2.15.0 yourself. Without it, saving and loading fail.
 
@@ -407,6 +411,104 @@ Trainer training = Trainer.create(next, TrainerSettings.builder().build(), List.
 List all genomes you want to go on with, and only those of one earlier `Neat`. If they contradict each other, they are rejected. But small
 genomes of different ones often happen to fit together, so don't rely on that to notice a mix. A single genome always works.
 
+## PPO
+
+PPO (Proximal Policy Optimization) is another way to train AI players. A network of a fixed size plays many games side by side, and
+after every round of play, its weights change a little so that what paid off gets more likely. NEAT only needs a score for a whole
+game; PPO needs a reward for every step, and learns from each of them. It is in the module `omnius-ppo` and has nothing to do with
+genomes.
+
+Here the player sees where a target is, and learns to walk there:
+
+```java
+// Walk.java
+import java.util.random.RandomGenerator;
+import lu.unreal.omnius.ppo.*;
+
+static class Game implements Environment {
+    double distance;
+    int time;
+
+    @Override
+    public void reset(RandomGenerator random, double[] observation) {
+        distance = random.nextInt(-5, 6);
+        time = 0;
+        observation[0] = distance / 5;
+    }
+
+    @Override
+    public StepResult step(Action action, double[] observation) {
+        distance += action.choice(0) - 1; // left, stay or right
+        observation[0] = distance / 5;
+        double reward = distance == 0 ? 1 : 0;
+        return ++time < 20 ? StepResult.running(reward) : StepResult.cutOff(reward);
+    }
+}
+
+void main() {
+    PpoSettings settings = PpoSettings.builder(1, ActionSpace.choices(3), 16) // 1 input, 1 choice of 3 options, 16 worlds
+            .learningRate(Schedule.linear(0.003, 0, 50)) // falls to 0 over 50 rounds
+            .build();
+    EnvironmentTrainer trainer = EnvironmentTrainer.create(Ppo.create(settings, 42), Game::new, 42);
+    for (int round = 0; round < 50; round++) {
+        IO.println("Round " + round + ": " + trainer.learnRound().averageReward());
+    }
+
+    PolicyPlayer player = trainer.ppo().policy().newPlayer();
+    IO.println("At 0.4 it goes " + player.best(new double[] {0.4}).choice(0)); // 0 is left
+}
+```
+
+A game is **ended** if it is over, for example because the player died, and **cut off** if you only stop it, for example at a time
+limit. Tell them apart: after a cut-off, PPO estimates what the rest would still have brought.
+
+**What a player decides** is an `ActionSpace`: any number of choices, such as `choices(3, 2)` for steering and firing, any number of
+continuous values, such as `continuous(1)` for how far to turn a wheel, or both with `mixed`. If some options aren't always possible,
+an `Environment` can take them out with `restrict`.
+
+**If your game doesn't fit behind an `Environment`**, run it yourself and call `Ppo` directly. The game decides when it calls what:
+
+```java
+int worlds = ppo.settings().worlds();
+double[][] observations = new double[worlds][2]; // what the player of each world sees
+double[] rewards = new double[worlds];
+StepEnd[] ends = new StepEnd[worlds];
+double[][] lastObservations = new double[worlds][]; // only needed for worlds that were cut off
+for (int step = 0; step < 1000; step++) {
+    List<Action> actions = ppo.act(observations);
+    for (int world = 0; world < worlds; world++) {
+        rewards[world] = actions.get(world).choice(1); // play here, and update the observation
+        ends[world] = StepEnd.RUNNING; // if the game doesn't go on, start another one
+    }
+    ppo.reward(rewards, ends, lastObservations);
+    if (ppo.readyToLearn()) {
+        LearningReport report = ppo.learn(observations);
+    }
+}
+```
+
+**To play** with what was learned, take a `Policy`. It is small and never changes, so you can also keep some from the training as
+opponents. A `PolicyPlayer` decides with it, without creating any objects:
+
+```java
+Files.writeString(Path.of("policy.json"), ppo.policy().toJson());
+Policy policy = Policy.fromJson(Files.readString(Path.of("policy.json")));
+PolicyPlayer player = policy.newPlayer(); // one for each thread
+int steering = player.best(observation).choice(0); // the most likely action; sample(...) draws one, as in the training
+double probability = player.probability(0, steering);
+```
+
+- **Observations** should be about -1 to 1. If yours aren't, turn on `normalizeObservations`.
+- **If it doesn't learn,** look at the `LearningReport`: `approximateKl` says whether it learns too fast, `entropy` whether it still
+  tries things, and `explainedVariance` whether it can foresee rewards.
+- **To save a training**, use `ppo.toJson()` and `Ppo.fromJson(json)`. Your games aren't in it. With an `EnvironmentTrainer`, save
+  between two rounds, and give it another seed when you go on. If you run the games yourself and can't save them, cut them all off in the
+  last step of a round, learn, save, and start new ones, whether you go on or load.
+- **All settings** are in the documentation of `PpoSettings.Builder`, with the usual values.
+
+The networks are in the package `lu.unreal.omnius.network`. It has what it takes to train them, gradients and the Adam optimiser, but
+knows nothing of PPO, so you can use it for something else.
+
 ## Saving
 
 `Genome`, `Neat`, `Speciation` and `Trainer` have `toJson` and `fromJson`. The document of a trainer includes its `Neat` and the
@@ -457,6 +559,8 @@ for (JsonElement element : saved.getAsJsonArray("creatures")) {
   `elitesPerSpecies` isn't 1, versions before 2.4.0 reject a `Neat` with another `mutateWeightShare` or `newWeightRange` than the
   default, versions before 2.5.0 reject one with an `averageWeightsProbability` or a mutation or crossover of your own, and versions before
   2.6.0 reject one that was made [from genomes](#genomes-from-elsewhere) which had lost some of their old connections.
+
+`Ppo`, `Policy` and `Network` are saved in the same way, see [PPO](#ppo).
 
 The [save format](docs/save-format.md) describes the documents and what else a simulation has to save.
 
@@ -566,6 +670,7 @@ The programs are in [`omnius-examples`](omnius-examples/src/main/java/lu/unreal/
 | Command | Does |
 |---|---|
 | `./gradlew :omnius-examples:runXor` | Trains a network to compute XOR, the usual first test for NEAT, and shows it |
+| `./gradlew :omnius-examples:runCartPole` | Trains a network with PPO to balance a pole, and prints how it gets better |
 | `./gradlew :omnius-examples:runSurvival` | Opens a world of creatures that search for food, breed and die. Click one to see its brain |
 | `./gradlew :omnius-examples:runMemory` | Measures how well evolved brains remember, and prints a table. It takes a while |
 | `./gradlew :omnius-examples:runTwoStrategies` | Measures how long two equally good strategies live side by side, and prints a table. It takes a while |
@@ -600,9 +705,10 @@ You need JDK 25. The wrapper downloads Gradle. The commands work as written in P
 | `./gradlew assemble` | Makes the jars, in the `build/libs` folder of each module |
 | `./gradlew :omnius-core:jmh` | Measures how long 10,000 brains take, in about two and a half minutes |
 
-There are four modules:
+There are five modules:
 
 - `omnius-core`: the library. Its only dependency is Gson.
+- `omnius-ppo`: trains networks of a fixed size with PPO; depends on core.
 - `omnius-viewer`: shows networks with Swing; depends on core.
 - `omnius-viewer-javafx`: shows networks with JavaFX; depends on the other viewer, which has the code that both share.
 - `omnius-examples`: programs that use the library and the Swing viewer. Not part of a release.
@@ -612,7 +718,7 @@ The [design](docs/superpowers/specs/2026-12-24-omnius-redesign-design.md) explai
 ## Releases
 
 Every change on `master` that passes all checks can become a release: [semantic-release](https://semantic-release.gitbook.io) reads
-the commit messages since the last one, chooses the version, writes the notes, attaches the jars of core and the viewers,
+the commit messages since the last one, chooses the version, writes the notes, attaches the jars of core, PPO and the viewers,
 and publishes them to GitHub Packages.
 
 | Commit message | New version |

@@ -1,5 +1,6 @@
 dependencies {
     implementation project(':omnius-core')
+    implementation project(':omnius-ppo')
     implementation project(':omnius-viewer')
     // For the save file of the world.
     implementation 'com.google.code.gson:gson:2.15.0'
@@ -37,6 +38,14 @@ tasks.register('runTwoStrategies', JavaExec) {
     group = 'examples'
     classpath = sourceSets.main.runtimeClasspath
     mainClass = 'lu.unreal.omnius.examples.behaviour.TwoStrategies'
+}
+
+// For example: gradlew :omnius-examples:runCartPole --args="3"
+tasks.register('runCartPole', JavaExec) {
+    description = 'Trains a network with PPO to balance a pole, and prints how it gets better.'
+    group = 'examples'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'lu.unreal.omnius.examples.cartpole.CartPole'
 }
 
 // For example: gradlew :omnius-examples:runSurvival --args="--seed 3 --save world.json"

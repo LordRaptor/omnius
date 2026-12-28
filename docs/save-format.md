@@ -1,7 +1,7 @@
 # Save format
 
 `Genome`, `Neat`, `Brain`, `Speciation` and `Trainer` can each be saved as JSON and loaded again. This page describes the
-documents they write, for people who want to read, check or convert them. To just save and load, call the methods:
+documents they write, and those of [PPO](#ppo-omnius-ppo) at the end, for people who want to read, check or convert them. To just save and load, call the methods:
 
 | What | Save | Load |
 |---|---|---|
@@ -33,8 +33,8 @@ about an eighth.
 
 ## Rules for all documents
 
-- A document is a JSON object that starts with `format`, the kind of document, and `version`, the version of that format. Each of the
-  five formats has its own version number. All are 1 now, except that a genome, a speciation and a trainer can also be 2, and a Neat 2 to 6, see below. A document can be a field of any other JSON document. The order of the fields doesn't matter when loading.
+- A document is a JSON object that starts with `format`, the kind of document, and `version`, the version of that format. Each
+  format has its own version number. All are 1 now, except that a genome, a speciation and a trainer can also be 2, and a Neat 2 to 6, see below. A document can be a field of any other JSON document. The order of the fields doesn't matter when loading.
 - Where a document contains another one, that is complete too, with its own `format` and `version`.
 - All fields described below must be there, unless it says otherwise. Fields that are not described here are ignored.
 - Numbers are written so that they are read back exactly. 64-bit whole numbers are strings, such as `"seed":"42"`.
@@ -184,3 +184,56 @@ The same goes for the function of a `BehaviourDistance`, see [above](#speciation
 document. So it doesn't raise the version of the trainer document, but older versions of the library reject it because of the speciation in it.
 
 Strategies belong to the Neat document, see [above](#neat-omnius-neat): `Trainer.fromJson(json, selection, behaviour, strategies)`.
+
+## PPO: `omnius-ppo`
+
+The module `omnius-ppo` has four formats of its own, all with version 1. The rules above apply to them, too.
+
+| What | Save | Load |
+|---|---|---|
+| Learner | `ppo.toJson()` | `Ppo.fromJson(json)`, or `Ppo.fromJson(json, changed)` with other settings |
+| Policy | `policy.toJson()` | `Policy.fromJson(json)` |
+| Network | `network.toJson()` | `Network.fromJson(json)` |
+| Optimiser | `adam.toJson()` | `Adam.fromJson(json)` |
+
+The learner has these fields:
+
+| Field | Meaning |
+|---|---|
+| `settings` | An object with all settings, by the names of the methods of `PpoSettings`; the actions are `options` and `continuousValues`. A schedule is an object with `from`, `to` and `rounds` |
+| `round`, `totalSteps` | How many rounds were learned from, and how many steps all worlds took together |
+| `random` | The state of the random generator, four 64-bit numbers |
+| `policy`, `value` | A policy document, and the document of the network that estimates how it goes on |
+| `policyAdam`, `valueAdam` | The documents of their optimisers. The one of the policy has one more row, for `logDeviations` |
+| `returns` | Only if rewards are normalised: `count`, `averages` and `squares` of the discounted returns, with one element each |
+| `runningReturns` | Only if rewards are normalised: for each world, the discounted rewards of its game so far |
+| `taken` | How many steps every world has taken in this round |
+| `steps` | Only if `taken` isn't 0: those steps, see below |
+
+The arrays in `steps` have the first step of all worlds, then the second, and so on: `observations` as the networks saw them,
+`choices`, `values` (the continuous ones), `possible` (1 or 0 for each option; missing if everything always was),
+`logProbabilities`, `estimates`, `rewards` as they are learned from, `ends` and `cutOffEstimates`.
+
+### Policy: `omnius-policy`
+
+| Field | Meaning |
+|---|---|
+| `options`, `continuousValues` | The actions: how many options each choice has, and how many continuous values there are |
+| `network` | A network document. Its outputs are one number for each option, whose exponentials are the probabilities up to a factor, then the mean of each continuous value |
+| `logDeviations` | For each continuous value, the natural logarithm of its standard deviation |
+| `observations` | Only if observations are normalised: `count`, `averages` and `squares`, the sums of squared distances from the average. An input `x` becomes `(x - average) / sqrt((square + 0.0001) / (count + 0.0001))`, limited to -10 to 10 |
+
+### Network: `omnius-network`
+
+| Field | Meaning |
+|---|---|
+| `inputs`, `hiddenLayers`, `outputs` | The number of nodes in each layer; `hiddenLayers` is an array |
+| `activation` | What hidden nodes do: `TANH` or `RELU`. Outputs are just sums |
+| `layers` | For each layer after the inputs: `weights`, those of all connections from the first node of the layer before, then from the second, and so on, and `biases` |
+
+### Optimiser: `omnius-adam`
+
+| Field | Meaning |
+|---|---|
+| `epsilon`, `steps` | The setting, and how many steps were taken, as a string |
+| `rows` | For each array of `Network.parameters()`, the running `averages` of the gradient and of its `squares` |

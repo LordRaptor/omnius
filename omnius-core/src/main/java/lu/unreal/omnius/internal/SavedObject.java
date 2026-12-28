@@ -98,7 +98,26 @@ public final class SavedObject {
      * @return its value
      */
     public int integer(String name) {
-        if (value(name) instanceof NumberText(String text)) {
+        return integer(value(name), name, -1);
+    }
+
+    /**
+     * Reads an array of whole numbers.
+     *
+     * @param name the name of the field
+     * @return its values
+     */
+    public int[] integers(String name) {
+        List<?> values = array(name);
+        int[] numbers = new int[values.size()];
+        for (int i = 0; i < numbers.length; i++) {
+            numbers[i] = integer(values.get(i), name, i);
+        }
+        return numbers;
+    }
+
+    private int integer(Object value, String name, int index) {
+        if (value instanceof NumberText(String text)) {
             try {
                 return Integer.parseInt(text);
             } catch (NumberFormatException e) {
@@ -109,7 +128,7 @@ public final class SavedObject {
                 }
             }
         }
-        throw wrong(name, -1, "a whole number in the range of an int", value(name));
+        throw wrong(name, index, "a whole number in the range of an int", value);
     }
 
     /**
