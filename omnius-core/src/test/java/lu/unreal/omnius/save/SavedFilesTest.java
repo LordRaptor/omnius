@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.util.List;
 import java.util.random.RandomGenerator;
+import java.util.stream.IntStream;
 import lu.unreal.omnius.brain.Brain;
 import lu.unreal.omnius.genome.Activation;
 import lu.unreal.omnius.genome.BrainKind;
@@ -149,6 +150,21 @@ class SavedFilesTest {
                 new SpeciesReport(3, 2, 2, 1.8063528371397028, 4)), reports.getFirst().species().subList(0, 3));
         assertEquals(2.0487581008563533, trainer.bestScore());
         assertEquals(4215873217547650601L, trainer.neat().random().nextLong());
+    }
+
+    @Test
+    void loadsAndContinuesATrainerWithTwoElites() {
+        String json = SavedFiles.read("v2.3.0", "trainer");
+        var trainer = Trainer.fromJson(json);
+        assertEquals(json.strip(), trainer.toJson());
+        List<Genome> before = trainer.genomes();
+        GenerationReport report = trainer.evolve(SavedFilesTest::score);
+        // Apart from the elites, it is the trainer of version 1.
+        assertEquals(-0.4300095613506856, report.averageScore());
+        // Both members of the second species survive. Two others have only one place, and the third species stagnated.
+        assertEquals(List.of(7, 1, 9, 11), trainer.genomes().stream()
+                .map(genome -> IntStream.range(0, 12).filter(i -> before.get(i) == genome).findFirst().orElse(-1))
+                .filter(position -> position >= 0).toList());
     }
 
     @Test

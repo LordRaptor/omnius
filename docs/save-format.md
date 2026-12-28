@@ -34,7 +34,7 @@ about an eighth.
 ## Rules for all documents
 
 - A document is a JSON object that starts with `format`, the kind of document, and `version`, the version of that format. Each of the
-  five formats has its own version number. All are 1 now, except that a genome and a speciation can also be 2, and a Neat 2 or 3, see below. A document can be a field of any other JSON document. The order of the fields doesn't matter when loading.
+  five formats has its own version number. All are 1 now, except that a genome, a speciation and a trainer can also be 2, and a Neat 2 or 3, see below. A document can be a field of any other JSON document. The order of the fields doesn't matter when loading.
 - Where a document contains another one, that is complete too, with its own `format` and `version`.
 - All fields described below must be there, unless it says otherwise. Fields that are not described here are ignored.
 - Numbers are written so that they are read back exactly. 64-bit whole numbers are strings, such as `"seed":"42"`.
@@ -143,10 +143,14 @@ assignment. If the function uses inputs that you recorded, save those yourself.
 
 ## Trainer: `omnius-trainer`
 
+Version 2, since 2.3.0, has the setting `elitesPerSpecies`. It is only written if that isn't 1; otherwise the document is of version 1,
+exactly as before. Older versions of the library reject version 2, because they would ignore the setting. In a document of version 1,
+the field means nothing.
+
 | Field | Meaning |
 |---|---|
 | `neat` | A Neat document |
-| `settings` | The values of `TrainerSettings`, by the names of its methods, except `speciation`: those are in the speciation document |
+| `settings` | The values of `TrainerSettings`, by the names of its methods, except `speciation`: those are in the speciation document. `elitesPerSpecies` is only there in version 2 |
 | `settings.selection` | `{"type": "TOP_SHARE", "share": 0.2}`, `{"type": "TOURNAMENT", "size": 3}`, `{"type": "PROPORTIONAL"}` or `{"type": "CUSTOM"}` |
 | `generation` | The number of the generation to be scored next, starting with 0 and below 2147483647 |
 | `generationsWithoutImprovement` | For how many generations the best score of all has not been beaten. It also returns to 0 when it reaches `populationStagnationLimit` and only the two best species breed. Below 2147483647 |
@@ -160,4 +164,4 @@ A `Selection` that you wrote yourself is code, which can't be saved. It appears 
 
 The same goes for the function of a `BehaviourDistance`, see [above](#speciation-omnius-speciation):
 `Trainer.fromJson(json, selection, behaviour)`, where a selection of `null` stands for the saved one. The weight is in the speciation
-document. So the trainer document stays at version 1, but older versions of the library reject it because of the speciation in it.
+document. So it doesn't raise the version of the trainer document, but older versions of the library reject it because of the speciation in it.

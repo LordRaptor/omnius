@@ -10,9 +10,13 @@ import lu.unreal.omnius.species.SpeciationSettings;
  * {@link #builder}.
  */
 public final class TrainerSettings {
+    /** How many elites a species has by default, and in documents of version 1. */
+    static final int DEFAULT_ELITES = 1;
+
     private final int populationSize;
     private final Selection selection;
     private final boolean parallel;
+    private final int elitesPerSpecies;
     private final int eliteMinimumSpeciesSize;
     private final double mutationOnlyProbability;
     private final double interspeciesProbability;
@@ -25,6 +29,7 @@ public final class TrainerSettings {
         populationSize = builder.populationSize;
         selection = builder.selection;
         parallel = builder.parallel;
+        elitesPerSpecies = builder.elitesPerSpecies;
         eliteMinimumSpeciesSize = builder.eliteMinimumSpeciesSize;
         mutationOnlyProbability = builder.mutationOnlyProbability;
         interspeciesProbability = builder.interspeciesProbability;
@@ -46,16 +51,18 @@ public final class TrainerSettings {
     /**
      * Reads what {@link #write} wrote.
      *
+     * @param elitesPerSpecies depends on the version of the document, which only the trainer knows
      * @param selection replaces the saved selection, which must be valid anyway, unless it is {@code null}
      * @param speciation is saved elsewhere, as part of the {@code Speciation}
      * @param behaviour is code, which can't be saved
      */
-    static TrainerSettings read(SavedObject saved, Selection selection, SpeciationSettings speciation,
-            BehaviourDistance behaviour) {
+    static TrainerSettings read(SavedObject saved, int elitesPerSpecies, Selection selection,
+            SpeciationSettings speciation, BehaviourDistance behaviour) {
         return builder()
                 .populationSize(saved.integer("populationSize"))
                 .selection(Selections.read(saved.object("selection"), selection))
                 .parallel(saved.flag("parallel"))
+                .elitesPerSpecies(elitesPerSpecies)
                 .eliteMinimumSpeciesSize(saved.integer("eliteMinimumSpeciesSize"))
                 .mutationOnlyProbability(saved.number("mutationOnlyProbability"))
                 .interspeciesProbability(saved.number("interspeciesProbability"))
@@ -71,6 +78,9 @@ public final class TrainerSettings {
         out.integer("populationSize", populationSize);
         out.object("selection", to -> Selections.write(to, selection));
         out.flag("parallel", parallel);
+        if (elitesPerSpecies != DEFAULT_ELITES) {
+            out.integer("elitesPerSpecies", elitesPerSpecies);
+        }
         out.integer("eliteMinimumSpeciesSize", eliteMinimumSpeciesSize);
         out.number("mutationOnlyProbability", mutationOnlyProbability);
         out.number("interspeciesProbability", interspeciesProbability);
@@ -93,7 +103,12 @@ public final class TrainerSettings {
         return parallel;
     }
 
-    /** {@return the number of members from which the best one of a species survives unchanged} */
+    /** {@return how many of the best members of a large enough species survive unchanged, or 0 for none} */
+    public int elitesPerSpecies() {
+        return elitesPerSpecies;
+    }
+
+    /** {@return the number of members from which the best ones of a species survive unchanged} */
     public int eliteMinimumSpeciesSize() {
         return eliteMinimumSpeciesSize;
     }
@@ -134,6 +149,7 @@ public final class TrainerSettings {
         private int populationSize = 150;
         private Selection selection = Selections.topShare(0.2);
         private boolean parallel = true;
+        private int elitesPerSpecies = DEFAULT_ELITES;
         private int eliteMinimumSpeciesSize = 6;
         private double mutationOnlyProbability = 0.25;
         private double interspeciesProbability = 0.001;
@@ -181,7 +197,26 @@ public final class TrainerSettings {
         }
 
         /**
-         * In species with at least this many members, the best one survives unchanged. The default is 6.
+         * How many of the best members of a species survive unchanged, if it has at least
+         * {@link #eliteMinimumSpeciesSize} members. Of equal scores, the genome that comes first in the generation counts as
+         * better. 0 turns this off. The default is 1.
+         *
+         * <p>They take places from the species' share of the next generation, so there are never more of them than places.
+         * If they take all, the species has no children in that generation. So keep this number well below the usual share of a
+         * species: with too many, little new is tried. A species that may not breed because of a
+         * stagnation limit keeps none. Survivors are scored again like all others.
+         *
+         * @param value the new value
+         * @return this builder
+         */
+        public Builder elitesPerSpecies(int value) {
+            elitesPerSpecies = value;
+            return this;
+        }
+
+        /**
+         * In species with at least this many members, the best ones survive unchanged, as many as
+         * {@link #elitesPerSpecies} says. The default is 6.
          *
          * @param value the new value
          * @return this builder
@@ -282,6 +317,7 @@ public final class TrainerSettings {
         public TrainerSettings build() {
             check(populationSize >= 1, "populationSize must be at least 1", populationSize);
             check(selection != null, "selection must not be null", null);
+            check(elitesPerSpecies >= 0, "elitesPerSpecies must be at least 0", elitesPerSpecies);
             check(eliteMinimumSpeciesSize >= 1, "eliteMinimumSpeciesSize must be at least 1",
                     eliteMinimumSpeciesSize);
             checkProbability(mutationOnlyProbability, "mutationOnlyProbability");

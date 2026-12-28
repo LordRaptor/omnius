@@ -17,6 +17,7 @@ class TrainerSettingsTest {
         assertEquals(150, settings.populationSize());
         assertEquals(Selections.topShare(0.2), settings.selection());
         assertTrue(settings.parallel());
+        assertEquals(1, settings.elitesPerSpecies());
         assertEquals(6, settings.eliteMinimumSpeciesSize());
         assertEquals(0.25, settings.mutationOnlyProbability());
         assertEquals(0.001, settings.interspeciesProbability());
@@ -32,6 +33,7 @@ class TrainerSettingsTest {
                 .populationSize(1)
                 .selection(selection)
                 .parallel(false)
+                .elitesPerSpecies(0)
                 .eliteMinimumSpeciesSize(1)
                 .mutationOnlyProbability(1)
                 .interspeciesProbability(0)
@@ -42,6 +44,7 @@ class TrainerSettingsTest {
         assertEquals(1, settings.populationSize());
         assertSame(selection, settings.selection());
         assertFalse(settings.parallel());
+        assertEquals(0, settings.elitesPerSpecies());
         assertEquals(1, settings.eliteMinimumSpeciesSize());
         assertEquals(1, settings.mutationOnlyProbability());
         assertEquals(0, settings.interspeciesProbability());
@@ -54,6 +57,7 @@ class TrainerSettingsTest {
     void rejectsInvalidValuesByName() {
         assertRejected("populationSize", "0", builder -> builder.populationSize(0));
         assertRejected("selection", "null", builder -> builder.selection(null));
+        assertRejected("elitesPerSpecies", "-1", builder -> builder.elitesPerSpecies(-1));
         assertRejected("eliteMinimumSpeciesSize", "0", builder -> builder.eliteMinimumSpeciesSize(0));
         assertRejected("mutationOnlyProbability", "1.5", builder -> builder.mutationOnlyProbability(1.5));
         assertRejected("mutationOnlyProbability", "NaN", builder -> builder.mutationOnlyProbability(Double.NaN));
