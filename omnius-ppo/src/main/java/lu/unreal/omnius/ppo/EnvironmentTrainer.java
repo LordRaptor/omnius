@@ -50,7 +50,7 @@ public final class EnvironmentTrainer {
      * @param seed decides what is random in the games. If you load a learner to go on, take another one than before, or
      *        it plays the same games again
      * @return the trainer
-     * @throws IllegalArgumentException if an argument or an environment is {@code null}
+     * @throws IllegalArgumentException if an argument or an environment is {@code null}, or two worlds got the same one
      */
     public static EnvironmentTrainer create(Ppo ppo, Supplier<? extends Environment> environment, long seed) {
         if (ppo == null || environment == null) {
@@ -61,6 +61,11 @@ public final class EnvironmentTrainer {
             environments[i] = environment.get();
             if (environments[i] == null) {
                 throw new IllegalArgumentException("the supplier must not return null");
+            }
+            for (int other = 0; other < i; other++) {
+                if (environments[other] == environments[i]) {
+                    throw new IllegalArgumentException("the supplier must return a new environment for each world");
+                }
             }
         }
         return new EnvironmentTrainer(ppo, seed, environments);
@@ -73,7 +78,8 @@ public final class EnvironmentTrainer {
 
     /**
      * Plays until the round is complete, and learns from it. Games that are still running go on in the next round. If an
-     * environment throws, this method throws the same, forgets the round, and starts new games the next time.
+     * environment throws, this method finishes the step in the other worlds and then throws the same. The round is
+     * forgotten, and the next call starts new games.
      *
      * @return what happened
      * @throws IllegalStateException if the numbers got too large to go on; see {@link Ppo#learn}
@@ -146,6 +152,22 @@ public final class EnvironmentTrainer {
 
     private void forEachWorld(IntConsumer task) {
         IntStream worlds = IntStream.range(0, environments.length);
-        (ppo.settings().parallel() ? worlds.parallel() : worlds).forEach(task);
+        Throwable[] failures = new Throwable[environments.length];
+        // A parallel stream may throw while other worlds are still running, so nothing is thrown before all are done.
+        (ppo.settings().parallel() ? worlds.parallel() : worlds).forEach(world -> {
+            try {
+                task.accept(world);
+            } catch (RuntimeException | Error e) {
+                failures[world] = e;
+            }
+        });
+        for (Throwable failure : failures) {
+            if (failure instanceof Error error) {
+                throw error;
+            }
+            if (failure != null) {
+                throw (RuntimeException) failure;
+            }
+        }
     }
 }

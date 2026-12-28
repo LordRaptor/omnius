@@ -6,10 +6,12 @@ import lu.unreal.omnius.internal.SavedObject;
 
 /**
  * The average and variance of each of several numbers, over everything they have been so far. The variance starts at 1,
- * with the weight of one observation, so that it is never 0.
+ * with so little weight that it only matters while there is nothing else, but it is never 0.
  */
 final class RunningStatistics {
     private static final double LIMIT = 10;
+    /** How many values the variance at the start counts as. */
+    private static final double START_WEIGHT = 1e-4;
 
     private long count;
     private final double[] averages;
@@ -58,7 +60,7 @@ final class RunningStatistics {
     }
 
     private double deviation(int i) {
-        return Math.sqrt((squares[i] + 1) / (count + 1));
+        return Math.sqrt((squares[i] + START_WEIGHT) / (count + START_WEIGHT));
     }
 
     int size() {
@@ -79,9 +81,9 @@ final class RunningStatistics {
         long count = saved.longText("count");
         double[] averages = saved.numbers("averages");
         double[] squares = saved.numbers("squares");
-        if (count < 0 || averages.length != size || squares.length != size
+        if (count < 0 || count > Long.MAX_VALUE / 2 || averages.length != size || squares.length != size
                 || Arrays.stream(squares).anyMatch(square -> square < 0)) {
-            throw saved.invalid("statistics must have a count of at least 0, and " + size
+            throw saved.invalid("statistics must have a count of at least 0 that isn't absurdly large, and " + size
                     + " averages and squares, no square below 0");
         }
         return new RunningStatistics(count, averages, squares);

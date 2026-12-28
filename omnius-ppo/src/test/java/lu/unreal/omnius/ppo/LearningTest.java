@@ -5,6 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.locks.LockSupport;
 import java.util.function.Supplier;
 import java.util.random.RandomGenerator;
 import org.junit.jupiter.api.Test;
@@ -82,6 +84,33 @@ class LearningTest {
             time++;
             observation[0] = (double) time / LENGTH;
             return time < LENGTH ? StepResult.running(0) : StepResult.ended(right ? 1 : 0);
+        }
+    }
+
+    /** The same task with tiny and huge rewards, which are normalised by default. */
+    @Test
+    void sizeOfRewardsDoesNotMatter() {
+        for (double size : new double[] {1e-4, 1e4}) {
+            Supplier<Environment> game = () -> new Environment() {
+                private final Delay delay = new Delay();
+
+                @Override
+                public void reset(RandomGenerator random, double[] observation) {
+                    delay.reset(random, observation);
+                }
+
+                @Override
+                public StepResult step(Action action, double[] observation) {
+                    StepResult result = delay.step(action, observation);
+                    return new StepResult(size * result.reward(), result.end());
+                }
+            };
+            for (int seed = 0; seed < SEEDS; seed++) {
+                PolicyPlayer player = train(settings(1, ActionSpace.choices(2)).normalizeRewards(true).build(), game,
+                        seed, 60);
+                player.best(new double[] {0});
+                assertTrue(player.probability(0, 1) > 0.9, size + ", seed " + seed + ": " + player.probability(0, 1));
+            }
         }
     }
 
@@ -204,6 +233,41 @@ class LearningTest {
                 assertEquals(highest, player.best(new double[] {1}, possible).choice(0), "seed " + seed);
             }
         }
+    }
+
+    /** All worlds must have stopped before the exception arrives, or the next games would start within the old ones. */
+    @Test
+    void noGameStillRunsAfterAFailure() {
+        var active = new AtomicInteger();
+        var steps = new AtomicInteger();
+        Supplier<Environment> game = () -> new Environment() {
+            @Override
+            public void reset(RandomGenerator random, double[] observation) {
+            }
+
+            @Override
+            public StepResult step(Action action, double[] observation) {
+                if (steps.incrementAndGet() == 1) {
+                    throw new IllegalStateException("broken");
+                }
+                active.incrementAndGet();
+                LockSupport.parkNanos(20_000_000);
+                active.decrementAndGet();
+                return StepResult.running(0);
+            }
+        };
+        EnvironmentTrainer trainer = EnvironmentTrainer.create(
+                Ppo.create(settings(1, ActionSpace.choices(2)).build(), 1), game, 1);
+        assertThrows(IllegalStateException.class, trainer::learnRound);
+        assertEquals(0, active.get());
+        assertEquals(16, steps.get());
+    }
+
+    @Test
+    void trainerNeedsAGameForEachWorld() {
+        var one = new Bandit();
+        Ppo ppo = Ppo.create(settings(2, ActionSpace.choices(3, 2)).build(), 1);
+        assertThrows(IllegalArgumentException.class, () -> EnvironmentTrainer.create(ppo, () -> one, 1));
     }
 
     @Test

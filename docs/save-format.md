@@ -33,8 +33,8 @@ about an eighth.
 
 ## Rules for all documents
 
-- A document is a JSON object that starts with `format`, the kind of document, and `version`, the version of that format. Each of the
-  five formats has its own version number. All are 1 now, except that a genome, a speciation and a trainer can also be 2, and a Neat 2 to 6, see below. A document can be a field of any other JSON document. The order of the fields doesn't matter when loading.
+- A document is a JSON object that starts with `format`, the kind of document, and `version`, the version of that format. Each
+  format has its own version number. All are 1 now, except that a genome, a speciation and a trainer can also be 2, and a Neat 2 to 6, see below. A document can be a field of any other JSON document. The order of the fields doesn't matter when loading.
 - Where a document contains another one, that is complete too, with its own `format` and `version`.
 - All fields described below must be there, unless it says otherwise. Fields that are not described here are ignored.
 - Numbers are written so that they are read back exactly. 64-bit whole numbers are strings, such as `"seed":"42"`.
@@ -221,7 +221,7 @@ The arrays in `steps` have the first step of all worlds, then the second, and so
 | `options`, `continuousValues` | The actions: how many options each choice has, and how many continuous values there are |
 | `network` | A network document. Its outputs are one number for each option, whose exponentials are the probabilities up to a factor, then the mean of each continuous value |
 | `logDeviations` | For each continuous value, the natural logarithm of its standard deviation |
-| `observations` | Only if observations are normalised: `count`, `averages` and `squares`, the sums of squared distances from the average. An input `x` becomes `(x - average) / sqrt((square + 1) / (count + 1))`, limited to -10 to 10 |
+| `observations` | Only if observations are normalised: `count`, `averages` and `squares`, the sums of squared distances from the average. An input `x` becomes `(x - average) / sqrt((square + 0.0001) / (count + 0.0001))`, limited to -10 to 10 |
 
 ### Network: `omnius-network`
 

@@ -151,8 +151,8 @@ public final class Adam {
                 }
             }
             long steps = saved.longText("steps");
-            if (steps < 0) {
-                throw saved.invalid("steps must be at least 0: " + steps);
+            if (steps < 0 || steps > Long.MAX_VALUE / 2) {
+                throw saved.invalid("steps must be at least 0 and not absurdly large: " + steps);
             }
             return new Adam(saved.number("epsilon"), rows.stream().map(Row::averages).toArray(double[][]::new),
                     rows.stream().map(Row::squares).toArray(double[][]::new), steps);

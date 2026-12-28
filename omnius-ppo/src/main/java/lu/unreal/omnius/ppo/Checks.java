@@ -2,6 +2,9 @@ package lu.unreal.omnius.ppo;
 
 /** Checks what callers pass in. */
 final class Checks {
+    /** Larger numbers could become infinite when they are squared and added up. */
+    private static final double LARGEST = 1e100;
+
     private Checks() {
     }
 
@@ -11,9 +14,13 @@ final class Checks {
                     + (observation == null ? "null" : "it has " + observation.length));
         }
         for (int i = 0; i < inputs; i++) {
-            if (!Double.isFinite(observation[i])) {
-                throw new IllegalArgumentException("observation[" + i + "] must be finite: " + observation[i]);
-            }
+            number(observation[i], "observation", i);
+        }
+    }
+
+    static void number(double value, String name, int index) {
+        if (!(Math.abs(value) <= LARGEST)) {
+            throw new IllegalArgumentException(name + "[" + index + "] must be within -1e100 to 1e100: " + value);
         }
     }
 

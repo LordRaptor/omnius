@@ -90,11 +90,10 @@ final class GradientWorker {
         double error = estimate - steps.returns[step];
         double loss = error * error;
         double slope = error;
-        if (batch.valueClipRange() > 0) {
-            double before = steps.estimates[step];
-            double limited = before
-                    + Math.clamp(estimate - before, -batch.valueClipRange(), batch.valueClipRange());
-            double limitedError = limited - steps.returns[step];
+        double moved = estimate - steps.estimates[step];
+        if (batch.valueClipRange() > 0 && Math.abs(moved) > batch.valueClipRange()) {
+            double limitedError = steps.estimates[step] + Math.copySign(batch.valueClipRange(), moved)
+                    - steps.returns[step];
             if (limitedError * limitedError > loss) {
                 loss = limitedError * limitedError;
                 // Outside the range, the limited estimate doesn't change.

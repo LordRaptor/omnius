@@ -1,10 +1,26 @@
 package lu.unreal.omnius.ppo;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
 class CollectedStepsTest {
+    @Test
+    void explainedVarianceNeedsDifferentReturns() {
+        var steps = new CollectedSteps(PpoSettings.builder(1, ActionSpace.choices(2), 2).stepsPerRound(50).build());
+        for (int i = 0; i < 100; i++) {
+            steps.estimates[i] = Math.sin(i);
+            steps.returns[i] = 0.3 - steps.estimates[i] + steps.estimates[i];
+        }
+        assertTrue(Double.isNaN(steps.explainedVariance()));
+        for (int i = 0; i < 100; i++) {
+            // Half of the deviation is foreseen, so the errors have a quarter of the variance.
+            steps.returns[i] = 2 * steps.estimates[i] + 7;
+        }
+        assertEquals(0.75, steps.explainedVariance(), 1e-12);
+    }
+
     @Test
     void advantagesStopWhereGamesDo() {
         var steps = new CollectedSteps(PpoSettings.builder(1, ActionSpace.choices(2), 2).stepsPerRound(4).minibatches(1)

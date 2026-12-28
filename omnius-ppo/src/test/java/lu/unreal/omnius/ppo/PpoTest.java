@@ -168,6 +168,9 @@ class PpoTest {
         boolean[][] masks = new boolean[WORLDS][];
         masks[5] = new boolean[] {true, true, true, false, false};
         assertThrows(IllegalArgumentException.class, () -> ppo.act(bad));
+        double[][] huge = games.observations();
+        huge[0][0] = Double.MAX_VALUE;
+        assertThrows(IllegalArgumentException.class, () -> ppo.act(huge));
         assertThrows(IllegalArgumentException.class, () -> ppo.act(null));
         assertThrows(IllegalArgumentException.class, () -> ppo.act(new double[2][4]));
         assertThrows(IllegalArgumentException.class, () -> ppo.act(good, masks));
@@ -180,7 +183,7 @@ class PpoTest {
         Arrays.fill(ends, StepEnd.RUNNING);
         double[] rewards = new double[WORLDS];
         double[] endless = rewards.clone();
-        endless[7] = Double.POSITIVE_INFINITY;
+        endless[7] = 1e200;
         StepEnd[] cutOff = ends.clone();
         cutOff[2] = StepEnd.CUT_OFF;
         assertThrows(IllegalStateException.class, () -> ppo.act(good));
@@ -203,11 +206,57 @@ class PpoTest {
     }
 
     @Test
+    void refusesEverythingAfterAFailure() {
+        var games = new Games();
+        Ppo ppo = play(Ppo.create(settings().normalizeRewards(false).valueClipRange(0).build(), 1), games, STEPS - 1);
+        ppo.act(games.observations);
+        double[] rewards = games.rewards.clone();
+        rewards[0] = 1e100;
+        StepEnd[] ends = new StepEnd[WORLDS];
+        Arrays.fill(ends, StepEnd.ENDED);
+        ppo.reward(rewards, ends);
+        // The square of the gradient is more than a double can hold after this.
+        PpoSettings wild = settings().normalizeRewards(false).valueClipRange(0)
+                .valueLearningRate(Schedule.constant(1e200)).build();
+        Ppo failing = Ppo.fromJson(ppo.toJson(), wild);
+        assertThrows(IllegalStateException.class, () -> failing.learn(games.observations));
+        assertThrows(IllegalStateException.class, failing::toJson);
+        assertThrows(IllegalStateException.class, failing::policy);
+        assertThrows(IllegalStateException.class, failing::discard);
+        assertThrows(IllegalStateException.class, () -> failing.act(games.observations));
+    }
+
+    @Test
+    void nobodyChangesAPolicy() {
+        Policy policy = Ppo.create(settings().build(), 1).policy();
+        String before = policy.toJson();
+        policy.newPlayer().pass().network().parameters()[0][0] = 7;
+        policy.network().parameters()[0][0] = 7;
+        assertEquals(before, policy.toJson());
+    }
+
+    /** The usual formula, by which learning must not depend on the size of rewards or inputs. */
+    @Test
+    void normalisesSmallNumbers() {
+        var random = new SeededRandom(1);
+        var statistics = new RunningStatistics(1);
+        for (int i = 0; i < 5000; i++) {
+            statistics.add(new double[] {3 + 1e-3 * random.nextGaussian()});
+        }
+        double[] result = new double[1];
+        statistics.normalize(new double[] {3.001}, result);
+        assertEquals(1, result[0], 0.05);
+        statistics.normalize(new double[] {4}, result);
+        assertEquals(10, result[0]);
+    }
+
+    @Test
     void discardForgetsTheRound() {
         var games = new Games();
         Ppo ppo = play(Ppo.create(settings().build(), 1), games, STEPS + 3);
         ppo.act(games.observations);
         ppo.discard();
+        assertTrue(ppo.toJson().contains("\"runningReturns\":[0.0,0.0,"));
         assertEquals(STEPS, ppo.stepsUntilLearning());
         assertEquals(1, ppo.round());
         play(ppo, games, STEPS);
@@ -314,7 +363,10 @@ class PpoTest {
     @Test
     void rejectsDamagedDocuments() {
         String json = play(Ppo.create(settings().build(), 1), new Games(), STEPS + 1).toJson();
-        for (String[] change : new String[][] {{"\"taken\":1", "\"taken\":2"}, {"\"round\":1", "\"round\":-1"},
+        for (String[] change : new String[][] {{"\"taken\":1", "\"taken\":2"}, {"\"round\":1", "\"round\":-1"}, {"\"round\":1", "\"round\":2147483647"},
+                {"\"count\":\"1050\"", "\"count\":\"9223372036854775807\""},
+                {"\"steps\":\"6\"", "\"steps\":\"9223372036854775807\""},
+                {"\"totalSteps\":\"1050\"", "\"totalSteps\":\"0\""},
                 {"\"options\":[3,2],\"continuousValues\":1,\"worlds\"", "\"options\":[2,2],\"continuousValues\":1,\"worlds\""},
                 {"\"possible\":[", "\"possible\":[1,"}, {"\"valueLayers\":[7]", "\"valueLayers\":[6]"},
                 {"\"version\":1", "\"version\":2"}}) {
@@ -336,6 +388,8 @@ class PpoTest {
         }
         assertThrows(IllegalArgumentException.class, () -> ActionSpace.choices());
         assertThrows(IllegalArgumentException.class, () -> ActionSpace.choices(3, 1));
+        assertThrows(IllegalArgumentException.class,
+                () -> ActionSpace.choices(Integer.MAX_VALUE, Integer.MAX_VALUE, 5));
         assertThrows(IllegalArgumentException.class, () -> new Schedule(1, 2, 0));
         assertEquals(0.75, Schedule.linear(1, 0.5, 10).at(5));
         assertEquals(0.5, Schedule.linear(1, 0.5, 10).at(11));

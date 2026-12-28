@@ -59,6 +59,8 @@ public final class Ppo {
     /** How many steps every world has taken in this round. */
     private int taken;
     private boolean waitingForRewards;
+    /** Learning stopped halfway, so the networks are of no use any more. */
+    private boolean failed;
 
     // Used again and again, without any meaning in between.
     private final List<GradientWorker> workers = new ArrayList<>();
@@ -131,7 +133,8 @@ public final class Ppo {
      * network that estimates how well things will go starts anew, so the policy may get a little worse at first.
      *
      * @param settings what to learn, and how; the inputs, the actions, the policy network and whether observations are
-     *        normalised must be those of the policy
+     *        normalised must be those of the policy. {@link PpoSettings#initialDeviation} has no effect, as the policy
+     *        has deviations of its own
      * @param seed decides all random numbers
      * @param start the policy to start with, which itself doesn't change
      * @return a new learner
@@ -210,7 +213,7 @@ public final class Ppo {
      *
      * @param observations for each world, what its player sees; they are copied
      * @return for each world, the action; always the same objects, which the next call overwrites
-     * @throws IllegalArgumentException if an observation is missing, has the wrong size or a number that isn't finite
+     * @throws IllegalArgumentException if an observation is missing, has the wrong size or a number beyond 1e100
      * @throws IllegalStateException if {@link #reward} or {@link #learn} has to come first
      */
     public List<Action> act(double[][] observations) {
@@ -230,6 +233,7 @@ public final class Ppo {
      * @throws IllegalStateException if {@link #reward} or {@link #learn} has to come first
      */
     public List<Action> act(double[][] observations, boolean[][] possible) {
+        checkUsable();
         if (waitingForRewards) {
             throw new IllegalStateException("reward must be called before the next act");
         }
@@ -308,7 +312,7 @@ public final class Ppo {
      *
      * @param rewards for each world, how good the step was; add them up if a step lasts several ticks of your game
      * @param ends for each world, whether its game goes on
-     * @throws IllegalArgumentException if something is missing or not finite, or a game was cut off
+     * @throws IllegalArgumentException if something is missing or beyond 1e100, or a game was cut off
      * @throws IllegalStateException if {@link #act} has to come first
      */
     public void reward(double[] rewards, StepEnd[] ends) {
@@ -324,10 +328,11 @@ public final class Ppo {
      * @param lastObservations for each world whose game was {@linkplain StepEnd#CUT_OFF cut off}, what its player saw
      *        after the step. The other rows are not read and can be {@code null}, and so can the whole array if no game was
      *        cut off
-     * @throws IllegalArgumentException if something is missing, has the wrong size or isn't finite
+     * @throws IllegalArgumentException if something is missing, has the wrong size or is beyond 1e100
      * @throws IllegalStateException if {@link #act} has to come first
      */
     public void reward(double[] rewards, StepEnd[] ends, double[][] lastObservations) {
+        checkUsable();
         if (!waitingForRewards) {
             throw new IllegalStateException("act must be called before reward");
         }
@@ -338,9 +343,7 @@ public final class Ppo {
         }
         Checks.rows(ends, worlds, "ends");
         for (int world = 0; world < worlds; world++) {
-            if (!Double.isFinite(rewards[world])) {
-                throw new IllegalArgumentException("rewards[" + world + "] must be finite: " + rewards[world]);
-            }
+            Checks.number(rewards[world], "rewards", world);
             if (ends[world] == null) {
                 throw new IllegalArgumentException("ends[" + world + "] must not be null");
             }
@@ -352,9 +355,15 @@ public final class Ppo {
 
         int first = taken * worlds;
         estimate(lastObservations, ends, StepEnd.CUT_OFF);
+        if (returnStatistics != null) {
+            for (int world = 0; world < worlds; world++) {
+                runningReturns[world] = settings.discount() * runningReturns[world] + rewards[world];
+                returnStatistics.add(runningReturns[world]);
+            }
+        }
         for (int world = 0; world < worlds; world++) {
             int step = first + world;
-            steps.rewards[step] = normalized(rewards[world], world);
+            steps.rewards[step] = returnStatistics == null ? rewards[world] : returnStatistics.scale(rewards[world]);
             steps.ends[step] = ends[world];
             steps.cutOffEstimates[step] = ends[world] == StepEnd.CUT_OFF ? estimates[world] : 0;
             if (ends[world] != StepEnd.RUNNING) {
@@ -364,15 +373,6 @@ public final class Ppo {
         taken++;
         totalSteps += worlds;
         waitingForRewards = false;
-    }
-
-    private double normalized(double reward, int world) {
-        if (returnStatistics == null) {
-            return reward;
-        }
-        runningReturns[world] = settings.discount() * runningReturns[world] + reward;
-        returnStatistics.add(runningReturns[world]);
-        return returnStatistics.scale(reward);
     }
 
     /** Lets the value network estimate how it goes on in all worlds whose last step had this end. */
@@ -391,11 +391,12 @@ public final class Ppo {
      * @param observations for each world, what its player sees now, just as for the next {@link #act}. Only the rows of
      *        worlds whose game is still {@linkplain StepEnd#RUNNING running} are read; the others can be {@code null}
      * @return what happened
-     * @throws IllegalArgumentException if an observation is missing, has the wrong size or a number that isn't finite
+     * @throws IllegalArgumentException if an observation is missing, has the wrong size or a number beyond 1e100
      * @throws IllegalStateException if the round isn't complete yet; or if the numbers got too large to go on, which
-     *         comes from learning too fast. Then this object can't be used any more
+     *         comes from learning too fast. After that, this object throws whatever you call; go on from what you saved
      */
     public LearningReport learn(double[][] observations) {
+        checkUsable();
         if (!readyToLearn()) {
             throw new IllegalStateException("the round is not complete: " + (waitingForRewards ? "reward is missing"
                     : stepsUntilLearning() + " more steps are missing"));
@@ -409,6 +410,7 @@ public final class Ppo {
             }
         }
 
+        failed = true;
         estimate(observations, lastEnds, StepEnd.RUNNING);
         steps.computeAdvantages(estimates, settings.discount(), settings.advantageDecay());
         var totals = new Totals();
@@ -425,7 +427,14 @@ public final class Ppo {
         LearningReport report = totals.report(round, totalSteps, steps.explainedVariance());
         round++;
         taken = 0;
+        failed = false;
         return report;
+    }
+
+    private void checkUsable() {
+        if (failed) {
+            throw new IllegalStateException("learning failed before; go on from a saved learner or policy");
+        }
     }
 
     private void shuffle(int[] order) {
@@ -560,6 +569,7 @@ public final class Ppo {
      * what followed from the last one of the old game. {@link #totalSteps} still counts the steps.
      */
     public void discard() {
+        checkUsable();
         taken = 0;
         waitingForRewards = false;
         Arrays.fill(runningReturns, 0);
@@ -567,6 +577,7 @@ public final class Ppo {
 
     /** {@return what has been learned so far, as a copy that doesn't change any more} */
     public Policy policy() {
+        checkUsable();
         return copy(policy, logDeviations, observationStatistics, settings.actions());
     }
 
@@ -579,6 +590,7 @@ public final class Ppo {
      * @throws IllegalStateException if {@link #reward} has to come first
      */
     public String toJson() {
+        checkUsable();
         if (waitingForRewards) {
             throw new IllegalStateException("reward must be called before saving");
         }
@@ -661,6 +673,10 @@ public final class Ppo {
         if (ppo.round < 0 || ppo.totalSteps < 0 || ppo.taken < 0 || ppo.taken > settings.stepsPerRound()) {
             throw saved.invalid("round, totalSteps and taken must be at least 0, and taken at most "
                     + settings.stepsPerRound());
+        }
+        long fewest = ((long) ppo.round * settings.stepsPerRound() + ppo.taken) * settings.worlds();
+        if (ppo.totalSteps < fewest || ppo.totalSteps > Long.MAX_VALUE / 2 || ppo.round == Integer.MAX_VALUE) {
+            throw saved.invalid("totalSteps doesn't fit the " + ppo.round + " rounds: " + ppo.totalSteps);
         }
         if (settings.normalizeRewards()) {
             double[] returns = saved.numbers("runningReturns");

@@ -489,8 +489,8 @@ public final class PpoSettings {
         }
 
         /**
-         * How far an estimate of the value network may move in a round before there is nothing more to gain. It depends on how
-         * large your rewards are, and rarely helps. The default is 0, which turns it off.
+         * How far an estimate of the value network may move in a round before there is nothing more to gain. It is
+         * measured in rewards, normalised ones if those are on, and rarely helps. The default is 0, which turns it off.
          *
          * @param value the new value
          * @return this builder

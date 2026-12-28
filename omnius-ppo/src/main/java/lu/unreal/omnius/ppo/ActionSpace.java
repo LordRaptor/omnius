@@ -13,6 +13,8 @@ import java.util.List;
  * @param continuousValues the number of continuous values, at least 0
  */
 public record ActionSpace(List<Integer> options, int continuousValues) {
+    private static final int MOST_OUTPUTS = 1_000_000;
+
     /** Checks and copies the values. */
     public ActionSpace {
         if (options == null || options.stream().anyMatch(count -> count == null || count < 2)) {
@@ -25,6 +27,11 @@ public record ActionSpace(List<Integer> options, int continuousValues) {
             throw new IllegalArgumentException("there must be at least one choice or continuous value");
         }
         options = List.copyOf(options);
+        long outputs = options.stream().mapToLong(count -> count).sum() + continuousValues;
+        if (outputs > MOST_OUTPUTS) {
+            throw new IllegalArgumentException("there must be at most " + MOST_OUTPUTS
+                    + " options and continuous values together: " + outputs);
+        }
     }
 
     /**

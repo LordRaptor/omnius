@@ -1,5 +1,6 @@
 package lu.unreal.omnius.ppo;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -32,6 +33,23 @@ class GradientWorkerTest {
     @Test
     void bothWithLimitedValues() {
         check(ActionSpace.mixed(new int[] {4}, 1), true, 0.3);
+    }
+
+    /** A range that no estimate leaves must be the same as none, also in the last digits. */
+    @Test
+    void wideValueRangeChangesNothing() {
+        PpoSettings settings = PpoSettings.builder(4, ActionSpace.choices(2), 1).stepsPerRound(STEPS)
+                .valueLayers(List.of(5)).build();
+        Network policy = Network.create(settings.policyShape(), 1, random);
+        Network value = Network.create(settings.valueShape(), 1, random);
+        CollectedSteps steps = steps(settings, policy, value, new double[0], false);
+        int[] order = IntStream.range(0, STEPS).toArray();
+        var limited = new GradientWorker(settings.actions(), policy, new double[0], value);
+        var free = new GradientWorker(settings.actions(), policy, new double[0], value);
+        limited.compute(steps, order, 0, STEPS, new GradientWorker.Batch(STEPS, 0, 1, true, 0.2, 1e6, 0));
+        free.compute(steps, order, 0, STEPS, new GradientWorker.Batch(STEPS, 0, 1, true, 0.2, 0, 0));
+        assertArrayEquals(free.valueGradient, limited.valueGradient);
+        assertEquals(free.valueLoss, limited.valueLoss);
     }
 
     private void check(ActionSpace space, boolean masks, double valueClipRange) {

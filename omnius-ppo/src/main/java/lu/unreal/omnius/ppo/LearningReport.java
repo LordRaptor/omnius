@@ -1,16 +1,17 @@
 package lu.unreal.omnius.ppo;
 
 /**
- * What happened in one round of learning. Losses, entropy and clip share are averages over all minibatches from which
- * the policy or the value network learned.
+ * What happened in one round of learning. Losses, entropy and clip share are averages over all minibatches; those of the
+ * policy end with the one at which the target KL stopped it, if it did.
  *
  * @param round the number of the round, starting with 0
  * @param totalSteps how many steps all worlds have taken together since the start
  * @param policyLoss what the policy made smaller, without the bonus for entropy. It says little about how good the
  *        policy is
  * @param valueLoss half the average squared error of the value network, for normalised rewards if those are on
- * @param entropy how undecided the policy is, on average, all decisions added. If it falls to about 0 early, the policy
- *        has stopped to explore; raise the entropy bonus
+ * @param entropy how undecided the policy is, on average, all decisions added. If it falls
+ *        early to about 0, for choices, or keeps falling below it, for continuous values, the policy hardly explores any
+ *        more; raise the entropy bonus
  * @param approximateKl how far the policy moved in this round, measured in the last epoch in which it learned. Usual are
  *        about 0.003 to 0.03; much more means that it learns too fast
  * @param clipShare the share of steps for which the policy had already moved as far as the clip range allows

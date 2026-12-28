@@ -18,7 +18,8 @@ public final class PolicyPlayer {
 
     PolicyPlayer(Policy policy) {
         this.policy = policy;
-        pass = new NetworkPass(policy.sharedNetwork());
+        // A copy, so that nobody can change the policy through the pass.
+        pass = new NetworkPass(policy.network());
         distribution = new ActionDistribution(policy.actions(), policy.logDeviations());
         inputs = new double[policy.inputs()];
         action = new Action(policy.actions());
@@ -34,7 +35,7 @@ public final class PolicyPlayer {
      *
      * @param observation what the player sees
      * @return the action, which the next decision overwrites
-     * @throws IllegalArgumentException if the observation has the wrong size or a number that isn't finite
+     * @throws IllegalArgumentException if the observation has the wrong size or a number beyond 1e100
      */
     public Action best(double[] observation) {
         return best(observation, null);
@@ -61,7 +62,7 @@ public final class PolicyPlayer {
      * @param observation what the player sees
      * @param random decides
      * @return the action, which the next decision overwrites
-     * @throws IllegalArgumentException if the observation has the wrong size or a number that isn't finite
+     * @throws IllegalArgumentException if the observation has the wrong size or a number beyond 1e100
      */
     public Action sample(double[] observation, RandomGenerator random) {
         return sample(observation, null, random);
@@ -129,7 +130,7 @@ public final class PolicyPlayer {
     }
 
     /**
-     * Returns the network with the values of its nodes in the last decision, for example to show it. Only read them.
+     * Returns the network of this player with the values of its nodes in the last decision, for example to show it.
      *
      * @return always the same object
      */

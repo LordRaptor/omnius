@@ -501,8 +501,9 @@ double probability = player.probability(0, steering);
 - **Observations** should be about -1 to 1. If yours aren't, turn on `normalizeObservations`.
 - **If it doesn't learn,** look at the `LearningReport`: `approximateKl` says whether it learns too fast, `entropy` whether it still
   tries things, and `explainedVariance` whether it can foresee rewards.
-- **To save a training**, use `ppo.toJson()` and `Ppo.fromJson(json)`. Your games aren't in it. If you can't save them, cut them all off
-  in the last step of a round, learn, save, and start new ones, whether you go on or load.
+- **To save a training**, use `ppo.toJson()` and `Ppo.fromJson(json)`. Your games aren't in it. With an `EnvironmentTrainer`, save
+  between two rounds, and give it another seed when you go on. If you run the games yourself and can't save them, cut them all off in the
+  last step of a round, learn, save, and start new ones, whether you go on or load.
 - **All settings** are in the documentation of `PpoSettings.Builder`, with the usual values.
 
 The networks are in the package `lu.unreal.omnius.network`. It has what it takes to train them, gradients and the Adam optimiser, but

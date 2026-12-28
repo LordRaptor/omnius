@@ -83,7 +83,9 @@ final class CollectedSteps {
             errors[i] = returns[i] - estimates[i];
         }
         double variance = variance(returns);
-        return variance == 0 ? Double.NaN : 1 - variance(errors) / variance;
+        double largest = Arrays.stream(returns).map(Math::abs).max().orElse(0);
+        // Equal returns can differ in their last digits.
+        return variance <= 1e-24 * largest * largest ? Double.NaN : 1 - variance(errors) / variance;
     }
 
     private static double variance(double[] values) {
@@ -105,7 +107,7 @@ final class CollectedSteps {
         out.numbers("values", flat(values, size));
         if (Arrays.stream(possible, 0, size).anyMatch(row -> row != null)) {
             int options = actions.totalOptions();
-            int[] flags = new int[size * options];
+            int[] flags = new int[Math.multiplyExact(size, options)];
             for (int i = 0; i < flags.length; i++) {
                 boolean[] row = possible[i / options];
                 flags[i] = row == null || row[i % options] ? 1 : 0;
