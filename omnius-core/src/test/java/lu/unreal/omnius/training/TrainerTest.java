@@ -29,6 +29,7 @@ import lu.unreal.omnius.genome.Genome;
 import lu.unreal.omnius.neat.Neat;
 import lu.unreal.omnius.neat.SeededRandom;
 import lu.unreal.omnius.neat.Settings;
+import lu.unreal.omnius.species.SpeciationSettings;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 
@@ -92,6 +93,73 @@ class TrainerTest {
         assertEquals(0, trainer.generation());
         assertThrows(IllegalStateException.class, trainer::best);
         assertThrows(IllegalStateException.class, trainer::bestScore);
+    }
+
+    @Test
+    void startsWithGivenGenomes() {
+        var neat = Neat.create(RESTLESS, 1);
+        List<Genome> given = List.of(neat.newGenome(), neat.newGenome(), neat.newGenome());
+        String before = neat.toJson();
+        Trainer trainer = Trainer.create(neat, size(3).build(), given);
+        assertEquals(given, trainer.genomes());
+        assertEquals(before, neat.toJson());
+        assertEquals(0, trainer.generation());
+        assertThrows(IllegalStateException.class, trainer::best);
+        trainer.evolve(TrainerTest::noisyScore);
+        assertEquals(1, trainer.generation());
+    }
+
+    @Test
+    void fillsUpWithMutatedCopiesOfTheGivenGenomesInTurn() {
+        var neat = Neat.create(RESTLESS, 1);
+        List<Genome> given = List.of(neat.newGenome(), neat.newGenome());
+        var same = Neat.fromJson(neat.toJson());
+        var expected = new ArrayList<>(given);
+        for (int parent : new int[] {0, 1, 0}) {
+            expected.add(same.mutate(given.get(parent)));
+        }
+        assertEquals(expected, Trainer.create(neat, size(5).build(), given).genomes());
+        assertEquals(5, new HashSet<>(expected).size());
+    }
+
+    @Test
+    void continuesWithTheGenomesOfAnotherTrainerAndOtherSettings() {
+        Trainer earlier = trainer(LIVELY, size(20));
+        for (int i = 0; i < 10; i++) {
+            earlier.evolve(TrainerTest::noisyScore);
+        }
+        Trainer all = Trainer.create(earlier.neat(), size(30).elitesPerSpecies(0).build(), earlier.genomes());
+        assertEquals(earlier.genomes(), all.genomes().subList(0, 20));
+        Trainer champion = Trainer.create(earlier.neat(), size(30).build(), List.of(earlier.best()));
+        assertEquals(earlier.best(), champion.genomes().getFirst());
+        for (Trainer trainer : List.of(all, champion)) {
+            String saved = trainer.toJson();
+            trainer.evolve(TrainerTest::noisyScore);
+            assertEquals(30, trainer.genomes().size());
+            Trainer loaded = Trainer.fromJson(saved);
+            loaded.evolve(TrainerTest::noisyScore);
+            assertEquals(trainer.toJson(), loaded.toJson());
+        }
+    }
+
+    @Test
+    void rejectsGenomesItCannotStartWith() {
+        var neat = Neat.create(LIVELY, 1);
+        Genome good = neat.newGenome();
+        var two = size(2).build();
+        String before = neat.toJson();
+        assertRejected("genomes must not be null", () -> Trainer.create(neat, two, null));
+        assertRejected("1 to 2 genomes", () -> Trainer.create(neat, two, List.of()));
+        assertRejected("at most: 3", () -> Trainer.create(neat, two, List.of(good, good, good)));
+        assertRejected("genomes[1] must not be null", () -> Trainer.create(neat, two, Arrays.asList(good, null)));
+        var other = Neat.create(Settings.builder(3, 1, BrainKind.withoutMemory()).build(), 1);
+        assertRejected("genomes[1] was rejected", () -> Trainer.create(neat, two, List.of(good, other.newGenome())));
+        assertRejected("neat must not be null", () -> Trainer.create(null, two, List.of(good)));
+        assertRejected("settings must not be null", () -> Trainer.create(neat, null, List.of(good)));
+        var tooHigh = size(2).speciation(new SpeciationSettings(5, 0.1, 100)).build();
+        assertRejected("minimumThreshold", () -> Trainer.create(neat, tooHigh, List.of(good)));
+        // Nothing was drawn or numbered.
+        assertEquals(before, neat.toJson());
     }
 
     @Test

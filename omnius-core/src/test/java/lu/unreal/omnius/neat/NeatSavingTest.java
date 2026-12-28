@@ -98,6 +98,8 @@ class NeatSavingTest {
                 .compatibilityThreshold(0.26)
                 .changeKeepProbability(0.27)
                 .keepLimit(0.28)
+                .mutateWeightShare(0.29)
+                .newWeightRange(0.31)
                 .build();
         var loaded = Neat.fromJson(Neat.create(settings, Long.MIN_VALUE).toJson());
         assertEquals(Long.MIN_VALUE, loaded.seed());
@@ -126,6 +128,8 @@ class NeatSavingTest {
         assertEquals(0.26, actual.compatibilityThreshold());
         assertEquals(0.27, actual.changeKeepProbability());
         assertEquals(0.28, actual.keepLimit());
+        assertEquals(0.29, actual.mutateWeightShare());
+        assertEquals(0.31, actual.newWeightRange());
     }
 
     @Test

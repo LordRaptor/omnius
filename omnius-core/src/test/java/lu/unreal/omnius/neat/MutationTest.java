@@ -333,6 +333,36 @@ class MutationTest {
     }
 
     @Test
+    void changesOnlyAShareOfTheWeights() {
+        for (double share : new double[] {0, 0.2, 1}) {
+            var neat = Neat.create(still(99, 10, FORWARD).mutateWeightsProbability(1).mutateWeightShare(share).build(), 1);
+            var parent = neat.newGenome();
+            int changed = 0;
+            for (int i = 0; i < 10; i++) {
+                var child = neat.mutate(parent);
+                for (int c = 0; c < 1000; c++) {
+                    changed += child.connections().get(c).equals(parent.connections().get(c)) ? 0 : 1;
+                }
+            }
+            assertEquals(10_000 * share, changed, share == 0.2 ? 200 : 0);
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({"2, 5, 2", "0.5, 5, 0.5", "30, 40, 30", "30, 5, 5"})
+    void spreadsNewWeightsEvenlyWithinTheirRange(double range, double limit, double largest) {
+        var neat = Neat.create(still(99, 10, FORWARD).newWeightRange(range).weightLimit(limit)
+                .mutateWeightsProbability(1).replaceWeightProbability(1).build(), 1);
+        var created = neat.newGenome();
+        for (Genome genome : List.of(created, neat.mutate(created))) {
+            var weights = genome.connections().stream().mapToDouble(ConnectionGene::weight).summaryStatistics();
+            assertTrue(weights.getMax() <= largest && weights.getMax() > 0.98 * largest, weights.toString());
+            assertTrue(weights.getMin() >= -largest && weights.getMin() < -0.98 * largest, weights.toString());
+            assertEquals(0, weights.getAverage(), 0.1 * largest);
+        }
+    }
+
+    @Test
     void keepsWeightsWithinTheLimit() {
         var neat = Neat.create(busy(FORWARD).weightLimit(0.5).weightNudge(2).build(), 11);
         var weights = lineage(neat, 200).stream()

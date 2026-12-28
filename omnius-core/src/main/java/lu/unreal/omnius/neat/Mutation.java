@@ -16,8 +16,6 @@ import lu.unreal.omnius.genome.SplitOrigin;
  * Makes the random changes to genomes. Parents must use the numbers of the given history.
  */
 final class Mutation {
-    /** New weights are spread evenly between minus and plus this, or the weight limit if that is smaller. */
-    private static final double NEW_WEIGHT_RANGE = 2;
     /** The probability that a {@code keep} other than 0 is replaced by a new one instead of nudged. */
     private static final double REPLACE_KEEP_PROBABILITY = 0.1;
     /** The standard deviation of a nudge, on the logarithmic scale of how many steps a node remembers. */
@@ -68,7 +66,7 @@ final class Mutation {
 
     /** {@return a weight for a new connection, or to replace one with} */
     double newWeight() {
-        double range = Math.min(NEW_WEIGHT_RANGE, settings.weightLimit());
+        double range = Math.min(settings.newWeightRange(), settings.weightLimit());
         return (2 * random.nextDouble() - 1) * range;
     }
 
@@ -82,7 +80,12 @@ final class Mutation {
 
     private void mutateWeights(List<ConnectionGene> connections) {
         double limit = settings.weightLimit();
+        double share = settings.mutateWeightShare();
         connections.replaceAll(connection -> {
+            // If all change, no number is drawn, so that the same seed gives the same as before there was a share.
+            if (share < 1 && !happens(share)) {
+                return connection;
+            }
             double weight = happens(settings.replaceWeightProbability())
                     ? newWeight()
                     : Math.clamp(connection.weight() + random.nextGaussian() * settings.weightNudge(), -limit, limit);

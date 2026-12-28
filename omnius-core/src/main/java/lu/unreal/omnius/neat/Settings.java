@@ -14,6 +14,8 @@ import lu.unreal.omnius.internal.SavedObject;
  */
 public final class Settings {
     private static final double DEFAULT_KEEP_LIMIT = 0.99;
+    private static final double DEFAULT_WEIGHT_SHARE = 1;
+    private static final double DEFAULT_NEW_WEIGHT_RANGE = 2;
 
     private final int inputs;
     private final int outputs;
@@ -23,6 +25,7 @@ public final class Settings {
     private final List<Activation> hiddenActivations;
     private final Activation outputActivation;
     private final double mutateWeightsProbability;
+    private final double mutateWeightShare;
     private final double replaceWeightProbability;
     private final double addNodeProbability;
     private final double addConnectionProbability;
@@ -32,6 +35,7 @@ public final class Settings {
     private final double keepLimit;
     private final double enableConnectionProbability;
     private final double weightNudge;
+    private final double newWeightRange;
     private final double weightLimit;
     private final double keepDisabledProbability;
     private final double excessCoefficient;
@@ -49,6 +53,7 @@ public final class Settings {
         hiddenActivations = List.copyOf(builder.hiddenActivations);
         outputActivation = builder.outputActivation;
         mutateWeightsProbability = builder.mutateWeightsProbability;
+        mutateWeightShare = builder.mutateWeightShare;
         replaceWeightProbability = builder.replaceWeightProbability;
         addNodeProbability = builder.addNodeProbability;
         addConnectionProbability = builder.addConnectionProbability;
@@ -58,6 +63,7 @@ public final class Settings {
         keepLimit = builder.keepLimit;
         enableConnectionProbability = builder.enableConnectionProbability;
         weightNudge = builder.weightNudge;
+        newWeightRange = builder.newWeightRange;
         weightLimit = builder.weightLimit;
         keepDisabledProbability = builder.keepDisabledProbability;
         excessCoefficient = builder.excessCoefficient;
@@ -87,6 +93,7 @@ public final class Settings {
         builder.hiddenActivations = hiddenActivations;
         builder.outputActivation = outputActivation;
         builder.mutateWeightsProbability = mutateWeightsProbability;
+        builder.mutateWeightShare = mutateWeightShare;
         builder.replaceWeightProbability = replaceWeightProbability;
         builder.addNodeProbability = addNodeProbability;
         builder.addConnectionProbability = addConnectionProbability;
@@ -96,6 +103,7 @@ public final class Settings {
         builder.keepLimit = keepLimit;
         builder.enableConnectionProbability = enableConnectionProbability;
         builder.weightNudge = weightNudge;
+        builder.newWeightRange = newWeightRange;
         builder.weightLimit = weightLimit;
         builder.keepDisabledProbability = keepDisabledProbability;
         builder.excessCoefficient = excessCoefficient;
@@ -118,6 +126,9 @@ public final class Settings {
                 .hiddenActivations(saved.constants("hiddenActivations", Activation.class))
                 .outputActivation(saved.constant("outputActivation", Activation.class))
                 .mutateWeightsProbability(saved.number("mutateWeightsProbability"))
+                // Versions 1 to 3 knew no such settings.
+                .mutateWeightShare(saved.version() >= 4 ? saved.number("mutateWeightShare") : DEFAULT_WEIGHT_SHARE)
+                .newWeightRange(saved.version() >= 4 ? saved.number("newWeightRange") : DEFAULT_NEW_WEIGHT_RANGE)
                 .replaceWeightProbability(saved.number("replaceWeightProbability"))
                 .addNodeProbability(saved.number("addNodeProbability"))
                 .addConnectionProbability(saved.number("addConnectionProbability"))
@@ -140,6 +151,9 @@ public final class Settings {
 
     /** {@return the oldest version of the Neat format that has all the settings in use} */
     int formatVersion() {
+        if (mutateWeightShare != DEFAULT_WEIGHT_SHARE || newWeightRange != DEFAULT_NEW_WEIGHT_RANGE) {
+            return 4;
+        }
         if (changeKeepProbability != 0 || keepLimit != DEFAULT_KEEP_LIMIT) {
             return 3;
         }
@@ -161,6 +175,10 @@ public final class Settings {
         out.constants("hiddenActivations", hiddenActivations);
         out.constant("outputActivation", outputActivation);
         out.number("mutateWeightsProbability", mutateWeightsProbability);
+        if (formatVersion() >= 4) {
+            out.number("mutateWeightShare", mutateWeightShare);
+            out.number("newWeightRange", newWeightRange);
+        }
         out.number("replaceWeightProbability", replaceWeightProbability);
         out.number("addNodeProbability", addNodeProbability);
         out.number("addConnectionProbability", addConnectionProbability);
@@ -221,7 +239,12 @@ public final class Settings {
         return mutateWeightsProbability;
     }
 
-    /** {@return the probability, for each weight, of a new value instead of a nudge} */
+    /** {@return the probability, for each weight, of changing when a mutation changes the weights} */
+    public double mutateWeightShare() {
+        return mutateWeightShare;
+    }
+
+    /** {@return the probability, for each weight that changes, of a new value instead of a nudge} */
     public double replaceWeightProbability() {
         return replaceWeightProbability;
     }
@@ -264,6 +287,11 @@ public final class Settings {
     /** {@return the standard deviation of a nudge, not negative} */
     public double weightNudge() {
         return weightNudge;
+    }
+
+    /** {@return the largest distance of a new weight from 0, more than 0; the weight limit counts if it is smaller} */
+    public double newWeightRange() {
+        return newWeightRange;
     }
 
     /** {@return the largest distance of a weight from 0, more than 0} */
@@ -313,6 +341,7 @@ public final class Settings {
         private List<Activation> hiddenActivations = List.of(Activation.STEEP_SIGMOID);
         private Activation outputActivation = Activation.STEEP_SIGMOID;
         private double mutateWeightsProbability = 0.8;
+        private double mutateWeightShare = DEFAULT_WEIGHT_SHARE;
         private double replaceWeightProbability = 0.1;
         private double addNodeProbability = 0.03;
         private double addConnectionProbability = 0.05;
@@ -322,6 +351,7 @@ public final class Settings {
         private double keepLimit = DEFAULT_KEEP_LIMIT;
         private double enableConnectionProbability = 0.01;
         private double weightNudge = 1.5;
+        private double newWeightRange = DEFAULT_NEW_WEIGHT_RANGE;
         private double weightLimit = 5;
         private double keepDisabledProbability = 0.75;
         private double excessCoefficient = 1;
@@ -385,7 +415,8 @@ public final class Settings {
         }
 
         /**
-         * The probability that a mutation changes the weights. The default is 0.8.
+         * The probability that a mutation changes the weights, as many of them as {@link #mutateWeightShare} says. The
+         * default is 0.8.
          *
          * @param value the new value
          * @return this builder
@@ -396,7 +427,22 @@ public final class Settings {
         }
 
         /**
-         * When the weights change, the probability that a weight gets a new random value; otherwise it is nudged.
+         * When the weights change, the share of them that does: the probability of each one to change, independently of the
+         * others. The default is 1, so all do.
+         *
+         * <p>With less, a mutation moves a large network less far, so good ones can be improved in smaller steps. In a small
+         * network, it can then happen that no weight changes at all.
+         *
+         * @param value the new value
+         * @return this builder
+         */
+        public Builder mutateWeightShare(double value) {
+            mutateWeightShare = value;
+            return this;
+        }
+
+        /**
+         * When a weight changes, the probability that it gets a new random value; otherwise it is nudged.
          * The default is 0.1.
          *
          * @param value the new value
@@ -503,6 +549,21 @@ public final class Settings {
          */
         public Builder weightNudge(double value) {
             weightNudge = value;
+            return this;
+        }
+
+        /**
+         * The largest distance of a new weight from 0. New weights are spread evenly between minus and plus this, or the
+         * {@linkplain #weightLimit weight limit} if that is smaller. This is about the weights of new genomes, of added
+         * connections, and those that a mutation {@linkplain #replaceWeightProbability replaces}. The default is 2.
+         *
+         * <p>If you raise the weight limit, new weights only use the added room if you raise this, too.
+         *
+         * @param value the new value
+         * @return this builder
+         */
+        public Builder newWeightRange(double value) {
+            newWeightRange = value;
             return this;
         }
 
@@ -620,6 +681,7 @@ public final class Settings {
                     "hiddenActivations must list at least one function and no null", hiddenActivations);
             check(outputActivation != null, "outputActivation must not be null", null);
             checkProbability(mutateWeightsProbability, "mutateWeightsProbability");
+            checkProbability(mutateWeightShare, "mutateWeightShare");
             checkProbability(replaceWeightProbability, "replaceWeightProbability");
             checkProbability(addNodeProbability, "addNodeProbability");
             checkProbability(addConnectionProbability, "addConnectionProbability");
@@ -631,6 +693,8 @@ public final class Settings {
             check(keepLimit >= 0 && keepLimit < 1, "keepLimit must be at least 0 and less than 1", keepLimit);
             checkProbability(enableConnectionProbability, "enableConnectionProbability");
             checkNotNegative(weightNudge, "weightNudge");
+            check(newWeightRange > 0 && Double.isFinite(newWeightRange), "newWeightRange must be more than 0 and finite",
+                    newWeightRange);
             check(weightLimit > 0 && Double.isFinite(weightLimit), "weightLimit must be more than 0 and finite",
                     weightLimit);
             checkNotNegative(excessCoefficient, "excessCoefficient");
