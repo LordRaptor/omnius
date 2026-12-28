@@ -34,7 +34,7 @@ about an eighth.
 ## Rules for all documents
 
 - A document is a JSON object that starts with `format`, the kind of document, and `version`, the version of that format. Each of the
-  five formats has its own version number. All are 1 now, except that a genome, a speciation and a trainer can also be 2, and a Neat 2 to 5, see below. A document can be a field of any other JSON document. The order of the fields doesn't matter when loading.
+  five formats has its own version number. All are 1 now, except that a genome, a speciation and a trainer can also be 2, and a Neat 2 to 6, see below. A document can be a field of any other JSON document. The order of the fields doesn't matter when loading.
 - Where a document contains another one, that is complete too, with its own `format` and `version`.
 - All fields described below must be there, unless it says otherwise. Fields that are not described here are ignored.
 - Numbers are written so that they are read back exactly. 64-bit whole numbers are strings, such as `"seed":"42"`.
@@ -107,16 +107,20 @@ Version 5, since 2.5.0, also has the setting `averageWeightsProbability` and the
 written if one of them doesn't have its default, which is 0, false and false. A document of version 5 always has all of these and the five
 settings above. In a document of an older version, the three new ones mean nothing.
 
+Version 6, since 2.6.0, has the same fields as version 5, but the `origin` of a hidden node may name a connection that isn't in the
+history. It is only written if there is such a node. That can happen if the Neat was made from genomes (`Neat.create(settings, seed,
+genomes)`), because no genome may have the connection any more that was once split.
+
 | Field | Meaning |
 |---|---|
-| `settings` | All values of `Settings`, by the names of its methods. `initialConnections` is `ALL` or `NONE`. `randomInitialConnections` is only there from version 2 on, `changeKeepProbability` and `keepLimit` from version 3 on, `mutateWeightShare` and `newWeightRange` from version 4 on, `averageWeightsProbability` in version 5 |
-| `customMutation`, `customCrossover` | Only in version 5: whether the Neat had a `MutationStrategy` or `CrossoverStrategy` of the caller |
+| `settings` | All values of `Settings`, by the names of its methods. `initialConnections` is `ALL` or `NONE`. `randomInitialConnections` is only there from version 2 on, `changeKeepProbability` and `keepLimit` from version 3 on, `mutateWeightShare` and `newWeightRange` from version 4 on, `averageWeightsProbability` from version 5 on |
+| `customMutation`, `customCrossover` | From version 5 on: whether the Neat had a `MutationStrategy` or `CrossoverStrategy` of the caller |
 | `seed` | The seed of the run, a string |
 | `randomState` | The four numbers of the random generator's state, strings |
 | `history.nextInnovation` | The number of the next new connection, above all numbers ever given |
 | `history.nextNodeId` | The id of the next new hidden node, above all ids ever given |
 | `history.connections` | The known connections, each with `innovation`, `source` and `target` |
-| `history.hiddenNodes` | The known hidden nodes, each with `id` and an `origin` as in a genome. The connection it names must be among those above, and so must every node id of a connection be known |
+| `history.hiddenNodes` | The known hidden nodes, each with `id` and an `origin` as in a genome. The connection it names must be among those above; only in version 6 it may be missing, but must be below `nextInnovation`. Every node id of a connection must be known |
 
 After `forgetExcept`, the history is shorter, but the next numbers stay as they are.
 
